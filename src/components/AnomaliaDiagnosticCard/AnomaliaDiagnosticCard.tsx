@@ -15,6 +15,7 @@ interface FeedbackSemelhante {
 
 export interface AnomaliaDiagnostic {
     id: number;
+    clienteId: string;
     tagName: string;
     tipoTag: string;
     valor: number;
@@ -57,6 +58,7 @@ function AnomaliaDiagnosticCard({ anomalia, onRegistrarCausa }: Props) {
             />
 
                 <TendenciaAnomaliaCard
+        clienteId={anomalia.clienteId}
         tagName={anomalia.tagName}
         horas={6}
         dataAnomalia={anomalia.dataDeteccao}

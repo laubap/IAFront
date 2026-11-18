@@ -20,13 +20,20 @@ interface HistoricoItem {
     valor: number;
 }
 
+// GET /api/tags/historico/{clienteId}/{tagName}: a lista vem dentro de "historico".
+interface HistoricoResposta {
+    historico: HistoricoItem[];
+}
+
 interface Props {
+    // Cliente da própria anomalia (a lista pode trazer outros clientes; a API procura o perfil por cliente + tag).
+    clienteId: string;
     tagName: string;
     horas?: number;
     dataAnomalia?: string;
 }
 
-function TendenciaAnomaliaCard({ tagName, horas = 6, dataAnomalia }: Props) {
+function TendenciaAnomaliaCard({ clienteId, tagName, horas = 6, dataAnomalia }: Props) {
     const [historico, setHistorico] = useState<HistoricoItem[]>([]);
     const [carregando, setCarregando] = useState(false);
     const [erro, setErro] = useState("");
@@ -37,14 +44,16 @@ function TendenciaAnomaliaCard({ tagName, horas = 6, dataAnomalia }: Props) {
         setCarregando(true);
         setErro("");
 
-        api.get(`/tags/historico?tagName=${encodeURIComponent(tagName)}&horas=${horas}`)
-            .then((response) => setHistorico(response.data))
+        api.get<HistoricoResposta>(
+            `/tags/historico/${encodeURIComponent(clienteId)}/${encodeURIComponent(tagName)}?horas=${horas}`
+        )
+            .then((response) => setHistorico(response.data.historico ?? []))
             .catch((error) => {
                 console.error("Erro ao buscar histórico da tag:", error);
                 setErro("Não foi possível carregar a tendência da tag.");
             })
             .finally(() => setCarregando(false));
-    }, [tagName, horas]);
+    }, [clienteId, tagName, horas]);
 
     const pontoAnomalia = encontrarPontoMaisProximo();
 

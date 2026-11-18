@@ -100,7 +100,10 @@ function Tags() {
         if (!tendencias[tag.tagName]) {
             setCarregandoTendencia(tag.tagName);
 
-            api.get(`/tags/tendencia/${encodeURIComponent(tag.tagName)}?horas=6`)
+            // Cliente da própria linha: a lista (visao-cliente) traz todos os clientes.
+            api.get(
+                `/tags/tendencia/${encodeURIComponent(tag.clienteId)}/${encodeURIComponent(tag.tagName)}?horas=6`
+            )
                 .then((response) => {
                     setTendencias((atual) => ({
                         ...atual,
