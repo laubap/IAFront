@@ -25,6 +25,7 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import PsychologyIcon from "@mui/icons-material/Psychology";
 
 import { api } from "../../services/api";
+import { useCliente } from "../../contexts/ClienteContext";
 import NovoConhecimentoRapidoDialog from "./NovoConhecimentoRapidoDialog";
 
 interface Props {
@@ -60,7 +61,7 @@ function FeedbackAnomaliaDialog({
     anomaliaId,
     tagName,
 }: Props) {
-    const clienteId = "PK7";
+    const { clienteId } = useCliente();
 
     const [etapa, setEtapa] = useState<1 | 2>(1);
 

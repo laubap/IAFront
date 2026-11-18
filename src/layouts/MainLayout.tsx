@@ -19,11 +19,11 @@ import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import WarningIcon from "@mui/icons-material/Warning";
 import SettingsIcon from "@mui/icons-material/Settings";
+import CategoryIcon from "@mui/icons-material/Category";
 
 import Header from "../components/Header/Header";
 import AppBreadcrumbs from "../components/Breadcrumbs/AppBreadcrumbs";
 import PsychologyIcon from "@mui/icons-material/Psychology";
-import SchoolIcon from "@mui/icons-material/School";
 import AutoStoriesIcon from "@mui/icons-material/AutoStories";
 
 const drawerWidth = 260;
@@ -45,7 +45,8 @@ const menuIA = [
 ];
 
 const menuSistema = [
-  { label: "Configurações da IA", icon: <SettingsIcon />, path: "/central-ia" },
+    { label: "Configuração", icon: <SettingsIcon />, path: "/configuracao" },
+    { label: "Categorias e motivos", icon: <CategoryIcon />, path: "/central-ia" },
 ];
 
 function MainLayout() {

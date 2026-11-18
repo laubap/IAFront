@@ -8,6 +8,7 @@ import BibliotecaTree from "../../components/AI/BibliotecaConhecimento/Bibliotec
 import BibliotecaDetalhes from "../../components/AI/BibliotecaConhecimento/BibliotecaDetalhes";
 import NovoConhecimentoDialog from "../../components/AI/BibliotecaConhecimento/NovoConhecimentoDialog";
 import { api } from "../../services/api";
+import { useCliente } from "../../contexts/ClienteContext";
 
 interface AcaoIA {
     id: number;
@@ -36,7 +37,7 @@ type ItemSelecionado =
     | null;
 
 function BibliotecaConhecimento() {
-    const clienteId = "PK7";
+    const { clienteId } = useCliente();
 
     const [dialogOpen, setDialogOpen] = useState(false);
     const [categoriaAberta, setCategoriaAberta] = useState<number | null>(null);

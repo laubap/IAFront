@@ -16,6 +16,7 @@ import DashboardIcon from "@mui/icons-material/Dashboard";
 import QuickActions from "../../components/QuickActions/QuickActions";
 import PriorityPanel from "../../components/PriorityPanel/PriorityPanel";
 import { api } from "../../services/api";
+import { useCliente } from "../../contexts/ClienteContext";
 
 interface Anomalia {
     id: number;
@@ -58,6 +59,7 @@ interface DashboardGeral {
 }
 
 function Dashboard() {
+    const { clienteId } = useCliente();
     const [dados, setDados] = useState<DashboardGeral | null>(null);
 
     useEffect(() => {
@@ -141,7 +143,7 @@ function Dashboard() {
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 4 }}>
-                    <StatusCard titulo="Cliente" valor="PK7" cor="#06B6D4" />
+                    <StatusCard titulo="Cliente" valor={clienteId} cor="#06B6D4" />
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 6 }}>

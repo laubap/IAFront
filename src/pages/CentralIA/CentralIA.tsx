@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+    Alert,
     Box,
     Button,
     Card,
@@ -18,6 +19,7 @@ import {
 import TuneIcon from "@mui/icons-material/Tune";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import { api } from "../../services/api";
+import { useCliente } from "../../contexts/ClienteContext";
 
 interface ConfiguracaoIA {
     horasHistorico: number;
@@ -50,7 +52,7 @@ interface AcaoIA {
 }
 
 function CentralIA() {
-    const clienteId = "PK7";
+    const { clienteId } = useCliente();
 
     const [config, setConfig] = useState<ConfiguracaoIA>({
         horasHistorico: 24,
@@ -169,7 +171,7 @@ function CentralIA() {
     return (
         <Box>
             <SectionTitle
-                titulo="Central da IA"
+                titulo="Categorias e motivos"
                 subtitulo="Configure como a IA Marrari analisa, aprende e notifica o cliente."
                 icon={<TuneIcon />}
             />
@@ -183,9 +185,14 @@ function CentralIA() {
             >
                 <Card sx={{ backgroundColor: "#1F2937", borderRadius: 3 }}>
                     <CardContent>
-                        <Typography variant="h6" sx={{ fontWeight: 800, mb: 3 }}>
+                        <Typography variant="h6" sx={{ fontWeight: 800, mb: 2 }}>
                             Configuração Geral
                         </Typography>
+
+                        <Alert severity="warning" sx={{ mb: 3 }}>
+                            Sem efeito na detecção: estes valores são gravados, mas a detecção
+                            de anomalias não os lê.
+                        </Alert>
 
                         <TextField
                             fullWidth

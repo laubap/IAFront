@@ -13,6 +13,7 @@ import CadastrarProcesso from "./pages/Processos/CadastrarProcesso";
 import ConhecimentoIA from "./pages/ConhecimentoIA/ConhecimentoIA";
 import CentralIA from "./pages/CentralIA/CentralIA";
 import BibliotecaConhecimento from "./pages/BibliotecaConhecimento/BibliotecaConhecimento";
+import Configuracao from "./pages/Configuracao/Configuracao";
 
 function App() {
     return (
@@ -30,6 +31,7 @@ function App() {
                 <Route path="processos/cadastrar" element={<CadastrarProcesso />} />
                 <Route path="conhecimento-ia" element={<ConhecimentoIA />} />
                 <Route path="central-ia" element={<CentralIA />} />
+                <Route path="configuracao" element={<Configuracao />} />
                 <Route path="biblioteca-conhecimento" element={<BibliotecaConhecimento />} />
             </Route>
 

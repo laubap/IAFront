@@ -1,33 +1,77 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+    Alert,
+    Autocomplete,
     Box,
     Button,
     Card,
     CardContent,
+    Chip,
     Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
-    FormControl,
-    InputLabel,
-    MenuItem,
-    Select,
     TextField,
     Typography,
+    createFilterOptions,
 } from "@mui/material";
 
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import { api } from "../../services/api";
 import { useCliente } from "../../contexts/ClienteContext";
+import type { BridgeTag } from "../../contexts/ClienteContext";
 import TagContextoDialog from "../../components/TagContextoDialog/TagContextoDialog";
+
+interface TagIaConfig {
+    clienteId: string;
+    tagName: string;
+}
+
+// O catálogo do Bridge tem milhares de tags: mostra no máximo 100 por vez; o resto, pela busca.
+const filtrarTags = createFilterOptions<BridgeTag>({ limit: 100 });
+
+function rotuloTag(tag: BridgeTag) {
+    return tag.descricao ? `${tag.fullName} — ${tag.descricao}` : tag.fullName;
+}
 
 function CadastrarTag() {
     const { clienteId, tags, carregandoTags } = useCliente();
-    console.log("Tags do contexto:", tags);
-console.log("Carregando:", carregandoTags);
+
+    // Tags já configuradas para este cliente (GET /api/tags). null = ainda não se sabe.
+    // Cadastrar de novo retreinaria o perfil e mudaria a detecção, por isso ficam desabilitadas.
+    const [cadastradas, setCadastradas] = useState<Set<string> | null>(null);
+    const [erroCadastradas, setErroCadastradas] = useState(false);
+    const [versaoCadastradas, setVersaoCadastradas] = useState(0);
+
+    useEffect(() => {
+        api.get<TagIaConfig[]>("/tags")
+            .then((response) => {
+                setCadastradas(
+                    new Set(
+                        response.data
+                            .filter((config) => config.clienteId === clienteId)
+                            .map((config) => config.tagName.toUpperCase())
+                    )
+                );
+                setErroCadastradas(false);
+            })
+            .catch((error) => {
+                console.error("Erro ao buscar tags já cadastradas:", error);
+                setErroCadastradas(true);
+            });
+    }, [clienteId, versaoCadastradas]);
 
     const [tagName, setTagName] = useState("");
+
+    const tagSelecionada = useMemo(
+        () => tags.find((tag) => tag.fullName === tagName) ?? null,
+        [tags, tagName]
+    );
+
+    function jaCadastrada(tag: BridgeTag) {
+        return cadastradas?.has(tag.fullName.toUpperCase()) ?? false;
+    }
     const [mensagem, setMensagem] = useState("");
     const [processando, setProcessando] = useState(false);
 
@@ -62,6 +106,7 @@ console.log("Carregando:", carregandoTags);
             });
 
             setTagRecemCadastrada(tagName);
+            setVersaoCadastradas((versao) => versao + 1);
             setMensagem("");
             setDialogSucesso(true);
             setTagName("");
@@ -102,28 +147,47 @@ console.log("Carregando:", carregandoTags);
                 <CardContent>
                     <TextField fullWidth label="Cliente" value={clienteId} disabled sx={{ mb: 3 }} />
 
-                    <FormControl fullWidth sx={{ mb: 3 }}>
-                        <InputLabel>Tag</InputLabel>
+                    {erroCadastradas && (
+                        <Alert severity="error" sx={{ mb: 3 }}>
+                            Não foi possível verificar quais tags já estão cadastradas. Recarregue a
+                            página antes de cadastrar.
+                        </Alert>
+                    )}
 
-                        <Select
-                            value={tagName}
-                            label="Tag"
-                            disabled={carregandoTags || processando}
-                            onChange={(e) => setTagName(e.target.value)}
-                        >
-                            {carregandoTags ? (
-                                <MenuItem value="">Carregando tags...</MenuItem>
-                            ) : (
-                                tags.map((tag) => (
-                                    <MenuItem key={tag.fullName} value={tag.fullName}>
-                                        {tag.descricao
-                                            ? `${tag.fullName} — ${tag.descricao}`
-                                            : tag.fullName}
-                                    </MenuItem>
-                                ))
-                            )}
-                        </Select>
-                    </FormControl>
+                    <Autocomplete
+                        options={tags}
+                        value={tagSelecionada}
+                        onChange={(_, tag) => setTagName(tag?.fullName ?? "")}
+                        filterOptions={filtrarTags}
+                        getOptionLabel={rotuloTag}
+                        getOptionDisabled={jaCadastrada}
+                        isOptionEqualToValue={(opcao, valor) => opcao.fullName === valor.fullName}
+                        loading={carregandoTags || cadastradas === null}
+                        disabled={processando || cadastradas === null}
+                        loadingText="Carregando tags..."
+                        noOptionsText="Nenhuma tag encontrada"
+                        renderOption={(props, tag) => {
+                            const { key, ...demais } = props;
+
+                            return (
+                                <li key={key} {...demais}>
+                                    <Box sx={{ flexGrow: 1 }}>{rotuloTag(tag)}</Box>
+
+                                    {jaCadastrada(tag) && (
+                                        <Chip size="small" label="já cadastrada" sx={{ ml: 1 }} />
+                                    )}
+                                </li>
+                            );
+                        }}
+                        renderInput={(params) => (
+                            <TextField
+                                {...params}
+                                label="Tag"
+                                placeholder="Digite para buscar (ex.: TAG22)"
+                            />
+                        )}
+                        sx={{ mb: 3 }}
+                    />
 
                     <Button
                         variant="contained"

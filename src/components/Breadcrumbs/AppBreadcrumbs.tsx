@@ -8,6 +8,8 @@ const nomes: Record<string, string> = {
     tags: "Tags",
     anomalias: "Anomalias",
     configuracoes: "Configurações",
+    configuracao: "Configuração",
+    "central-ia": "Categorias e motivos",
 };
 
 function AppBreadcrumbs() {

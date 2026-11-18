@@ -24,6 +24,9 @@ interface ClienteContextType {
     atualizarTags: () => Promise<void>;
 }
 
+// Vem de VITE_CLIENTE_ID (.env.local); padrão PK7. Futuramente virá do login.
+const CLIENTE_ID: string = import.meta.env.VITE_CLIENTE_ID?.trim() || "PK7";
+
 const ClienteContext = createContext<ClienteContextType>(
     {} as ClienteContextType
 );
@@ -33,9 +36,6 @@ export function ClienteProvider({
 }: {
     children: ReactNode;
 }) {
-    // futuramente esse valor virá do login
-    const clienteId = "PK7";
-
     const [tags, setTags] = useState<BridgeTag[]>([]);
     const [carregandoTags, setCarregandoTags] = useState(true);
 
@@ -43,11 +43,17 @@ async function atualizarTags() {
     try {
         setCarregandoTags(true);
 
-        const response = await api.get(`/tags/bridge/${clienteId}`);
+        const response = await api.get<BridgeTag[]>(`/tags/bridge/${CLIENTE_ID}`);
 
-        console.log("Tags recebidas:", response.data);
+        // O Bridge filtra pelo começo do nome: cliente=PK2 devolve também PK29.*.
+        // Fica só o que é deste cliente (BACKLOG da IAApi).
+        const prefixo = `${CLIENTE_ID}.`.toUpperCase();
 
-        setTags(response.data);
+        setTags(
+            response.data.filter((tag) =>
+                tag.fullName?.toUpperCase().startsWith(prefixo)
+            )
+        );
     } catch (error) {
         console.error(error);
     } finally {
@@ -61,7 +67,7 @@ async function atualizarTags() {
     return (
         <ClienteContext.Provider
             value={{
-                clienteId,
+                clienteId: CLIENTE_ID,
                 tags,
                 carregandoTags,
                 atualizarTags,

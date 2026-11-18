@@ -21,6 +21,7 @@ import CircleIcon from "@mui/icons-material/Circle";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 
 import { api } from "../../services/api";
+import { useCliente } from "../../contexts/ClienteContext";
 
 interface Notificacao {
     id: number;
@@ -43,6 +44,7 @@ function Header() {
     const primeiraBuscaRef = useRef(true);
 
     const navigate = useNavigate();
+    const { clienteId } = useCliente();
 
     useEffect(() => {
         const timer = setInterval(() => {
@@ -260,7 +262,7 @@ function Header() {
                         </Menu>
 
                         <Chip
-                            label="Cliente: PK7"
+                            label={`Cliente: ${clienteId}`}
                             sx={{
                                 backgroundColor: "#1F2937",
                                 color: "#E5E7EB",
