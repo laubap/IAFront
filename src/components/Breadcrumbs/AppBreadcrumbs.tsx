@@ -9,6 +9,7 @@ const nomes: Record<string, string> = {
     anomalias: "Anomalias",
     configuracoes: "Configurações",
     configuracao: "Configuração",
+    "treino-perfil": "Treino do perfil",
     "central-ia": "Categorias e motivos",
 };
 

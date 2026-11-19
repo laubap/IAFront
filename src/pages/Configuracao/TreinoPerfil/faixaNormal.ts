@@ -1,0 +1,96 @@
+import type { PerfilTag, PontoSeriePerfil } from "../../../services/treinoPerfil";
+
+// Faixa normal aproximada: valor típico ± K × variação normal (média ± 3σ).
+// K = AnomalyDetection:ZScoreThreshold (3,0 no appsettings da IAApi; a API não o devolve).
+// É aproximação: a detecção também usa deadband e regime.
+export const K_DESVIOS = 3;
+
+export const LEGENDA_APROXIMACAO =
+    `Faixa normal = valor típico ± ${K_DESVIOS} × variação normal. ` +
+    "Aproximação; a detecção também usa deadband e regime.";
+
+export interface Faixa {
+    min: number;
+    max: number;
+    // Limite de baixo antes do corte em zero (igual a min quando não houve corte).
+    minSemCorte: number;
+}
+
+// cortarEmZero: a tag nunca tem valor negativo (ver serieSemNegativos e perfilSemNegativos);
+// aí o limite de baixo não passa de zero, para não mostrar "normal entre −5 e 12" numa vazão.
+export function faixaNormal(
+    perfil: Pick<PerfilTag, "media" | "desvioPadrao">,
+    cortarEmZero = false
+): Faixa {
+    const minSemCorte = perfil.media - K_DESVIOS * perfil.desvioPadrao;
+
+    return {
+        min: cortarEmZero ? Math.max(0, minSemCorte) : minSemCorte,
+        max: perfil.media + K_DESVIOS * perfil.desvioPadrao,
+        minSemCorte,
+    };
+}
+
+export function faixaFoiCortada(faixa: Faixa): boolean {
+    return faixa.min !== faixa.minSemCorte;
+}
+
+// Na prévia: nenhum valor negativo na série do período.
+export function serieSemNegativos(serie: PontoSeriePerfil[]): boolean {
+    return serie.length > 0 && serie.every((ponto) => ponto.valor >= 0);
+}
+
+// Fora da prévia (sem período): mínimo do perfil (calculado depois da limpeza IQR) não negativo.
+export function perfilSemNegativos(perfil: Pick<PerfilTag, "minimo">): boolean {
+    return perfil.minimo >= 0;
+}
+
+export const TEXTO_CORTE_PERIODO =
+    "O limite de baixo das faixas foi cortado em zero porque a tag não teve nenhum valor negativo no período";
+
+export const TEXTO_CORTE_PERFIL =
+    "O limite de baixo foi cortado em zero porque o mínimo do perfil (depois da limpeza) não é negativo";
+
+// Número para leigos: 3 algarismos significativos (52,09 → 52,1; 0,0412 → 0,0412).
+export function numeroSimples(valor: number): string {
+    if (!Number.isFinite(valor)) return "—";
+    if (Math.abs(valor) >= 1000) return valor.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+
+    return valor.toLocaleString("pt-BR", { maximumSignificantDigits: 3 });
+}
+
+export function faixaEmTexto(faixa: Faixa, unidade?: string): string {
+    const sufixo = unidade ? ` ${unidade}` : "";
+    return `${numeroSimples(faixa.min)} e ${numeroSimples(faixa.max)}${sufixo}`;
+}
+
+// Só para desenhar: períodos longos têm até ~10 mil pontos (7 dias, 1 por minuto).
+// Agrupa em trechos e guarda o mínimo e o máximo de cada um, na ordem do tempo,
+// para nenhum pico sumir do gráfico.
+export function reduzirSerie(serie: PontoSeriePerfil[], maximo = 1500): PontoSeriePerfil[] {
+    if (serie.length <= maximo) return serie;
+
+    const tamanho = Math.ceil(serie.length / Math.floor(maximo / 2));
+    const reduzida: PontoSeriePerfil[] = [];
+
+    for (let inicio = 0; inicio < serie.length; inicio += tamanho) {
+        const trecho = serie.slice(inicio, inicio + tamanho);
+        let menor = trecho[0];
+        let maior = trecho[0];
+
+        for (const ponto of trecho) {
+            if (ponto.valor < menor.valor) menor = ponto;
+            if (ponto.valor > maior.valor) maior = ponto;
+        }
+
+        if (menor === maior) {
+            reduzida.push(menor);
+        } else if (menor.dataHora <= maior.dataHora) {
+            reduzida.push(menor, maior);
+        } else {
+            reduzida.push(maior, menor);
+        }
+    }
+
+    return reduzida;
+}

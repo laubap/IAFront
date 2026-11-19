@@ -1,13 +1,16 @@
-import { Alert, Box } from "@mui/material";
+import { Alert, Box, Card, CardActionArea, CardContent, Grid, Typography } from "@mui/material";
+import { useNavigate } from "react-router-dom";
 
+import ModelTrainingIcon from "@mui/icons-material/ModelTraining";
 import SettingsIcon from "@mui/icons-material/Settings";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import { useCliente } from "../../contexts/ClienteContext";
 
-// Área de configuração do cliente. Por enquanto só o esqueleto (D1 do PLANO_PRODUTO);
-// as telas Treino do perfil (D4) e Regime (D7) entram aqui.
+// Área de configuração do cliente (PLANO_PRODUTO §3 e §4). Treino do perfil (D4) já
+// entra aqui; Regime (D7) chega numa próxima etapa.
 function Configuracao() {
     const { clienteId } = useCliente();
+    const navigate = useNavigate();
 
     return (
         <Box>
@@ -17,9 +20,29 @@ function Configuracao() {
                 icon={<SettingsIcon />}
             />
 
-            <Alert severity="info">
-                Treino do perfil e Regime chegam nas próximas etapas.
-            </Alert>
+            <Grid container spacing={3} sx={{ mb: 3 }}>
+                <Grid size={{ xs: 12, md: 6 }}>
+                    <Card sx={{ backgroundColor: "#1F2937", borderRadius: 3, height: "100%" }}>
+                        <CardActionArea onClick={() => navigate("/configuracao/treino-perfil")} sx={{ height: "100%" }}>
+                            <CardContent>
+                                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1, color: "#60A5FA" }}>
+                                    <ModelTrainingIcon />
+                                    <Typography variant="h6" sx={{ color: "#F9FAFB" }}>
+                                        Treino do perfil
+                                    </Typography>
+                                </Box>
+
+                                <Typography color="text.secondary">
+                                    Escolher o período de treino de uma tag, simular e comparar o perfil atual com o
+                                    candidato.
+                                </Typography>
+                            </CardContent>
+                        </CardActionArea>
+                    </Card>
+                </Grid>
+            </Grid>
+
+            <Alert severity="info">Regime chega numa próxima etapa.</Alert>
         </Box>
     );
 }

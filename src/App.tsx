@@ -14,6 +14,7 @@ import ConhecimentoIA from "./pages/ConhecimentoIA/ConhecimentoIA";
 import CentralIA from "./pages/CentralIA/CentralIA";
 import BibliotecaConhecimento from "./pages/BibliotecaConhecimento/BibliotecaConhecimento";
 import Configuracao from "./pages/Configuracao/Configuracao";
+import TreinoPerfil from "./pages/Configuracao/TreinoPerfil/TreinoPerfil";
 
 function App() {
     return (
@@ -32,6 +33,7 @@ function App() {
                 <Route path="conhecimento-ia" element={<ConhecimentoIA />} />
                 <Route path="central-ia" element={<CentralIA />} />
                 <Route path="configuracao" element={<Configuracao />} />
+                <Route path="configuracao/treino-perfil" element={<TreinoPerfil />} />
                 <Route path="biblioteca-conhecimento" element={<BibliotecaConhecimento />} />
             </Route>
 

@@ -1,7 +1,9 @@
+import { Box, Typography } from "@mui/material";
 import {
     CartesianGrid,
     Line,
     LineChart,
+    ReferenceArea,
     ReferenceLine,
     ResponsiveContainer,
     Tooltip,
@@ -14,57 +16,144 @@ interface HistoricoItem {
     valor: number;
 }
 
+// Faixa desenhada como área (ex.: faixa normal do perfil atual e do candidato).
+export interface FaixaGrafico {
+    min: number;
+    max: number;
+    cor: string;
+    rotulo: string;
+    tracejada?: boolean;
+}
+
 interface TagTrendChartProps {
     historico: HistoricoItem[];
-    faixaEsperadaMin: number | null;
-    faixaEsperadaMax: number | null;
+    faixaEsperadaMin?: number | null;
+    faixaEsperadaMax?: number | null;
+    // Opcionais (Treino do perfil): faixas como áreas com legenda, data no eixo, altura e unidade.
+    faixas?: FaixaGrafico[];
+    mostrarData?: boolean;
+    altura?: number;
+    unidade?: string;
 }
+
+const MUITOS_PONTOS = 500;
 
 function TagTrendChart({
     historico,
-    faixaEsperadaMin,
-    faixaEsperadaMax,
+    faixaEsperadaMin = null,
+    faixaEsperadaMax = null,
+    faixas = [],
+    mostrarData = false,
+    altura = 240,
+    unidade,
 }: TagTrendChartProps) {
     const dados = historico.map((item) => ({
-        hora: new Date(item.dataHora).toLocaleTimeString("pt-BR", {
+        hora: new Date(item.dataHora).toLocaleString("pt-BR", {
+            ...(mostrarData ? { day: "2-digit", month: "2-digit" } : {}),
             hour: "2-digit",
             minute: "2-digit",
         }),
         valor: item.valor,
     }));
 
+    const denso = dados.length > MUITOS_PONTOS;
+
     return (
-        <ResponsiveContainer width="100%" height={240}>
-            <LineChart data={dados}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                <XAxis dataKey="hora" stroke="#9CA3AF" />
-                <YAxis stroke="#9CA3AF" />
+        <Box>
+            <ResponsiveContainer width="100%" height={altura}>
+                <LineChart data={dados}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                    <XAxis dataKey="hora" stroke="#9CA3AF" minTickGap={40} />
+                    <YAxis
+                        stroke="#9CA3AF"
+                        tickFormatter={(valor: number) => valor.toLocaleString("pt-BR", { maximumSignificantDigits: 4 })}
+                    />
 
-                <Tooltip
-                    contentStyle={{
-                        backgroundColor: "#111827",
-                        border: "1px solid #374151",
-                        color: "#E5E7EB",
-                    }}
-                />
+                    <Tooltip
+                        contentStyle={{
+                            backgroundColor: "#111827",
+                            border: "1px solid #374151",
+                            color: "#E5E7EB",
+                        }}
+                        formatter={(valor) => [
+                            `${Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 3 })}${unidade ? ` ${unidade}` : ""}`,
+                            "Valor",
+                        ]}
+                    />
 
-                {faixaEsperadaMin !== null && (
-                    <ReferenceLine y={faixaEsperadaMin} stroke="#22C55E" strokeDasharray="4 4" />
-                )}
+                    {faixas.map((faixa) => (
+                        <ReferenceArea
+                            key={faixa.rotulo}
+                            y1={faixa.min}
+                            y2={faixa.max}
+                            fill={faixa.cor}
+                            fillOpacity={0.14}
+                            stroke={faixa.cor}
+                            strokeOpacity={0.8}
+                            strokeDasharray={faixa.tracejada ? "6 4" : undefined}
+                            ifOverflow="extendDomain"
+                        />
+                    ))}
 
-                {faixaEsperadaMax !== null && (
-                    <ReferenceLine y={faixaEsperadaMax} stroke="#EF4444" strokeDasharray="4 4" />
-                )}
+                    {faixaEsperadaMin !== null && (
+                        <ReferenceLine y={faixaEsperadaMin} stroke="#22C55E" strokeDasharray="4 4" />
+                    )}
 
-                <Line
-                    type="monotone"
-                    dataKey="valor"
-                    stroke="#60A5FA"
-                    strokeWidth={3}
-                    dot={false}
-                />
-            </LineChart>
-        </ResponsiveContainer>
+                    {faixaEsperadaMax !== null && (
+                        <ReferenceLine y={faixaEsperadaMax} stroke="#EF4444" strokeDasharray="4 4" />
+                    )}
+
+                    <Line
+                        type="monotone"
+                        dataKey="valor"
+                        stroke="#60A5FA"
+                        strokeWidth={denso ? 1.5 : 3}
+                        dot={false}
+                        isAnimationActive={!denso}
+                    />
+                </LineChart>
+            </ResponsiveContainer>
+
+            {faixas.length > 0 && (
+                <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", mt: 1, justifyContent: "center" }}>
+                    <Legenda cor="#60A5FA" rotulo="Valores do período" linha />
+                    {faixas.map((faixa) => (
+                        <Legenda key={faixa.rotulo} cor={faixa.cor} rotulo={faixa.rotulo} tracejada={faixa.tracejada} />
+                    ))}
+                </Box>
+            )}
+        </Box>
+    );
+}
+
+function Legenda({
+    cor,
+    rotulo,
+    linha = false,
+    tracejada = false,
+}: {
+    cor: string;
+    rotulo: string;
+    linha?: boolean;
+    tracejada?: boolean;
+}) {
+    return (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <Box
+                sx={
+                    linha
+                        ? { width: 22, height: 3, backgroundColor: cor, borderRadius: 1 }
+                        : {
+                              width: 22,
+                              height: 12,
+                              backgroundColor: `${cor}33`,
+                              border: `1.5px ${tracejada ? "dashed" : "solid"} ${cor}`,
+                              borderRadius: 0.5,
+                          }
+                }
+            />
+            <Typography variant="body2">{rotulo}</Typography>
+        </Box>
     );
 }
 
