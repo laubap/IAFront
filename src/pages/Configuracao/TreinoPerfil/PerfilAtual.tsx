@@ -73,13 +73,6 @@ function PerfilAtual({ consulta, erro, unidade }: PerfilAtualProps) {
                 {sufixo}. Perfil de {formatarDataHora(perfil.dataTreinamento)}.
             </Typography>
 
-            {versaoAnterior && (
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                    Há uma versão anterior guardada (de {formatarDataHora(versaoAnterior.dataTreinamento)}), para a qual
-                    é possível voltar.
-                </Typography>
-            )}
-
             <DetalhesTecnicos>
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
                     <Linha rotulo="Média" valor={formatarNumero(perfil.media)} />

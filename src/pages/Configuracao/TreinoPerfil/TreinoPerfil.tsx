@@ -24,9 +24,13 @@ import type {
 } from "../../../services/treinoPerfil";
 import {
     consultarPerfil,
+    gravarPerfilPermitido,
+    gravarSimulacao,
     listarTagsTreino,
     mensagemDeErro,
+    restaurarAnterior,
     simularPerfil,
+    textoLocal,
     treinoPerfilModoFake,
 } from "../../../services/treinoPerfil";
 import { AvisosSimulacao, AvisosTecnicos, BloqueiosSimulacao } from "./AvisosSimulacao";
@@ -45,8 +49,12 @@ import type { Periodo } from "./formatar";
 import { formatarDataHora, formatarNumero, periodoValidadoConfigurado } from "./formatar";
 import type { DescricaoTag } from "./ListaTagsTreino";
 import ListaTagsTreino from "./ListaTagsTreino";
+import type { ResultadoAplicar } from "./PassoAplicar";
+import PassoAplicar from "./PassoAplicar";
 import PerfilAtual from "./PerfilAtual";
 import SeletorPeriodo from "./SeletorPeriodo";
+import type { ResultadoVoltar } from "./VoltarAnterior";
+import VoltarAnterior from "./VoltarAnterior";
 
 const PASSOS = ["Tag", "Período", "Prévia", "Aplicar"];
 
@@ -54,25 +62,37 @@ const COR_FAIXA_HOJE = "#F59E0B";
 const COR_FAIXA_NOVA = "#22C55E";
 
 // Configuração → Treino do perfil (PLANO_PRODUTO §3.1; BACKLOG 37, D4).
-// ① Tag → ② Período → ③ Prévia (nada é gravado) → ④ Aplicar (D4d, próxima etapa).
+// ① Tag → ② Período → ③ Prévia (nada é gravado) → ④ Aplicar (muda a detecção; "Voltar ao anterior" desfaz).
+// Aplicar e voltar só ficam habilitados com VITE_PERMITIR_GRAVAR_PERFIL=1.
 function TreinoPerfil() {
     const { clienteId, tags: tagsBridge } = useCliente();
     const periodoValidado = useMemo(() => periodoValidadoConfigurado(), []);
 
     const [tags, setTags] = useState<TagTreino[] | null>(null);
     const [erroTags, setErroTags] = useState<string | null>(null);
+    const [versaoLista, setVersaoLista] = useState(0);
 
     const [tagName, setTagName] = useState<string | null>(null);
     const [listaAberta, setListaAberta] = useState(true);
     // undefined = carregando; null = tag sem perfil.
     const [consulta, setConsulta] = useState<PerfilTagConsulta | null | undefined>(undefined);
     const [erroConsulta, setErroConsulta] = useState<string | null>(null);
+    const [versaoConsulta, setVersaoConsulta] = useState(0);
 
     const [periodo, setPeriodo] = useState<Periodo>({ inicio: "", fim: "" });
     const [simulando, setSimulando] = useState(false);
     const [simulacao, setSimulacao] = useState<SimulacaoPerfil | null>(null);
     const [erroSimulacao, setErroSimulacao] = useState<string | null>(null);
     const [agora, setAgora] = useState(0);
+
+    const [aplicando, setAplicando] = useState(false);
+    const [resultadoAplicar, setResultadoAplicar] = useState<ResultadoAplicar | null>(null);
+
+    const [voltando, setVoltando] = useState(false);
+    const [resultadoVoltar, setResultadoVoltar] = useState<ResultadoVoltar | null>(null);
+    const [dialogVoltarAberto, setDialogVoltarAberto] = useState(false);
+
+    const ocupado = simulando || aplicando || voltando;
 
     // Descrição e unidade vêm do catálogo do Bridge já carregado pelo ClienteContext (sem chamada nova).
     const descricoes = useMemo(() => {
@@ -94,7 +114,10 @@ function TreinoPerfil() {
 
         listarTagsTreino(clienteId)
             .then((lista) => {
-                if (ativo) setTags(lista);
+                if (ativo) {
+                    setTags(lista);
+                    setErroTags(null);
+                }
             })
             .catch((error) => {
                 console.error("Erro ao listar tags e perfis:", error);
@@ -104,7 +127,7 @@ function TreinoPerfil() {
         return () => {
             ativo = false;
         };
-    }, [clienteId]);
+    }, [clienteId, versaoLista]);
 
     useEffect(() => {
         if (!tagName) return;
@@ -123,7 +146,7 @@ function TreinoPerfil() {
         return () => {
             ativo = false;
         };
-    }, [clienteId, tagName]);
+    }, [clienteId, tagName, versaoConsulta]);
 
     // Validade do simulacaoId (15 min na API): relógio de 1 s até vencer.
     const validaAteMs = simulacao?.validaAte ? new Date(simulacao.validaAte).getTime() : null;
@@ -142,6 +165,12 @@ function TreinoPerfil() {
 
     const serieGrafico = useMemo(() => reduzirSerie(simulacao?.serie ?? []), [simulacao]);
 
+    function recarregarPerfil() {
+        setConsulta(undefined);
+        setErroConsulta(null);
+        setVersaoConsulta((versao) => versao + 1);
+    }
+
     function selecionarTag(nome: string) {
         setListaAberta(false);
         if (nome === tagName) return;
@@ -151,17 +180,22 @@ function TreinoPerfil() {
         setErroConsulta(null);
         setSimulacao(null);
         setErroSimulacao(null);
+        setResultadoAplicar(null);
+        setResultadoVoltar(null);
     }
 
-    async function simular() {
+    // inicio/fim em horário local, sem fuso ("YYYY-MM-DDTHH:mm:ss").
+    async function simular(inicio: string, fim: string) {
         if (!tagName) return;
 
         setSimulando(true);
         setSimulacao(null);
         setErroSimulacao(null);
+        setResultadoAplicar(null);
+        setResultadoVoltar(null);
 
         try {
-            const resultado = await simularPerfil(clienteId, tagName, `${periodo.inicio}:00`, `${periodo.fim}:00`);
+            const resultado = await simularPerfil(clienteId, tagName, inicio, fim);
 
             setAgora(Date.now());
             setSimulacao(resultado);
@@ -173,12 +207,77 @@ function TreinoPerfil() {
         }
     }
 
+    // Nova prévia com o mesmo período da prévia que venceu ou ficou velha.
+    function gerarOutraPrevia() {
+        if (simulacao) void simular(simulacao.inicio, simulacao.fim);
+    }
+
+    // MUDA A DETECÇÃO: grava exatamente a prévia. Só chega aqui com a trava liberada e confirmação.
+    async function aplicar() {
+        if (!tagName || !simulacao?.simulacaoId || !gravarPerfilPermitido) return;
+
+        setAplicando(true);
+        setResultadoAplicar(null);
+        setResultadoVoltar(null);
+
+        try {
+            const resultado = await gravarSimulacao(clienteId, tagName, simulacao.simulacaoId);
+
+            if (resultado.tipo === "gravado") {
+                setResultadoAplicar({ tipo: "aplicado", hora: resultado.perfil.dataTreinamento });
+                recarregarPerfil();
+                setVersaoLista((versao) => versao + 1);
+            } else {
+                setResultadoAplicar({ tipo: resultado.tipo, mensagem: resultado.mensagem });
+            }
+        } catch (error) {
+            console.error("Erro ao aplicar o perfil:", error);
+            setResultadoAplicar({ tipo: "erro", mensagem: mensagemDeErro(error) });
+        } finally {
+            setAplicando(false);
+        }
+    }
+
+    // MUDA A DETECÇÃO: volta à versão anterior (voltar de novo desfaz).
+    async function voltar() {
+        if (!tagName || !consulta || !gravarPerfilPermitido) return;
+
+        setVoltando(true);
+        setResultadoVoltar(null);
+
+        try {
+            const resultado = await restaurarAnterior(clienteId, tagName, consulta.carimbo);
+
+            if (resultado.tipo === "restaurado") {
+                setConsulta(resultado.consulta);
+                // A versão recém-guardada (a que estava em uso) tem a hora do voltar.
+                setResultadoVoltar({
+                    tipo: "voltou",
+                    hora: resultado.consulta.versaoAnterior?.dataVersao ?? textoLocal(new Date()),
+                });
+                // A prévia comparava com o perfil de antes: deixa de valer.
+                setSimulacao(null);
+                setResultadoAplicar(null);
+                setVersaoLista((versao) => versao + 1);
+            } else {
+                setResultadoVoltar({ tipo: resultado.tipo, mensagem: resultado.mensagem });
+            }
+        } catch (error) {
+            console.error("Erro ao voltar ao perfil anterior:", error);
+            setResultadoVoltar({ tipo: "erro", mensagem: mensagemDeErro(error) });
+        } finally {
+            setVoltando(false);
+            setDialogVoltarAberto(false);
+        }
+    }
+
     const previa = simulacao && simulacao.bloqueios.length === 0 && simulacao.candidato ? simulacao : null;
     const bloqueada = simulacao !== null && simulacao.bloqueios.length > 0;
     const restanteMs = validaAteMs === null ? null : validaAteMs - agora;
     const tagEscolhida = tagName !== null && !listaAberta;
+    const aplicado = resultadoAplicar?.tipo === "aplicado";
 
-    const passoAtivo = !tagEscolhida ? 0 : previa ? 3 : simulando ? 2 : 1;
+    const passoAtivo = !tagEscolhida ? 0 : aplicado ? PASSOS.length : previa ? 3 : simulando ? 2 : 1;
 
     // Corte em zero da faixa normal: a tag não teve valor negativo no período da prévia.
     const cortarEmZero = previa ? serieSemNegativos(previa.serie) : false;
@@ -199,7 +298,8 @@ function TreinoPerfil() {
 
             {treinoPerfilModoFake && (
                 <Alert severity="warning" sx={{ mb: 3 }}>
-                    Modo de dados falsos (VITE_TREINO_PERFIL_FAKE=1): esta tela não chama a API; os dados são de teste.
+                    Modo de dados falsos (VITE_TREINO_PERFIL_FAKE=1): esta tela não chama a API; os dados são de teste
+                    e aplicar/voltar só mudam a memória desta aba.
                 </Alert>
             )}
 
@@ -227,7 +327,7 @@ function TreinoPerfil() {
                                 <ListaTagsTreino
                                     tags={tags}
                                     selecionada={tagName}
-                                    desabilitada={simulando}
+                                    desabilitada={ocupado}
                                     descricaoDe={descricaoDe}
                                     aoSelecionar={selecionarTag}
                                 />
@@ -242,12 +342,30 @@ function TreinoPerfil() {
                                     <Typography variant="h6">{tagName}</Typography>
                                     {descricao && <Typography color="text.secondary">{descricao}</Typography>}
                                 </Box>
-                                <Button size="small" variant="outlined" disabled={simulando} onClick={() => setListaAberta(true)}>
+                                <Button size="small" variant="outlined" disabled={ocupado} onClick={() => setListaAberta(true)}>
                                     Trocar tag
                                 </Button>
                             </Box>
 
                             <PerfilAtual consulta={consulta} erro={erroConsulta} unidade={unidade} />
+
+                            {consulta !== undefined && !erroConsulta && (
+                                <VoltarAnterior
+                                    consulta={consulta}
+                                    unidade={unidade}
+                                    permitido={gravarPerfilPermitido}
+                                    processando={voltando}
+                                    resultado={resultadoVoltar}
+                                    dialogAberto={dialogVoltarAberto}
+                                    aoAbrir={() => setDialogVoltarAberto(true)}
+                                    aoFechar={() => setDialogVoltarAberto(false)}
+                                    aoConfirmar={() => void voltar()}
+                                    aoRecarregar={() => {
+                                        setResultadoVoltar(null);
+                                        recarregarPerfil();
+                                    }}
+                                />
+                            )}
                         </>
                     )}
                 </InfoCard>
@@ -258,9 +376,9 @@ function TreinoPerfil() {
                         <SeletorPeriodo
                             periodo={periodo}
                             periodoValidado={periodoValidado}
-                            simulando={simulando}
+                            simulando={ocupado}
                             aoMudar={setPeriodo}
-                            aoSimular={simular}
+                            aoSimular={() => void simular(`${periodo.inicio}:00`, `${periodo.fim}:00`)}
                         />
                     </InfoCard>
                 )}
@@ -277,8 +395,10 @@ function TreinoPerfil() {
                 {tagEscolhida && previa && previa.candidato && faixaNova && (
                     <InfoCard titulo="③ Prévia">
                         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                            Período de {formatarDataHora(previa.inicio)} a {formatarDataHora(previa.fim)}. Nada foi
-                            aplicado ainda.
+                            Período de {formatarDataHora(previa.inicio)} a {formatarDataHora(previa.fim)}.{" "}
+                            {aplicado
+                                ? 'Esta prévia foi aplicada; "hoje" abaixo é o perfil de antes de aplicar.'
+                                : "Nada foi aplicado ainda."}
                         </Typography>
 
                         <ConclusaoPrevia simulacao={previa} unidade={unidade} cortarEmZero={cortarEmZero} />
@@ -370,36 +490,28 @@ function TreinoPerfil() {
                 {/* ④ Aplicar */}
                 {tagEscolhida && previa && (
                     <InfoCard titulo="④ Aplicar">
-                        {restanteMs !== null && restanteMs > 0 ? (
-                            <Typography sx={{ mb: 2 }}>
-                                Esta prévia pode ser aplicada até {formatarDataHora(previa.validaAte)} (faltam{" "}
-                                {formatarRestante(restanteMs)}).
-                            </Typography>
-                        ) : (
-                            <Alert severity="warning" sx={{ mb: 2 }}>
-                                Esta prévia venceu. Clique em "Ver prévia" de novo antes de aplicar.
-                            </Alert>
-                        )}
-
-                        <Button variant="contained" color="success" disabled>
-                            Aplicar este perfil
-                        </Button>
-
-                        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-                            Aplicar e voltar ao anterior entram na próxima etapa (D4d).
-                        </Typography>
+                        <PassoAplicar
+                            previa={previa}
+                            unidade={unidade}
+                            cortarEmZero={cortarEmZero}
+                            restanteMs={restanteMs}
+                            permitido={gravarPerfilPermitido}
+                            processando={aplicando}
+                            resultado={resultadoAplicar}
+                            podeVoltar={Boolean(consulta?.versaoAnterior) && !voltando}
+                            aoAplicar={aplicar}
+                            aoGerarOutra={gerarOutraPrevia}
+                            aoRecarregarEGerar={() => {
+                                recarregarPerfil();
+                                gerarOutraPrevia();
+                            }}
+                            aoVoltar={() => setDialogVoltarAberto(true)}
+                        />
                     </InfoCard>
                 )}
             </Box>
         </Box>
     );
-}
-
-function formatarRestante(ms: number): string {
-    const segundos = Math.max(0, Math.floor(ms / 1000));
-    const minutos = Math.floor(segundos / 60);
-
-    return `${minutos}:${String(segundos % 60).padStart(2, "0")}`;
 }
 
 export default TreinoPerfil;

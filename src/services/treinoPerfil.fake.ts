@@ -2,16 +2,21 @@
 // Responde no lugar da IAApi, no navegador, com o mesmo status e corpo do contrato
 // (PerfilTagController). Nenhuma chamada sai daqui. Só é carregado com a variável ligada.
 //
+// O estado (perfil atual, versões e prévias) fica na memória da aba: gravar troca o perfil
+// atual pelo candidato e guarda o anterior; voltar desfaz. Recarregar a página zera tudo.
+//
 // Cenários por tag (nomes montados com o cliente da tela):
 //   TAG22  perfil e candidato parecidos: nenhum aviso
 //   TAG24  muitos outliers (21 %) e mudança grande (razão dos desvios 0,08)
+//   TAG25  na 1ª gravação, a prévia "se perde" (como num reinício da API): 409 simulação vencida
+//   TAG26  na 1ª prévia, "outra pessoa" muda o perfil logo depois: 409 perfil mudou
 //   TAG27  mudança grande e tag com estados; tem versão anterior guardada
 //   TAG28  perfil atual colapsado em zero (77 %); candidato normal
-//   TAG30  configurada e sem perfil (GET 404 sem_perfil_atual)
+//   TAG30  configurada e sem perfil (GET 404 sem_perfil_atual); gravar cria o 1º, sem versão
 //   TAG31  com perfil, sem configuração em GET /api/tags
 //   TAG33  o Bridge não devolve pontos (bloqueio com detalheBridge)
 // Regras de período iguais às da API: fim > início, fim não futuro, até 7 dias, 720 pontos
-// (1 ponto por minuto); período < 24 h dá o aviso de período curto.
+// (1 ponto por minuto); período < 24 h dá o aviso de período curto. Prévia vale 15 min.
 
 import type {
     AvisoTreinoPerfil,
@@ -36,6 +41,15 @@ interface Estatisticas {
     dataTreinamento: string;
 }
 
+interface VersaoInicial {
+    estatisticas: Estatisticas;
+    origem: string;
+    dataVersao: string;
+    periodoInicio: string | null;
+    periodoFim: string | null;
+    simulacaoId: string | null;
+}
+
 interface CenarioTag {
     sufixo: string;
     configurada: boolean;
@@ -43,8 +57,10 @@ interface CenarioTag {
     candidato: Omit<Estatisticas, "usados" | "removidos" | "dataTreinamento"> & {
         removidosPercentual: number;
     };
-    versaoAnterior?: Omit<VersaoPerfilResumo, "id">;
+    versaoAnterior?: VersaoInicial;
     bridgeSemPontos?: boolean;
+    esquecePrimeiraPrevia?: boolean;
+    mudaDepoisDaPrimeiraPrevia?: boolean;
 }
 
 const CENARIOS: CenarioTag[] = [
@@ -61,22 +77,31 @@ const CENARIOS: CenarioTag[] = [
         candidato: { media: 5.23, desvio: 0.23, zeros: 0, deadband: 0.02, confianca: 88, removidosPercentual: 21 },
     },
     {
+        sufixo: "TAG25",
+        configurada: true,
+        atual: { media: 31.5, desvio: 1.1, zeros: 0, deadband: 0.1, confianca: 80, usados: 190, removidos: 2, dataTreinamento: "2026-10-30T14:12:55" },
+        candidato: { media: 31.9, desvio: 0.9, zeros: 0, deadband: 0.08, confianca: 90, removidosPercentual: 0.1 },
+        esquecePrimeiraPrevia: true,
+    },
+    {
+        sufixo: "TAG26",
+        configurada: true,
+        atual: { media: 12.4, desvio: 3.3, zeros: 20, deadband: 0.3, confianca: 75, usados: 200, removidos: 5, dataTreinamento: "2026-10-30T14:13:10" },
+        candidato: { media: 12.1, desvio: 3.0, zeros: 22, deadband: 0.3, confianca: 90, removidosPercentual: 0.1 },
+        mudaDepoisDaPrimeiraPrevia: true,
+    },
+    {
         sufixo: "TAG27",
         configurada: true,
         atual: { media: 18.42, desvio: 2.1, zeros: 22, deadband: 0.4, confianca: 74, usados: 190, removidos: 12, dataTreinamento: "2026-11-18T10:05:12" },
         candidato: { media: 14.91, desvio: 4.45, zeros: 31, deadband: 0.5, confianca: 90, removidosPercentual: 0.1 },
         versaoAnterior: {
+            estatisticas: { media: 17.9, desvio: 2.3, zeros: 20, deadband: 0.45, confianca: 72, usados: 205, removidos: 9, dataTreinamento: "2026-10-30T14:13:02" },
             origem: "gravacao",
             dataVersao: "2026-11-18T10:05:12",
             periodoInicio: "2026-11-12T15:00:00",
             periodoFim: "2026-11-13T15:00:00",
             simulacaoId: "00000000-0000-0000-0000-000000000027",
-            dataTreinamento: "2026-10-30T14:13:02",
-            totalRegistrosUsados: 205,
-            media: 17.9,
-            desvioPadrao: 2.3,
-            variacaoMinimaRelevante: 0.45,
-            confiancaDeadband: 72,
         },
     },
     {
@@ -116,9 +141,44 @@ const LIMITES = {
     mudancaMediaDesvios: 2,
     razaoMinima: 0.5,
     razaoMaxima: 2,
+    validadeMinutos: 15,
 };
 
 const ATRASO_MS = 900;
+
+// ---------- estado em memória (o "banco" do modo falso) ----------
+
+interface VersaoFake {
+    id: number;
+    origem: string;
+    dataVersao: string;
+    periodoInicio: string | null;
+    periodoFim: string | null;
+    simulacaoId: string | null;
+    perfil: PerfilTag;
+}
+
+interface EstadoTag {
+    cenario: CenarioTag;
+    tagName: string;
+    atual: PerfilTag | null;
+    versoes: VersaoFake[];
+    primeiraPreviaFeita: boolean;
+}
+
+interface PreviaGuardada {
+    clienteId: string;
+    tagName: string;
+    inicio: string;
+    fim: string;
+    carimbo: string;
+    candidato: PerfilTag;
+    validaAteMs: number;
+}
+
+const estados = new Map<string, EstadoTag>();
+const previas = new Map<string, PreviaGuardada>();
+let ultimoIdVersao = 100;
 
 function esperar(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -132,16 +192,7 @@ function f2(valor: number) {
     return valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function cenarioDe(clienteId: string, tagName: string) {
-    return CENARIOS.find((c) => `${clienteId}.${c.sufixo}`.toUpperCase() === tagName.toUpperCase());
-}
-
-function perfilDe(
-    clienteId: string,
-    tagName: string,
-    id: number,
-    e: Estatisticas
-): PerfilTag {
+function perfilDe(clienteId: string, tagName: string, id: number, e: Estatisticas): PerfilTag {
     const minimo = e.zeros > 0 ? 0 : e.media - 3 * e.desvio;
     const maximo = e.media + 3 * e.desvio;
 
@@ -169,6 +220,105 @@ function perfilDe(
     };
 }
 
+function estadoDe(clienteId: string, tagName: string): EstadoTag | null {
+    const indice = CENARIOS.findIndex(
+        (c) => `${clienteId}.${c.sufixo}`.toUpperCase() === tagName.toUpperCase()
+    );
+    if (indice < 0) return null;
+
+    const chave = `${clienteId}|${tagName.toUpperCase()}`;
+    const existente = estados.get(chave);
+    if (existente) return existente;
+
+    const cenario = CENARIOS[indice];
+    const nome = `${clienteId}.${cenario.sufixo}`;
+    const inicial = cenario.versaoAnterior;
+
+    const estado: EstadoTag = {
+        cenario,
+        tagName: nome,
+        atual: cenario.atual ? perfilDe(clienteId, nome, indice + 1, cenario.atual) : null,
+        versoes: inicial
+            ? [
+                  {
+                      id: 3,
+                      origem: inicial.origem,
+                      dataVersao: inicial.dataVersao,
+                      periodoInicio: inicial.periodoInicio,
+                      periodoFim: inicial.periodoFim,
+                      simulacaoId: inicial.simulacaoId,
+                      perfil: perfilDe(clienteId, nome, indice + 1, inicial.estatisticas),
+                  },
+              ]
+            : [],
+        primeiraPreviaFeita: false,
+    };
+
+    estados.set(chave, estado);
+    return estado;
+}
+
+// Como o carimbo da API: muda quando qualquer coluna do perfil muda.
+function carimbo(perfil: PerfilTag | null): string {
+    if (!perfil) return "";
+
+    const texto = JSON.stringify(perfil);
+    let hash = 5381;
+    for (let i = 0; i < texto.length; i++) hash = ((hash * 33) ^ texto.charCodeAt(i)) >>> 0;
+
+    return `fake-${hash.toString(16)}`;
+}
+
+function resumoDe(versao: VersaoFake): VersaoPerfilResumo {
+    return {
+        id: versao.id,
+        origem: versao.origem,
+        dataVersao: versao.dataVersao,
+        periodoInicio: versao.periodoInicio,
+        periodoFim: versao.periodoFim,
+        simulacaoId: versao.simulacaoId,
+        dataTreinamento: versao.perfil.dataTreinamento,
+        totalRegistrosUsados: versao.perfil.totalRegistrosUsados,
+        media: versao.perfil.media,
+        desvioPadrao: versao.perfil.desvioPadrao,
+        variacaoMinimaRelevante: versao.perfil.variacaoMinimaRelevante,
+        confiancaDeadband: versao.perfil.confiancaDeadband,
+    };
+}
+
+// "Versão anterior" = maior Id da (cliente, tag), como na API.
+function versaoAnteriorDe(estado: EstadoTag): VersaoFake | null {
+    return estado.versoes.length > 0 ? estado.versoes[estado.versoes.length - 1] : null;
+}
+
+function consultaDe(clienteId: string, estado: EstadoTag & { atual: PerfilTag }): PerfilTagConsulta {
+    const anterior = versaoAnteriorDe(estado);
+
+    return {
+        clienteId,
+        tagName: estado.tagName,
+        perfil: estado.atual,
+        carimbo: carimbo(estado.atual),
+        versaoAnterior: anterior ? resumoDe(anterior) : null,
+    };
+}
+
+function guardarVersao(estado: EstadoTag, perfil: PerfilTag, origem: string, previa?: PreviaGuardada, id?: string) {
+    ultimoIdVersao += 1;
+
+    estado.versoes.push({
+        id: ultimoIdVersao,
+        origem,
+        dataVersao: textoLocal(new Date()),
+        periodoInicio: previa?.inicio ?? null,
+        periodoFim: previa?.fim ?? null,
+        simulacaoId: id ?? null,
+        perfil,
+    });
+}
+
+// ---------- rotas ----------
+
 function listarConfigs(clienteId: string): TagIaConfig[] {
     return CENARIOS.filter((c) => c.configurada).map((c, indice) => ({
         id: indice + 1,
@@ -180,12 +330,11 @@ function listarConfigs(clienteId: string): TagIaConfig[] {
 }
 
 function listarPerfis(clienteId: string): PerfilListado[] {
-    return CENARIOS.flatMap((c, indice) => {
-        if (!c.atual) return [];
+    return CENARIOS.flatMap((c) => {
+        const p = estadoDe(clienteId, `${clienteId}.${c.sufixo}`)?.atual;
+        if (!p) return [];
 
         // Como na API: a lista não traz os campos de deadband.
-        const p = perfilDe(clienteId, `${clienteId}.${c.sufixo}`, indice + 1, c.atual);
-
         const listado: PerfilListado = {
             id: p.id,
             clienteId: p.clienteId,
@@ -209,27 +358,16 @@ function listarPerfis(clienteId: string): PerfilListado[] {
 }
 
 function consultar(clienteId: string, tagName: string) {
-    const cenario = cenarioDe(clienteId, tagName);
+    const estado = estadoDe(clienteId, tagName);
 
-    if (!cenario?.atual) {
+    if (!estado?.atual) {
         return {
             status: 404,
-            data: {
-                erro: "Perfil da tag não encontrado. Treine a tag primeiro.",
-                motivo: "sem_perfil_atual",
-            },
+            data: { erro: "Perfil da tag não encontrado. Treine a tag primeiro.", motivo: "sem_perfil_atual" },
         };
     }
 
-    const consulta: PerfilTagConsulta = {
-        clienteId,
-        tagName,
-        perfil: perfilDe(clienteId, tagName, CENARIOS.indexOf(cenario) + 1, cenario.atual),
-        carimbo: `fake-carimbo-${cenario.sufixo}`,
-        versaoAnterior: cenario.versaoAnterior ? { id: 3, ...cenario.versaoAnterior } : null,
-    };
-
-    return { status: 200, data: consulta };
+    return { status: 200, data: consultaDe(clienteId, { ...estado, atual: estado.atual }) };
 }
 
 function montarSerie(inicio: Date, minutos: number, e: { media: number; desvio: number; zeros: number }) {
@@ -252,7 +390,7 @@ function calcularAvisos(
     recebidos: number,
     usados: number,
     candidato: CenarioTag["candidato"],
-    atual: Estatisticas | null
+    atual: PerfilTag | null
 ) {
     const avisos: AvisoTreinoPerfil[] = [];
     const informacoes: AvisoTreinoPerfil[] = [];
@@ -299,9 +437,9 @@ function calcularAvisos(
         });
     }
 
-    if (atual && atual.desvio > 0) {
-        const delta = Math.abs(candidato.media - atual.media) / atual.desvio;
-        const razao = candidato.desvio / atual.desvio;
+    if (atual && atual.desvioPadrao > 0) {
+        const delta = Math.abs(candidato.media - atual.media) / atual.desvioPadrao;
+        const razao = candidato.desvio / atual.desvioPadrao;
         const mediaMudou = delta > LIMITES.mudancaMediaDesvios;
         const razaoFora = razao < LIMITES.razaoMinima || razao > LIMITES.razaoMaxima;
 
@@ -367,9 +505,9 @@ function simular(corpo: { clienteId: string; tagName: string; inicio: string; fi
         return bloquear(`O período não pode passar de ${LIMITES.duracaoMaximaDias} dias.`);
     }
 
-    const cenario = cenarioDe(clienteId, tagName);
+    const estado = estadoDe(clienteId, tagName);
 
-    if (!cenario || cenario.bridgeSemPontos) {
+    if (!estado || estado.cenario.bridgeSemPontos) {
         resultado.detalheBridge =
             "Bridge retornou erro ao buscar histórico: nenhum ponto encontrado no período (dados falsos).";
         return bloquear("O Bridge não devolveu leituras válidas da tag no período.");
@@ -381,36 +519,172 @@ function simular(corpo: { clienteId: string; tagName: string; inicio: string; fi
         return bloquear(`O período tem ${minutos} pontos; o mínimo é ${LIMITES.pontosMinimos}.`);
     }
 
+    const { cenario } = estado;
     const removidos = Math.round((minutos * cenario.candidato.removidosPercentual) / 100);
     const usados = minutos - removidos;
-    const indice = CENARIOS.indexOf(cenario) + 1;
-
-    resultado.pontosUsados = usados;
-    resultado.pontosRemovidos = removidos;
-    resultado.candidato = perfilDe(clienteId, tagName, 0, {
+    const candidato = perfilDe(clienteId, estado.tagName, 0, {
         ...cenario.candidato,
         usados,
         removidos,
         dataTreinamento: textoLocal(agora),
     });
-    resultado.perfilAtual = cenario.atual ? perfilDe(clienteId, tagName, indice, cenario.atual) : null;
+
+    resultado.pontosUsados = usados;
+    resultado.pontosRemovidos = removidos;
+    resultado.candidato = candidato;
+    resultado.perfilAtual = estado.atual;
     resultado.serie = montarSerie(inicio, minutos, cenario.candidato);
 
-    const { avisos, informacoes } = calcularAvisos(
-        minutos / 60,
-        minutos,
-        usados,
-        cenario.candidato,
-        cenario.atual
-    );
-
+    const { avisos, informacoes } = calcularAvisos(minutos / 60, minutos, usados, cenario.candidato, estado.atual);
     resultado.avisos = avisos;
     resultado.informacoes = informacoes;
-    resultado.simulacaoId = crypto.randomUUID();
-    resultado.validaAte = textoLocal(new Date(agora.getTime() + 15 * 60_000));
-    resultado.carimboPerfilAtual = cenario.atual ? `fake-carimbo-${cenario.sufixo}` : "";
+
+    const id = crypto.randomUUID();
+    const validaAteMs = agora.getTime() + LIMITES.validadeMinutos * 60_000;
+
+    resultado.simulacaoId = id;
+    resultado.validaAte = textoLocal(new Date(validaAteMs));
+    resultado.carimboPerfilAtual = carimbo(estado.atual);
+
+    const primeira = !estado.primeiraPreviaFeita;
+    estado.primeiraPreviaFeita = true;
+
+    // TAG25: a 1ª prévia não fica guardada (como se a API tivesse reiniciado).
+    if (!(cenario.esquecePrimeiraPrevia && primeira)) {
+        previas.set(id, {
+            clienteId,
+            tagName: estado.tagName,
+            inicio: resultado.inicio,
+            fim: resultado.fim,
+            carimbo: resultado.carimboPerfilAtual,
+            candidato,
+            validaAteMs,
+        });
+    }
+
+    // TAG26: logo depois da 1ª prévia, "outra pessoa" muda o perfil atual.
+    if (cenario.mudaDepoisDaPrimeiraPrevia && primeira && estado.atual) {
+        guardarVersao(estado, estado.atual, "gravacao");
+        estado.atual = {
+            ...estado.atual,
+            media: estado.atual.media + 0.6,
+            dataTreinamento: textoLocal(new Date()),
+        };
+    }
 
     return { status: 200, data: resultado };
+}
+
+function gravar(corpo: { clienteId: string; tagName: string; simulacaoId?: string; gravar?: boolean }) {
+    if (corpo.gravar !== true) {
+        return { status: 400, data: { erro: "Para gravar a simulação, envie gravar: true." } };
+    }
+
+    const id = corpo.simulacaoId ?? "";
+    const previa = previas.get(id);
+
+    if (!previa || Date.now() > previa.validaAteMs) {
+        previas.delete(id);
+        return {
+            status: 409,
+            data: {
+                erro: "Simulação desconhecida, vencida ou já usada. Simule de novo antes de gravar.",
+                motivo: "simulacao_desconhecida_ou_vencida",
+            },
+        };
+    }
+
+    if (previa.clienteId !== corpo.clienteId || previa.tagName.toUpperCase() !== corpo.tagName.toUpperCase()) {
+        return { status: 400, data: { erro: "O simulacaoId é de outra tag ou de outro cliente." } };
+    }
+
+    // Uso único: daqui em diante, qualquer recusa exige nova prévia.
+    previas.delete(id);
+
+    const estado = estadoDe(corpo.clienteId, corpo.tagName);
+    if (!estado) return { status: 500, data: { erro: "Modo falso: tag desconhecida." } };
+
+    if (carimbo(estado.atual) !== previa.carimbo) {
+        return {
+            status: 409,
+            data: {
+                erro: "O perfil atual da tag mudou desde a simulação. Simule de novo para ver a prévia atualizada.",
+                motivo: "perfil_atual_mudou",
+            },
+        };
+    }
+
+    // Primeiro perfil da tag: não há versão para guardar (como na API).
+    if (estado.atual) guardarVersao(estado, estado.atual, "gravacao", previa, id);
+
+    const indice = CENARIOS.indexOf(estado.cenario) + 1;
+    estado.atual = {
+        ...previa.candidato,
+        id: estado.atual?.id ?? indice,
+        dataTreinamento: textoLocal(new Date()),
+    };
+
+    return {
+        status: 200,
+        data: {
+            mensagem: "Perfil gravado a partir da simulação.",
+            gravado: true,
+            simulacaoId: id,
+            clienteId: corpo.clienteId,
+            tagName: estado.tagName,
+            inicio: previa.inicio,
+            fim: previa.fim,
+            perfil: estado.atual,
+            carimboPerfilAtual: carimbo(estado.atual),
+        },
+    };
+}
+
+function restaurar(clienteId: string, tagName: string, corpo: { carimboAtual?: string } | undefined) {
+    if (!corpo?.carimboAtual) {
+        return { status: 400, data: { erro: "carimboAtual é obrigatório." } };
+    }
+
+    const estado = estadoDe(clienteId, tagName);
+
+    if (!estado?.atual) {
+        return {
+            status: 404,
+            data: { erro: "A tag não tem perfil gravado; não há o que voltar.", motivo: "sem_perfil_atual" },
+        };
+    }
+
+    if (carimbo(estado.atual) !== corpo.carimboAtual) {
+        return {
+            status: 409,
+            data: {
+                erro: "O perfil atual da tag mudou desde a última leitura. Atualize a tela antes de voltar.",
+                motivo: "perfil_atual_mudou",
+            },
+        };
+    }
+
+    const anterior = versaoAnteriorDe(estado);
+
+    if (!anterior) {
+        return {
+            status: 404,
+            data: { erro: "A tag não tem versão anterior guardada.", motivo: "sem_versao_anterior" },
+        };
+    }
+
+    // Guarda a que estava em uso: voltar de novo desfaz este voltar.
+    guardarVersao(estado, estado.atual, "restauracao");
+    estado.atual = { ...anterior.perfil, id: estado.atual.id };
+
+    return {
+        status: 200,
+        data: {
+            mensagem: "Perfil voltou à versão anterior.",
+            restaurado: true,
+            ...consultaDe(clienteId, { ...estado, atual: estado.atual }),
+        },
+    };
 }
 
 // clienteDaTela: GET /api/tags e /api/tags/perfis não recebem o cliente (a API devolve todos);
@@ -437,14 +711,33 @@ export async function responderFake(
         return consultar(partes[2], partes[3]);
     }
 
+    if (
+        metodo === "post" &&
+        partes.length === 5 &&
+        partes[0] === "tags" &&
+        partes[1] === "perfis" &&
+        partes[4] === "restaurar-anterior"
+    ) {
+        return restaurar(partes[2], partes[3], corpo as { carimboAtual?: string } | undefined);
+    }
+
     if (metodo === "post" && url === "/tags/treinar-perfil") {
-        const pedido = corpo as { clienteId: string; tagName: string; inicio?: string; fim?: string };
+        const pedido = corpo as {
+            clienteId: string;
+            tagName: string;
+            inicio?: string;
+            fim?: string;
+            simulacaoId?: string;
+            gravar?: boolean;
+        };
+
+        if (pedido.simulacaoId !== undefined) return gravar(pedido);
 
         if (pedido.inicio && pedido.fim) {
             return simular({ ...pedido, inicio: pedido.inicio, fim: pedido.fim });
         }
 
-        return { status: 400, data: { erro: "Modo falso: nesta etapa só a simulação (com inicio e fim)." } };
+        return { status: 400, data: { erro: "Modo falso: o treino de 24 h sem período não é simulado." } };
     }
 
     return { status: 404, data: { erro: `Modo falso: rota não simulada (${metodo.toUpperCase()} ${url}).` } };

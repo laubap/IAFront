@@ -252,6 +252,123 @@ export async function simularPerfil(
     throw erroDaResposta(resposta);
 }
 
+// VITE_PERMITIR_GRAVAR_PERFIL=1: libera "Aplicar" e "Voltar ao anterior", que mudam a detecção.
+// Desligada por padrão, para não gravar por engano durante testes.
+export const gravarPerfilPermitido = import.meta.env.VITE_PERMITIR_GRAVAR_PERFIL === "1";
+
+interface RespostaGravacao {
+    mensagem: string;
+    gravado: boolean;
+    simulacaoId: string;
+    clienteId: string;
+    tagName: string;
+    inicio: string | null;
+    fim: string | null;
+    perfil: PerfilTag;
+    carimboPerfilAtual: string;
+}
+
+export type ResultadoGravacao =
+    | { tipo: "gravado"; mensagem: string; perfil: PerfilTag; carimbo: string }
+    // 409 simulacao_desconhecida_ou_vencida: id vencido, já usado ou perdido num reinício da API.
+    | { tipo: "previa_vencida"; mensagem: string }
+    // 409 perfil_atual_mudou: o perfil mudou desde a prévia (o id é consumido).
+    | { tipo: "perfil_mudou"; mensagem: string };
+
+function motivoDe(resposta: Resposta<unknown>): string | undefined {
+    return (resposta.data as { motivo?: string } | null)?.motivo;
+}
+
+function mensagemDe(resposta: Resposta<unknown>): string {
+    return (resposta.data as { erro?: string } | null)?.erro ?? "";
+}
+
+// POST /api/tags/treinar-perfil { clienteId, tagName, simulacaoId, gravar: true }.
+// MUDA A DETECÇÃO: grava exatamente o candidato da prévia. 400 vira erro.
+export async function gravarSimulacao(
+    clienteId: string,
+    tagName: string,
+    simulacaoId: string
+): Promise<ResultadoGravacao> {
+    const resposta = await requisitar<RespostaGravacao>(clienteId, "post", "/tags/treinar-perfil", {
+        clienteId,
+        tagName,
+        simulacaoId,
+        gravar: true,
+    });
+
+    if (resposta.status === 200) {
+        return {
+            tipo: "gravado",
+            mensagem: resposta.data.mensagem,
+            perfil: resposta.data.perfil,
+            carimbo: resposta.data.carimboPerfilAtual,
+        };
+    }
+
+    if (resposta.status === 409) {
+        return motivoDe(resposta) === "perfil_atual_mudou"
+            ? { tipo: "perfil_mudou", mensagem: mensagemDe(resposta) }
+            : { tipo: "previa_vencida", mensagem: mensagemDe(resposta) };
+    }
+
+    throw erroDaResposta(resposta);
+}
+
+export type ResultadoRestauracao =
+    | { tipo: "restaurado"; mensagem: string; consulta: PerfilTagConsulta }
+    // 409 perfil_atual_mudou: o carimbo que a tela tem está velho.
+    | { tipo: "perfil_mudou"; mensagem: string }
+    // 404 sem_versao_anterior / sem_perfil_atual.
+    | { tipo: "sem_versao_anterior"; mensagem: string }
+    | { tipo: "sem_perfil_atual"; mensagem: string };
+
+// POST /api/tags/perfis/{clienteId}/{tagName}/restaurar-anterior { carimboAtual }.
+// MUDA A DETECÇÃO: volta à versão anterior e guarda a que estava em uso (voltar de novo desfaz).
+export async function restaurarAnterior(
+    clienteId: string,
+    tagName: string,
+    carimboAtual: string
+): Promise<ResultadoRestauracao> {
+    const resposta = await requisitar<PerfilTagConsulta & { mensagem: string }>(
+        clienteId,
+        "post",
+        `/tags/perfis/${encodeURIComponent(clienteId)}/${encodeURIComponent(tagName)}/restaurar-anterior`,
+        { carimboAtual }
+    );
+
+    if (resposta.status === 200) {
+        const { mensagem, ...consulta } = resposta.data;
+        return {
+            tipo: "restaurado",
+            mensagem,
+            consulta: {
+                clienteId: consulta.clienteId,
+                tagName: consulta.tagName,
+                perfil: consulta.perfil,
+                carimbo: consulta.carimbo,
+                versaoAnterior: consulta.versaoAnterior,
+            },
+        };
+    }
+
+    const motivo = motivoDe(resposta);
+
+    if (resposta.status === 409 && motivo === "perfil_atual_mudou") {
+        return { tipo: "perfil_mudou", mensagem: mensagemDe(resposta) };
+    }
+
+    if (resposta.status === 404 && motivo === "sem_versao_anterior") {
+        return { tipo: "sem_versao_anterior", mensagem: mensagemDe(resposta) };
+    }
+
+    if (resposta.status === 404 && motivo === "sem_perfil_atual") {
+        return { tipo: "sem_perfil_atual", mensagem: mensagemDe(resposta) };
+    }
+
+    throw erroDaResposta(resposta);
+}
+
 // Data em horário local, sem fuso, no formato que a API espera: "YYYY-MM-DDTHH:mm:ss".
 export function textoLocal(data: Date): string {
     const d2 = (n: number) => String(n).padStart(2, "0");
