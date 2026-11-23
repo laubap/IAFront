@@ -13,7 +13,10 @@ import {
     Typography,
 } from "@mui/material";
 
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+
 import type { AvisoTreinoPerfil } from "../../../services/treinoPerfil";
+import { COR } from "./estilo";
 import { textoAviso, tituloAviso } from "./textosAvisos";
 
 interface AvisosProps {
@@ -22,23 +25,36 @@ interface AvisosProps {
 }
 
 // Pontos de atenção em linguagem simples. Não impedem aplicar nem mudam a detecção.
+// Amarelo = atenção; verde = nada a observar; informações em cinza (não são alerta).
 export function AvisosSimulacao({ avisos, informacoes }: AvisosProps) {
     return (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
             {avisos.length === 0 && (
-                <Alert severity="success">Nenhum ponto de atenção sobre o período escolhido.</Alert>
+                <Alert variant="outlined" severity="success">
+                    Nenhum ponto de atenção sobre o período escolhido.
+                </Alert>
             )}
 
             {avisos.map((aviso) => (
-                <Alert key={aviso.codigo} severity="warning">
-                    <AlertTitle>{tituloAviso(aviso)}</AlertTitle>
+                <Alert key={aviso.codigo} variant="outlined" severity="warning" sx={{ color: "text.primary" }}>
+                    <AlertTitle sx={{ color: "warning.main" }}>{tituloAviso(aviso)}</AlertTitle>
                     {textoAviso(aviso)}
                 </Alert>
             ))}
 
             {informacoes.map((informacao) => (
-                <Alert key={informacao.codigo} severity="info">
-                    <AlertTitle>{tituloAviso(informacao)}</AlertTitle>
+                <Alert
+                    key={informacao.codigo}
+                    variant="outlined"
+                    severity="info"
+                    icon={<InfoOutlinedIcon fontSize="inherit" />}
+                    sx={{
+                        color: "text.primary",
+                        borderColor: COR.borda,
+                        "& .MuiAlert-icon": { color: "text.secondary" },
+                    }}
+                >
+                    <AlertTitle sx={{ color: "text.primary" }}>{tituloAviso(informacao)}</AlertTitle>
                     {textoAviso(informacao)}
                 </Alert>
             ))}
@@ -103,8 +119,8 @@ export function BloqueiosSimulacao({ bloqueios, detalheBridge }: BloqueiosSimula
     const [mostrarDetalhe, setMostrarDetalhe] = useState(false);
 
     return (
-        <Alert severity="error">
-            <AlertTitle>Não foi possível fazer a prévia com este período</AlertTitle>
+        <Alert variant="outlined" severity="error" sx={{ color: "text.primary" }}>
+            <AlertTitle sx={{ color: "error.main" }}>Não foi possível fazer a prévia com este período</AlertTitle>
 
             {bloqueios.map((bloqueio) => (
                 <Typography key={bloqueio} variant="body2">

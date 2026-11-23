@@ -23,6 +23,8 @@ export interface FaixaGrafico {
     cor: string;
     rotulo: string;
     tracejada?: boolean;
+    // false: só o contorno, sem preenchimento (não cobre a linha da tag). Padrão: true.
+    preenchida?: boolean;
 }
 
 interface TagTrendChartProps {
@@ -87,9 +89,10 @@ function TagTrendChart({
                             y1={faixa.min}
                             y2={faixa.max}
                             fill={faixa.cor}
-                            fillOpacity={0.14}
+                            fillOpacity={faixa.preenchida === false ? 0 : 0.14}
                             stroke={faixa.cor}
                             strokeOpacity={0.8}
+                            strokeWidth={faixa.preenchida === false ? 1.5 : 1}
                             strokeDasharray={faixa.tracejada ? "6 4" : undefined}
                             ifOverflow="extendDomain"
                         />
@@ -118,7 +121,13 @@ function TagTrendChart({
                 <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", mt: 1, justifyContent: "center" }}>
                     <Legenda cor="#60A5FA" rotulo="Valores do período" linha />
                     {faixas.map((faixa) => (
-                        <Legenda key={faixa.rotulo} cor={faixa.cor} rotulo={faixa.rotulo} tracejada={faixa.tracejada} />
+                        <Legenda
+                            key={faixa.rotulo}
+                            cor={faixa.cor}
+                            rotulo={faixa.rotulo}
+                            tracejada={faixa.tracejada}
+                            preenchida={faixa.preenchida !== false}
+                        />
                     ))}
                 </Box>
             )}
@@ -131,11 +140,13 @@ function Legenda({
     rotulo,
     linha = false,
     tracejada = false,
+    preenchida = true,
 }: {
     cor: string;
     rotulo: string;
     linha?: boolean;
     tracejada?: boolean;
+    preenchida?: boolean;
 }) {
     return (
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -146,13 +157,15 @@ function Legenda({
                         : {
                               width: 22,
                               height: 12,
-                              backgroundColor: `${cor}33`,
+                              backgroundColor: preenchida ? `${cor}33` : "transparent",
                               border: `1.5px ${tracejada ? "dashed" : "solid"} ${cor}`,
                               borderRadius: 0.5,
                           }
                 }
             />
-            <Typography variant="body2">{rotulo}</Typography>
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                {rotulo}
+            </Typography>
         </Box>
     );
 }

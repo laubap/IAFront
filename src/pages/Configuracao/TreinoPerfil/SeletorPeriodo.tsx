@@ -19,10 +19,6 @@ function SeletorPeriodo({ periodo, periodoValidado, simulando, aoMudar, aoSimula
 
     return (
         <Box>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                Escolha um período em que a tag funcionou normalmente, de preferência com 24 horas ou mais.
-            </Typography>
-
             <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mb: 2 }}>
                 <Button size="small" variant="outlined" disabled={simulando} onClick={() => aoMudar(ultimas24Horas())}>
                     Últimas 24 horas
@@ -60,7 +56,7 @@ function SeletorPeriodo({ periodo, periodoValidado, simulando, aoMudar, aoSimula
             </Box>
 
             {horas !== null && horas > 0 && (
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                <Typography variant="body2" sx={{ mb: 2, color: "text.secondary" }}>
                     Duração: {horas.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} horas
                 </Typography>
             )}
@@ -74,7 +70,7 @@ function SeletorPeriodo({ periodo, periodoValidado, simulando, aoMudar, aoSimula
                 {simulando ? "Preparando a prévia…" : "Ver prévia"}
             </Button>
 
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+            <Typography variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>
                 A prévia não muda nada na detecção.
             </Typography>
         </Box>

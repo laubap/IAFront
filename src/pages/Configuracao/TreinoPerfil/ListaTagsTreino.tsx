@@ -9,6 +9,8 @@ import {
     Typography,
 } from "@mui/material";
 
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+
 import type { TagTreino } from "../../../services/treinoPerfil";
 import { faixaEmTexto, faixaNormal, perfilSemNegativos } from "./faixaNormal";
 import { formatarDataHora } from "./formatar";
@@ -26,17 +28,19 @@ interface ListaTagsTreinoProps {
     aoSelecionar: (tagName: string) => void;
 }
 
-// Tags configuradas do cliente juntadas com os perfis (só leitura).
+const celulaCabecalho = { color: "text.secondary", fontWeight: 500 };
+
+// Tags configuradas do cliente juntadas com os perfis (só leitura). A linha inteira é clicável.
 function ListaTagsTreino({ tags, selecionada, desabilitada, descricaoDe, aoSelecionar }: ListaTagsTreinoProps) {
     return (
         <Box sx={{ overflowX: "auto" }}>
             <Table size="small">
                 <TableHead>
                     <TableRow>
-                        <TableCell>Tag</TableCell>
-                        <TableCell>Hoje é normal entre (aprox.)</TableCell>
-                        <TableCell>Perfil de</TableCell>
-                        <TableCell>Situação</TableCell>
+                        <TableCell sx={celulaCabecalho}>Tag</TableCell>
+                        <TableCell sx={celulaCabecalho}>Hoje é normal entre (aprox.)</TableCell>
+                        <TableCell sx={celulaCabecalho}>Perfil de</TableCell>
+                        <TableCell sx={celulaCabecalho} />
                     </TableRow>
                 </TableHead>
 
@@ -53,25 +57,28 @@ function ListaTagsTreino({ tags, selecionada, desabilitada, descricaoDe, aoSelec
                                 sx={{ cursor: desabilitada ? "default" : "pointer" }}
                             >
                                 <TableCell>
-                                    <Typography sx={{ fontWeight: 600 }}>{tag.tagName}</Typography>
+                                    <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{tag.tagName}</Typography>
                                     {descricao && (
-                                        <Typography variant="body2" color="text.secondary">
+                                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
                                             {descricao}
                                         </Typography>
                                     )}
+                                    <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap", mt: 0.5 }}>
+                                        {!tag.perfil && <Chip size="small" color="warning" variant="outlined" label="sem perfil" />}
+                                        {!tag.configurada && <Chip size="small" variant="outlined" label="não configurada" />}
+                                        {tag.iaAtiva === false && <Chip size="small" variant="outlined" label="IA desligada" />}
+                                    </Box>
                                 </TableCell>
                                 <TableCell>
                                     {tag.perfil
                                         ? faixaEmTexto(faixaNormal(tag.perfil, perfilSemNegativos(tag.perfil)), unidade)
                                         : "—"}
                                 </TableCell>
-                                <TableCell>{formatarDataHora(tag.perfil?.dataTreinamento)}</TableCell>
-                                <TableCell>
-                                    <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
-                                        {!tag.perfil && <Chip size="small" color="warning" label="sem perfil" />}
-                                        {!tag.configurada && <Chip size="small" label="não configurada" />}
-                                        {tag.iaAtiva === false && <Chip size="small" label="IA desligada" />}
-                                    </Box>
+                                <TableCell sx={{ color: "text.secondary" }}>
+                                    {formatarDataHora(tag.perfil?.dataTreinamento)}
+                                </TableCell>
+                                <TableCell align="right" sx={{ width: 40, color: "text.secondary" }}>
+                                    <ChevronRightIcon fontSize="small" />
                                 </TableCell>
                             </TableRow>
                         );

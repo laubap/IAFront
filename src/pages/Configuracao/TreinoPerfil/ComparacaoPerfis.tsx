@@ -9,11 +9,14 @@ import {
 } from "@mui/material";
 
 import type { PerfilTag } from "../../../services/treinoPerfil";
+import Ajuda from "./Ajuda";
 import { faixaEmTexto, faixaNormal, numeroSimples } from "./faixaNormal";
 import { formatarDataHora, formatarNumero, formatarPercentual } from "./formatar";
+import { AJUDA } from "./textosAjuda";
 
 interface Linha {
     rotulo: string;
+    ajuda?: string;
     // Campo lido pela detecção (PredictionDetectionPreparationService).
     deteccao?: boolean;
     valor: (perfil: PerfilTag, unidade?: string, cortarEmZero?: boolean) => string;
@@ -23,15 +26,20 @@ function comUnidade(texto: string, unidade?: string) {
     return unidade ? `${texto} ${unidade}` : texto;
 }
 
-// Visão simples: o que muda para quem não é técnico.
+// Visão simples: o que muda, em termos que qualquer pessoa entende.
 const LINHAS_SIMPLES: Linha[] = [
     {
-        rotulo: "Faixa normal (aproximada)",
+        rotulo: "Faixa normal",
+        ajuda: AJUDA.faixaNormal,
         valor: (p, u, cortar) => `entre ${faixaEmTexto(faixaNormal(p, cortar), u)}`,
     },
-    { rotulo: "Valor típico", valor: (p, u) => comUnidade(numeroSimples(p.media), u) },
-    { rotulo: "Variação normal", valor: (p, u) => comUnidade(`± ${numeroSimples(p.desvioPadrao)}`, u) },
-    { rotulo: "Tempo em zero", valor: (p) => formatarPercentual(p.percentualZeros) },
+    { rotulo: "Valor típico", ajuda: AJUDA.valorTipico, valor: (p, u) => comUnidade(numeroSimples(p.media), u) },
+    {
+        rotulo: "Variação normal",
+        ajuda: AJUDA.variacaoNormal,
+        valor: (p, u) => comUnidade(`± ${numeroSimples(p.desvioPadrao)}`, u),
+    },
+    { rotulo: "Tempo em zero", ajuda: AJUDA.tempoEmZero, valor: (p) => formatarPercentual(p.percentualZeros) },
 ];
 
 // Visão completa ("Detalhes técnicos"): todas as colunas relevantes, com os 4 da detecção em destaque.
@@ -58,6 +66,8 @@ interface ComparacaoPerfisProps {
     cortarEmZero?: boolean;
 }
 
+const celulaCabecalho = { color: "text.secondary", fontWeight: 500 };
+
 // Perfil de hoje × perfil que o período produziria (não gravado).
 function ComparacaoPerfis({ atual, candidato, modo, unidade, cortarEmZero = false }: ComparacaoPerfisProps) {
     const linhas = modo === "simples" ? LINHAS_SIMPLES : LINHAS_COMPLETAS;
@@ -67,9 +77,13 @@ function ComparacaoPerfis({ atual, candidato, modo, unidade, cortarEmZero = fals
             <Table size="small">
                 <TableHead>
                     <TableRow>
-                        <TableCell />
-                        <TableCell align="right">Hoje</TableCell>
-                        <TableCell align="right">Com este período</TableCell>
+                        <TableCell sx={celulaCabecalho} />
+                        <TableCell align="right" sx={celulaCabecalho}>
+                            Hoje
+                        </TableCell>
+                        <TableCell align="right" sx={celulaCabecalho}>
+                            Com este período
+                        </TableCell>
                     </TableRow>
                 </TableHead>
 
@@ -78,11 +92,12 @@ function ComparacaoPerfis({ atual, candidato, modo, unidade, cortarEmZero = fals
                         <TableRow key={linha.rotulo}>
                             <TableCell sx={{ fontWeight: linha.deteccao ? 700 : 400 }}>
                                 {linha.rotulo}
+                                {linha.ajuda && <Ajuda texto={linha.ajuda} />}
                                 {linha.deteccao && (
-                                    <Chip size="small" label="detecção" color="primary" variant="outlined" sx={{ ml: 1 }} />
+                                    <Chip size="small" label="detecção" variant="outlined" sx={{ ml: 1 }} />
                                 )}
                             </TableCell>
-                            <TableCell align="right">
+                            <TableCell align="right" sx={{ color: "text.secondary" }}>
                                 {atual ? linha.valor(atual, unidade, cortarEmZero) : "sem perfil"}
                             </TableCell>
                             <TableCell align="right" sx={{ fontWeight: 600 }}>

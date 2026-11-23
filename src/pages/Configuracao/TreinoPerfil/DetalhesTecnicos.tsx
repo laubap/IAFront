@@ -3,19 +3,27 @@ import { Accordion, AccordionDetails, AccordionSummary, Typography } from "@mui/
 
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 
+import { COR, RAIO } from "./estilo";
+
 // Bloco recolhível com o que só interessa a quem é técnico (fechado por padrão).
-function DetalhesTecnicos({ children }: { children: ReactNode }) {
+function DetalhesTecnicos({ titulo = "Detalhes técnicos", children }: { titulo?: string; children: ReactNode }) {
     return (
         <Accordion
             disableGutters
-            sx={{ mt: 2, backgroundColor: "#111827", "&::before": { display: "none" }, borderRadius: 2 }}
+            elevation={0}
+            sx={{
+                backgroundColor: "transparent",
+                border: `1px solid ${COR.borda}`,
+                borderRadius: `${RAIO} !important`,
+                "&::before": { display: "none" },
+            }}
         >
-            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Typography variant="body2" color="text.secondary">
-                    Detalhes técnicos
+            <AccordionSummary expandIcon={<ExpandMoreIcon sx={{ color: "text.secondary" }} />}>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                    {titulo}
                 </Typography>
             </AccordionSummary>
-            <AccordionDetails>{children}</AccordionDetails>
+            <AccordionDetails sx={{ color: "text.primary" }}>{children}</AccordionDetails>
         </Accordion>
     );
 }

@@ -1,19 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-    Alert,
-    Box,
-    Button,
-    CircularProgress,
-    Grid,
-    Step,
-    StepLabel,
-    Stepper,
-    Typography,
-} from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
 
 import ModelTrainingIcon from "@mui/icons-material/ModelTraining";
 
-import InfoCard from "../../../components/InfoCard/InfoCard";
 import SectionTitle from "../../../components/SectionTitle/SectionTitle";
 import TagTrendChart from "../../../components/TagTrendChart/TagTrendChart";
 import { useCliente } from "../../../contexts/ClienteContext";
@@ -33,14 +22,18 @@ import {
     textoLocal,
     treinoPerfilModoFake,
 } from "../../../services/treinoPerfil";
+import Ajuda from "./Ajuda";
 import { AvisosSimulacao, AvisosTecnicos, BloqueiosSimulacao } from "./AvisosSimulacao";
 import ComparacaoPerfis from "./ComparacaoPerfis";
 import ConclusaoPrevia from "./ConclusaoPrevia";
 import DetalhesTecnicos from "./DetalhesTecnicos";
+import { COR } from "./estilo";
 import {
+    faixaEmTexto,
     faixaFoiCortada,
     faixaNormal,
     LEGENDA_APROXIMACAO,
+    perfilSemNegativos,
     reduzirSerie,
     serieSemNegativos,
     TEXTO_CORTE_PERIODO,
@@ -51,29 +44,43 @@ import type { DescricaoTag } from "./ListaTagsTreino";
 import ListaTagsTreino from "./ListaTagsTreino";
 import type { ResultadoAplicar } from "./PassoAplicar";
 import PassoAplicar from "./PassoAplicar";
+import type { EstadoPasso } from "./PassoGuiado";
+import PassoGuiado from "./PassoGuiado";
 import PerfilAtual from "./PerfilAtual";
 import SeletorPeriodo from "./SeletorPeriodo";
+import { AJUDA } from "./textosAjuda";
 import type { ResultadoVoltar } from "./VoltarAnterior";
-import VoltarAnterior from "./VoltarAnterior";
+import VoltarAnteriorDialog, { AvisoResultadoVoltar, BotaoVoltar } from "./VoltarAnterior";
 
-const PASSOS = ["Tag", "Período", "Prévia", "Aplicar"];
+// Passo atual da coluna guiada. 4 = tudo feito (perfil aplicado).
+type Etapa = 0 | 1 | 2 | 3 | 4;
 
-const COR_FAIXA_HOJE = "#F59E0B";
-const COR_FAIXA_NOVA = "#22C55E";
+const LARGURA_COLUNA = 960;
+
+function Subtitulo({ texto, ajuda }: { texto: string; ajuda?: string }) {
+    return (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 1 }}>
+            <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{texto}</Typography>
+            {ajuda && <Ajuda texto={ajuda} />}
+        </Box>
+    );
+}
 
 // Configuração → Treino do perfil (PLANO_PRODUTO §3.1; BACKLOG 37, D4).
-// ① Tag → ② Período → ③ Prévia (nada é gravado) → ④ Aplicar (muda a detecção; "Voltar ao anterior" desfaz).
+// Uma coluna guiada: ① Tag → ② Período → ③ Prévia (nada é gravado) → ④ Aplicar (muda a detecção).
+// Só o passo atual fica aberto; os feitos viram uma linha de resumo; os próximos ficam apagados.
 // Aplicar e voltar só ficam habilitados com VITE_PERMITIR_GRAVAR_PERFIL=1.
 function TreinoPerfil() {
     const { clienteId, tags: tagsBridge } = useCliente();
     const periodoValidado = useMemo(() => periodoValidadoConfigurado(), []);
+
+    const [etapa, setEtapa] = useState<Etapa>(0);
 
     const [tags, setTags] = useState<TagTreino[] | null>(null);
     const [erroTags, setErroTags] = useState<string | null>(null);
     const [versaoLista, setVersaoLista] = useState(0);
 
     const [tagName, setTagName] = useState<string | null>(null);
-    const [listaAberta, setListaAberta] = useState(true);
     // undefined = carregando; null = tag sem perfil.
     const [consulta, setConsulta] = useState<PerfilTagConsulta | null | undefined>(undefined);
     const [erroConsulta, setErroConsulta] = useState<string | null>(null);
@@ -172,8 +179,10 @@ function TreinoPerfil() {
     }
 
     function selecionarTag(nome: string) {
-        setListaAberta(false);
-        if (nome === tagName) return;
+        if (nome === tagName) {
+            setEtapa(previa ? 2 : 1);
+            return;
+        }
 
         setTagName(nome);
         setConsulta(undefined);
@@ -182,6 +191,7 @@ function TreinoPerfil() {
         setErroSimulacao(null);
         setResultadoAplicar(null);
         setResultadoVoltar(null);
+        setEtapa(1);
     }
 
     // inicio/fim em horário local, sem fuso ("YYYY-MM-DDTHH:mm:ss").
@@ -193,15 +203,19 @@ function TreinoPerfil() {
         setErroSimulacao(null);
         setResultadoAplicar(null);
         setResultadoVoltar(null);
+        setEtapa(2);
 
         try {
             const resultado = await simularPerfil(clienteId, tagName, inicio, fim);
 
             setAgora(Date.now());
             setSimulacao(resultado);
+            // Bloqueio: volta ao período, onde o motivo aparece.
+            if (resultado.bloqueios.length > 0) setEtapa(1);
         } catch (error) {
             console.error("Erro ao simular o perfil:", error);
             setErroSimulacao(mensagemDeErro(error));
+            setEtapa(1);
         } finally {
             setSimulando(false);
         }
@@ -225,6 +239,7 @@ function TreinoPerfil() {
 
             if (resultado.tipo === "gravado") {
                 setResultadoAplicar({ tipo: "aplicado", hora: resultado.perfil.dataTreinamento });
+                setEtapa(4);
                 recarregarPerfil();
                 setVersaoLista((versao) => versao + 1);
             } else {
@@ -258,6 +273,7 @@ function TreinoPerfil() {
                 // A prévia comparava com o perfil de antes: deixa de valer.
                 setSimulacao(null);
                 setResultadoAplicar(null);
+                setEtapa(1);
                 setVersaoLista((versao) => versao + 1);
             } else {
                 setResultadoVoltar({ tipo: resultado.tipo, mensagem: resultado.mensagem });
@@ -274,10 +290,8 @@ function TreinoPerfil() {
     const previa = simulacao && simulacao.bloqueios.length === 0 && simulacao.candidato ? simulacao : null;
     const bloqueada = simulacao !== null && simulacao.bloqueios.length > 0;
     const restanteMs = validaAteMs === null ? null : validaAteMs - agora;
-    const tagEscolhida = tagName !== null && !listaAberta;
-    const aplicado = resultadoAplicar?.tipo === "aplicado";
 
-    const passoAtivo = !tagEscolhida ? 0 : aplicado ? PASSOS.length : previa ? 3 : simulando ? 2 : 1;
+    const estado = (passo: number): EstadoPasso => (passo < etapa ? "feito" : passo === etapa ? "atual" : "futuro");
 
     // Corte em zero da faixa normal: a tag não teve valor negativo no período da prévia.
     const cortarEmZero = previa ? serieSemNegativos(previa.serie) : false;
@@ -288,91 +302,120 @@ function TreinoPerfil() {
         serieGrafico.length > 1 &&
         serieGrafico[0].dataHora.slice(0, 10) !== serieGrafico[serieGrafico.length - 1].dataHora.slice(0, 10);
 
+    const resumoHoje =
+        consulta === undefined
+            ? erroConsulta
+                ? "perfil de hoje indisponível"
+                : "lendo o perfil de hoje…"
+            : consulta === null
+              ? "ainda sem perfil"
+              : `hoje: normal entre ${faixaEmTexto(faixaNormal(consulta.perfil, perfilSemNegativos(consulta.perfil)), unidade)}`;
+
+    const quantidadeAvisos = previa?.avisos.length ?? 0;
+
     return (
-        <Box>
+        <Box sx={{ color: "text.primary", maxWidth: LARGURA_COLUNA }}>
             <SectionTitle
                 titulo="Treino do perfil"
-                subtitulo={`Cliente ${clienteId}. Ensinar à IA o que é normal para uma tag, a partir de um período escolhido.`}
+                subtitulo={`Cliente ${clienteId}. Ensinar à IA o que é normal para uma tag, em 4 passos.`}
                 icon={<ModelTrainingIcon />}
             />
 
             {treinoPerfilModoFake && (
-                <Alert severity="warning" sx={{ mb: 3 }}>
-                    Modo de dados falsos (VITE_TREINO_PERFIL_FAKE=1): esta tela não chama a API; os dados são de teste
-                    e aplicar/voltar só mudam a memória desta aba.
+                <Alert variant="outlined" severity="warning" sx={{ mb: 2, color: "text.primary" }}>
+                    Modo de dados falsos: esta tela não chama a API; aplicar e voltar só mudam a memória desta aba.
                 </Alert>
             )}
 
-            <Box sx={{ backgroundColor: "#1F2937", borderRadius: 3, py: 2.5, px: 2, mb: 3 }}>
-                <Stepper activeStep={passoAtivo} alternativeLabel>
-                    {PASSOS.map((passo) => (
-                        <Step key={passo}>
-                            <StepLabel>{passo}</StepLabel>
-                        </Step>
-                    ))}
-                </Stepper>
-            </Box>
-
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
                 {/* ① Tag */}
-                <InfoCard titulo="① Escolha a tag">
-                    {!tagEscolhida && (
+                <PassoGuiado
+                    numero={1}
+                    titulo="Tag"
+                    ajuda={AJUDA.tag}
+                    estado={estado(0)}
+                    resumo={
                         <>
-                            {erroTags && <Alert severity="error">Não foi possível listar as tags: {erroTags}</Alert>}
-                            {!erroTags && tags === null && <CircularProgress size={24} />}
-                            {tags?.length === 0 && (
-                                <Alert severity="info">Nenhuma tag configurada ou com perfil para este cliente.</Alert>
-                            )}
-                            {tags && tags.length > 0 && (
-                                <ListaTagsTreino
-                                    tags={tags}
-                                    selecionada={tagName}
-                                    desabilitada={ocupado}
-                                    descricaoDe={descricaoDe}
-                                    aoSelecionar={selecionarTag}
-                                />
-                            )}
-                        </>
-                    )}
-
-                    {tagEscolhida && (
-                        <>
-                            <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", mb: 2 }}>
-                                <Box>
-                                    <Typography variant="h6">{tagName}</Typography>
-                                    {descricao && <Typography color="text.secondary">{descricao}</Typography>}
-                                </Box>
-                                <Button size="small" variant="outlined" disabled={ocupado} onClick={() => setListaAberta(true)}>
-                                    Trocar tag
-                                </Button>
+                            <Box component="span" sx={{ color: "text.primary", fontWeight: 600 }}>
+                                {tagName}
                             </Box>
-
-                            <PerfilAtual consulta={consulta} erro={erroConsulta} unidade={unidade} />
-
-                            {consulta !== undefined && !erroConsulta && (
-                                <VoltarAnterior
-                                    consulta={consulta}
-                                    unidade={unidade}
-                                    permitido={gravarPerfilPermitido}
-                                    processando={voltando}
-                                    resultado={resultadoVoltar}
-                                    dialogAberto={dialogVoltarAberto}
-                                    aoAbrir={() => setDialogVoltarAberto(true)}
-                                    aoFechar={() => setDialogVoltarAberto(false)}
-                                    aoConfirmar={() => void voltar()}
-                                    aoRecarregar={() => {
-                                        setResultadoVoltar(null);
-                                        recarregarPerfil();
-                                    }}
-                                />
-                            )}
+                            {descricao ? ` — ${descricao}` : ""} · {resumoHoje}
                         </>
+                    }
+                    acoes={
+                        <>
+                            <BotaoVoltar
+                                consulta={consulta}
+                                permitido={gravarPerfilPermitido}
+                                desabilitado={ocupado}
+                                aoClicar={() => setDialogVoltarAberto(true)}
+                            />
+                            <Button size="small" color="inherit" disabled={ocupado} onClick={() => setEtapa(0)}>
+                                Trocar
+                            </Button>
+                        </>
+                    }
+                    abaixoDoResumo={
+                        (resultadoVoltar || erroConsulta) && (
+                            <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                                {erroConsulta && (
+                                    <Alert variant="outlined" severity="error" sx={{ color: "text.primary" }}>
+                                        Não foi possível ler o perfil de hoje: {erroConsulta}
+                                    </Alert>
+                                )}
+                                {resultadoVoltar && (
+                                    <AvisoResultadoVoltar
+                                        resultado={resultadoVoltar}
+                                        aoRecarregar={() => {
+                                            setResultadoVoltar(null);
+                                            recarregarPerfil();
+                                        }}
+                                    />
+                                )}
+                            </Box>
+                        )
+                    }
+                >
+                    {erroTags && (
+                        <Alert variant="outlined" severity="error" sx={{ color: "text.primary" }}>
+                            Não foi possível listar as tags: {erroTags}
+                        </Alert>
                     )}
-                </InfoCard>
+                    {!erroTags && tags === null && <CircularProgress size={24} />}
+                    {tags?.length === 0 && (
+                        <Typography sx={{ color: "text.secondary" }}>
+                            Nenhuma tag configurada ou com perfil para este cliente.
+                        </Typography>
+                    )}
+                    {tags && tags.length > 0 && (
+                        <ListaTagsTreino
+                            tags={tags}
+                            selecionada={tagName}
+                            desabilitada={ocupado}
+                            descricaoDe={descricaoDe}
+                            aoSelecionar={selecionarTag}
+                        />
+                    )}
+                </PassoGuiado>
 
                 {/* ② Período */}
-                {tagEscolhida && (
-                    <InfoCard titulo="② Escolha o período">
+                <PassoGuiado
+                    numero={2}
+                    titulo="Período"
+                    ajuda={AJUDA.periodo}
+                    estado={estado(1)}
+                    resumo={
+                        previa
+                            ? `${formatarDataHora(previa.inicio)} → ${formatarDataHora(previa.fim)}`
+                            : `${formatarDataHora(periodo.inicio)} → ${formatarDataHora(periodo.fim)}`
+                    }
+                    acoes={
+                        <Button size="small" color="inherit" disabled={ocupado} onClick={() => setEtapa(1)}>
+                            Alterar
+                        </Button>
+                    }
+                >
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                         <SeletorPeriodo
                             periodo={periodo}
                             periodoValidado={periodoValidado}
@@ -380,71 +423,92 @@ function TreinoPerfil() {
                             aoMudar={setPeriodo}
                             aoSimular={() => void simular(`${periodo.inicio}:00`, `${periodo.fim}:00`)}
                         />
-                    </InfoCard>
-                )}
 
-                {tagEscolhida && erroSimulacao && (
-                    <Alert severity="error">Não foi possível fazer a prévia: {erroSimulacao}</Alert>
-                )}
+                        {erroSimulacao && (
+                            <Alert variant="outlined" severity="error" sx={{ color: "text.primary" }}>
+                                Não foi possível fazer a prévia: {erroSimulacao}
+                            </Alert>
+                        )}
 
-                {tagEscolhida && simulacao && bloqueada && (
-                    <BloqueiosSimulacao bloqueios={simulacao.bloqueios} detalheBridge={simulacao.detalheBridge} />
-                )}
+                        {simulacao && bloqueada && (
+                            <BloqueiosSimulacao bloqueios={simulacao.bloqueios} detalheBridge={simulacao.detalheBridge} />
+                        )}
+
+                        {consulta && <PerfilAtual consulta={consulta} />}
+                    </Box>
+                </PassoGuiado>
 
                 {/* ③ Prévia */}
-                {tagEscolhida && previa && previa.candidato && faixaNova && (
-                    <InfoCard titulo="③ Prévia">
-                        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                            Período de {formatarDataHora(previa.inicio)} a {formatarDataHora(previa.fim)}.{" "}
-                            {aplicado
-                                ? 'Esta prévia foi aplicada; "hoje" abaixo é o perfil de antes de aplicar.'
-                                : "Nada foi aplicado ainda."}
-                        </Typography>
-
-                        <ConclusaoPrevia simulacao={previa} unidade={unidade} cortarEmZero={cortarEmZero} />
-
-                        <Box sx={{ mt: 3 }}>
-                            <TagTrendChart
-                                historico={serieGrafico}
-                                altura={360}
-                                mostrarData={variosDias}
-                                unidade={unidade}
-                                faixas={[
-                                    ...(faixaHoje
-                                        ? [
-                                              {
-                                                  ...faixaHoje,
-                                                  cor: COR_FAIXA_HOJE,
-                                                  rotulo: "Faixa normal hoje",
-                                                  tracejada: true,
-                                              },
-                                          ]
-                                        : []),
-                                    {
-                                        ...faixaNova,
-                                        cor: COR_FAIXA_NOVA,
-                                        rotulo: "Faixa normal com este período",
-                                    },
-                                ]}
-                            />
-
-                            <Typography variant="caption" color="text.secondary" sx={{ display: "block", textAlign: "center", mt: 1 }}>
-                                {LEGENDA_APROXIMACAO}
-                            </Typography>
+                <PassoGuiado
+                    numero={3}
+                    titulo="Prévia"
+                    ajuda={AJUDA.previa}
+                    estado={estado(2)}
+                    resumo={
+                        faixaNova
+                            ? `normal entre ${faixaEmTexto(faixaNova, unidade)} · ` +
+                              (quantidadeAvisos === 0
+                                  ? "nenhum ponto de atenção"
+                                  : `${quantidadeAvisos} ponto(s) de atenção`)
+                            : ""
+                    }
+                    acoes={
+                        etapa < 4 && (
+                            <Button size="small" color="inherit" disabled={ocupado} onClick={() => setEtapa(2)}>
+                                Ver de novo
+                            </Button>
+                        )
+                    }
+                >
+                    {simulando && (
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, color: "text.secondary" }}>
+                            <CircularProgress size={20} />
+                            Preparando a prévia: buscando o período e calculando o perfil…
                         </Box>
+                    )}
 
-                        <Grid container spacing={3} sx={{ mt: 1 }}>
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600 }}>
-                                    Pontos de atenção
-                                </Typography>
+                    {!simulando && previa && previa.candidato && faixaNova && (
+                        <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                            {/* 1º a conclusão */}
+                            <ConclusaoPrevia simulacao={previa} unidade={unidade} cortarEmZero={cortarEmZero} />
+
+                            {/* 2º o gráfico */}
+                            <Box>
+                                <Subtitulo texto="Valores do período" ajuda={AJUDA.grafico} />
+                                <TagTrendChart
+                                    historico={serieGrafico}
+                                    altura={340}
+                                    mostrarData={variosDias}
+                                    unidade={unidade}
+                                    faixas={[
+                                        ...(faixaHoje
+                                            ? [
+                                                  {
+                                                      ...faixaHoje,
+                                                      cor: COR.faixaHoje,
+                                                      rotulo: "Faixa normal hoje",
+                                                      tracejada: true,
+                                                      preenchida: false,
+                                                  },
+                                              ]
+                                            : []),
+                                        {
+                                            ...faixaNova,
+                                            cor: COR.faixaNova,
+                                            rotulo: "Faixa normal com este período",
+                                        },
+                                    ]}
+                                />
+                            </Box>
+
+                            {/* 3º os avisos */}
+                            <Box>
+                                <Subtitulo texto="Pontos de atenção" ajuda={AJUDA.pontosAtencao} />
                                 <AvisosSimulacao avisos={previa.avisos} informacoes={previa.informacoes} />
-                            </Grid>
+                            </Box>
 
-                            <Grid size={{ xs: 12, md: 6 }}>
-                                <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 600 }}>
-                                    Hoje × com este período
-                                </Typography>
+                            <Box>
+                                <Subtitulo texto="Hoje × com este período" />
                                 <ComparacaoPerfis
                                     atual={previa.perfilAtual}
                                     candidato={previa.candidato}
@@ -452,44 +516,81 @@ function TreinoPerfil() {
                                     unidade={unidade}
                                     cortarEmZero={cortarEmZero}
                                 />
-                            </Grid>
-                        </Grid>
-
-                        <DetalhesTecnicos>
-                            <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                                <ComparacaoPerfis atual={previa.perfilAtual} candidato={previa.candidato} modo="completo" />
-
-                                <AvisosTecnicos avisos={previa.avisos} informacoes={previa.informacoes} />
-
-                                <Typography variant="body2" color="text.secondary">
-                                    Recorte [{previa.inicio}, {previa.fim}). Pontos: {previa.pontosRecebidos ?? "—"} recebidos,{" "}
-                                    {previa.pontosUsados ?? "—"} usados, {previa.pontosRemovidos ?? "—"} removidos (IQR). Série
-                                    do gráfico: {previa.serie.length} pontos por minuto
-                                    {serieGrafico.length < previa.serie.length
-                                        ? `, desenhados ${serieGrafico.length} (mínimo e máximo de cada trecho)`
-                                        : ""}
-                                    . simulacaoId {previa.simulacaoId}; válida até {previa.validaAte}; carimbo do perfil
-                                    atual {previa.carimboPerfilAtual || "(sem perfil)"}.
-                                </Typography>
-
-                                <Typography variant="body2" color="text.secondary">
-                                    {LEGENDA_APROXIMACAO}{" "}
-                                    {(faixaHoje && faixaFoiCortada(faixaHoje)) || faixaFoiCortada(faixaNova)
-                                        ? `${TEXTO_CORTE_PERIODO}. Sem o corte, o limite de baixo seria ` +
-                                          (faixaHoje ? `${formatarNumero(faixaHoje.minSemCorte)} hoje e ` : "") +
-                                          `${formatarNumero(faixaNova.minSemCorte)} com este período.`
-                                        : cortarEmZero
-                                          ? "A tag não teve valor negativo no período, mas nenhuma faixa precisou de corte em zero."
-                                          : "A tag teve valor negativo no período: as faixas não são cortadas em zero."}
-                                </Typography>
                             </Box>
-                        </DetalhesTecnicos>
-                    </InfoCard>
-                )}
+
+                            <DetalhesTecnicos>
+                                <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                                    <Typography variant="body2">
+                                        Pontos: <b>{previa.pontosRecebidos ?? "—"}</b> recebidos,{" "}
+                                        <b>{previa.pontosUsados ?? "—"}</b> usados,{" "}
+                                        <b>{previa.pontosRemovidos ?? "—"}</b> removidos pela limpeza (IQR).
+                                    </Typography>
+
+                                    <ComparacaoPerfis atual={previa.perfilAtual} candidato={previa.candidato} modo="completo" />
+
+                                    <AvisosTecnicos avisos={previa.avisos} informacoes={previa.informacoes} />
+
+                                    <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                                        Recorte [{previa.inicio}, {previa.fim}). Série do gráfico: {previa.serie.length}{" "}
+                                        pontos por minuto
+                                        {serieGrafico.length < previa.serie.length
+                                            ? `, desenhados ${serieGrafico.length} (mínimo e máximo de cada trecho)`
+                                            : ""}
+                                        . simulacaoId {previa.simulacaoId}; válida até {previa.validaAte}; carimbo do
+                                        perfil atual {previa.carimboPerfilAtual || "(sem perfil)"}.
+                                    </Typography>
+
+                                    <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                                        {LEGENDA_APROXIMACAO}{" "}
+                                        {(faixaHoje && faixaFoiCortada(faixaHoje)) || faixaFoiCortada(faixaNova)
+                                            ? `${TEXTO_CORTE_PERIODO}. Sem o corte, o limite de baixo seria ` +
+                                              (faixaHoje ? `${formatarNumero(faixaHoje.minSemCorte)} hoje e ` : "") +
+                                              `${formatarNumero(faixaNova.minSemCorte)} com este período.`
+                                            : cortarEmZero
+                                              ? "A tag não teve valor negativo no período, mas nenhuma faixa precisou de corte em zero."
+                                              : "A tag teve valor negativo no período: as faixas não são cortadas em zero."}
+                                    </Typography>
+                                </Box>
+                            </DetalhesTecnicos>
+
+                            <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
+                                <Button variant="contained" onClick={() => setEtapa(3)}>
+                                    Continuar para aplicar
+                                </Button>
+                                <Button color="inherit" onClick={() => setEtapa(1)}>
+                                    Escolher outro período
+                                </Button>
+                            </Box>
+                        </Box>
+                    )}
+                </PassoGuiado>
 
                 {/* ④ Aplicar */}
-                {tagEscolhida && previa && (
-                    <InfoCard titulo="④ Aplicar">
+                <PassoGuiado
+                    numero={4}
+                    titulo="Aplicar"
+                    ajuda={AJUDA.aplicar}
+                    estado={estado(3)}
+                    resumo={
+                        resultadoAplicar?.tipo === "aplicado" && (
+                            <>
+                                <Box component="span" sx={{ color: "success.main", fontWeight: 600 }}>
+                                    Aplicado em {formatarDataHora(resultadoAplicar.hora)}
+                                </Box>{" "}
+                                · a detecção desta tag usa o novo perfil a partir da próxima leitura
+                            </>
+                        )
+                    }
+                    acoes={
+                        <BotaoVoltar
+                            consulta={consulta}
+                            permitido={gravarPerfilPermitido}
+                            desabilitado={ocupado}
+                            aoClicar={() => setDialogVoltarAberto(true)}
+                        />
+                    }
+                >
+                    {previa && (
                         <PassoAplicar
                             previa={previa}
                             unidade={unidade}
@@ -498,18 +599,25 @@ function TreinoPerfil() {
                             permitido={gravarPerfilPermitido}
                             processando={aplicando}
                             resultado={resultadoAplicar}
-                            podeVoltar={Boolean(consulta?.versaoAnterior) && !voltando}
                             aoAplicar={aplicar}
                             aoGerarOutra={gerarOutraPrevia}
                             aoRecarregarEGerar={() => {
                                 recarregarPerfil();
                                 gerarOutraPrevia();
                             }}
-                            aoVoltar={() => setDialogVoltarAberto(true)}
                         />
-                    </InfoCard>
-                )}
+                    )}
+                </PassoGuiado>
             </Box>
+
+            <VoltarAnteriorDialog
+                consulta={consulta}
+                unidade={unidade}
+                aberto={dialogVoltarAberto}
+                processando={voltando}
+                aoConfirmar={() => void voltar()}
+                aoFechar={() => setDialogVoltarAberto(false)}
+            />
         </Box>
     );
 }
