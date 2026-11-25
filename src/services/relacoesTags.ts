@@ -1,0 +1,365 @@
+import type { AvisoTreinoPerfil, CarregarFake, Resposta } from "./treinoPerfil";
+import { requisitar } from "./treinoPerfil";
+
+// Relações entre tags (BACKLOG 45 da IAApi, api/relacoes-tags). Tipos espelham os DTOs:
+// RelacaoTagResumo, RelacaoTagConsulta/VersaoRelacaoResumo, SimulacaoRelacaoResultado,
+// EstadosObservadosResultado, TagsEstadoResultado e AvisoRelacaoTags.
+// Datas da API vêm em horário local do PC, sem fuso ("2026-11-12T15:00:00").
+
+// Linha de TagsRelacoesIa (todas as colunas, sem a navegação do equipamento).
+export interface RelacaoTag {
+    id: number;
+    clienteId: string;
+    // Tag prevista.
+    tagName: string;
+    nome: string;
+    ativo: boolean;
+    // "tag=coeficiente;..."
+    entradas: string;
+    intercepto: number;
+    sigma1Minuto: number;
+    toleranciaDesvio: number;
+    multiplicador: number;
+    // "tag=valor;..."; null = qualquer estado.
+    condicaoEstado: string | null;
+    janelaMinutos: number | null;
+    persistenciaMinutos: number | null;
+    periodoInicio: string | null;
+    periodoFim: string | null;
+    pontos: number | null;
+    r2: number | null;
+    simulacaoId: string | null;
+    equipamentoIaId: number | null;
+    observacao: string | null;
+    dataCriacao: string;
+    dataAtualizacao: string | null;
+}
+
+// Linha da lista GET relacoes-tags/{clienteId}.
+export interface RelacaoTagResumo {
+    id: number;
+    nome: string;
+    tagPrevista: string;
+    ativo: boolean;
+    entradas: string;
+    condicaoEstado: string | null;
+    toleranciaDesvio: number;
+    r2: number | null;
+    periodoInicio: string | null;
+    periodoFim: string | null;
+    dataCalibracao: string;
+}
+
+export interface VersaoRelacaoResumo {
+    id: number;
+    // calibracao | restauracao | ativacao | desativacao
+    origem: string;
+    dataVersao: string;
+    nome: string;
+    ativo: boolean;
+    entradas: string;
+    intercepto: number;
+    toleranciaDesvio: number;
+    condicaoEstado: string | null;
+    janelaMinutos: number | null;
+    persistenciaMinutos: number | null;
+    periodoInicio: string | null;
+    periodoFim: string | null;
+    pontos: number | null;
+    r2: number | null;
+    simulacaoId: string | null;
+}
+
+// GET relacoes-tags/{clienteId}/{id} e corpo de toda gravação.
+export interface RelacaoTagConsulta {
+    clienteId: string;
+    relacao: RelacaoTag;
+    carimbo: string;
+    versaoAnterior: VersaoRelacaoResumo | null;
+}
+
+export interface ValorEstado {
+    tag: string;
+    valor: number;
+}
+
+export interface EstadoObservado {
+    valores: ValorEstado[];
+    minutos: number;
+    // Percentual dos minutos do período.
+    percentual: number;
+}
+
+// Aviso da prévia: mais o campo tag (buraco, valor_congelado); null nos que não são de uma tag.
+export interface AvisoRelacao extends AvisoTreinoPerfil {
+    tag: string | null;
+}
+
+export interface CoeficienteRelacao {
+    tag: string;
+    coeficiente: number;
+}
+
+export interface CandidatoRelacao {
+    tagPrevista: string;
+    nome: string;
+    intercepto: number;
+    coeficientes: CoeficienteRelacao[];
+    entradas: string;
+    condicaoEstado: string | null;
+    sigma1Minuto: number;
+    sigmaJanela: number;
+    toleranciaDesvio: number;
+    multiplicador: number;
+    janelaMinutos: number;
+    persistenciaMinutos: number;
+    r2: number | null;
+    pontos: number;
+    janelasAvaliaveis: number;
+    periodoInicio: string;
+    periodoFim: string;
+}
+
+export interface PontoSerieRelacao {
+    dataHora: string;
+    real: number | null;
+    previsto: number | null;
+    residuo: number | null;
+    // Média dos resíduos da janela que termina no minuto; null se a janela não é avaliável.
+    desvio: number | null;
+    naCondicao: boolean;
+}
+
+export interface SimularRelacaoPedido {
+    clienteId: string;
+    // Relação existente a recalibrar; null numa relação nova.
+    relacaoId: number | null;
+    nome: string;
+    tagPrevista: string;
+    entradas: string[];
+    condicao: ValorEstado[];
+    inicio: string;
+    fim: string;
+}
+
+// Resposta da prévia (200) e, com bloqueios, do 400 (só os bloqueios preenchidos).
+export interface SimulacaoRelacao {
+    mensagem: string;
+    gravado: boolean;
+    clienteId: string;
+    relacaoId: number | null;
+    nome: string;
+    tagPrevista: string;
+    inicio: string;
+    fim: string;
+    bloqueios: AvisoTreinoPerfil[];
+    detalheBridge: string | null;
+    simulacaoId: string | null;
+    validaAte: string | null;
+    // "sem-relacao" numa relação nova.
+    carimboAtual: string | null;
+    candidato: CandidatoRelacao | null;
+    atual: RelacaoTag | null;
+    minutosPeriodo: number | null;
+    aplicabilidade: number | null;
+    folgaPeriodo: number | null;
+    serie: PontoSerieRelacao[];
+    estadosObservados: EstadoObservado[];
+    avisos: AvisoRelacao[];
+    informacoes: AvisoTreinoPerfil[];
+}
+
+export interface EstadosObservados {
+    clienteId: string;
+    tags: string[];
+    inicio: string;
+    fim: string;
+    minutosPeriodo: number | null;
+    minutosSemLeitura: number | null;
+    combinacoes: EstadoObservado[];
+    bloqueios: AvisoTreinoPerfil[];
+    detalheBridge: string | null;
+}
+
+// GET relacoes-tags/{clienteId}/tags-estado (só o banco; o Bridge não é chamado).
+export interface TagEstadoCadastrada {
+    tag: string;
+    estadoEquipamento: boolean;
+    estadoEquipamentoAtivo: boolean | null;
+    equipamentoIaId: number | null;
+    equipamento: string | null;
+    // Usada como tag de estado em algum regime operacional.
+    regime: boolean;
+    tagsDosRegimes: string[];
+}
+
+// VITE_RELACOES_TAGS_FAKE=1: respostas montadas no navegador, sem nenhuma chamada à API.
+// O módulo falso só é carregado (e só entra no build) com a variável ligada.
+export const relacoesTagsModoFake = import.meta.env.VITE_RELACOES_TAGS_FAKE === "1";
+
+const fakeRelacoes: CarregarFake = relacoesTagsModoFake
+    ? async () => (await import("./relacoesTags.fake")).responderFake
+    : null;
+
+// VITE_PERMITIR_GRAVAR_RELACAO=1: libera aplicar, voltar, ativar e desativar, que mudam a detecção.
+export const gravarRelacaoPermitido = import.meta.env.VITE_PERMITIR_GRAVAR_RELACAO === "1";
+
+const BASE = "/relacoes-tags";
+
+function chamar<T>(clienteId: string, metodo: "get" | "post" | "patch", url: string, corpo?: unknown) {
+    return requisitar<T>(clienteId, metodo, url, corpo, fakeRelacoes);
+}
+
+function caminho(clienteId: string, ...partes: (string | number)[]): string {
+    return [BASE, ...[clienteId, ...partes].map((p) => encodeURIComponent(String(p)))].join("/");
+}
+
+function motivoDe(resposta: Resposta<unknown>): string | undefined {
+    return (resposta.data as { motivo?: string } | null)?.motivo;
+}
+
+function mensagemDe(resposta: Resposta<unknown>): string {
+    return (resposta.data as { erro?: string; mensagem?: string } | null)?.erro ?? "";
+}
+
+function erroDaResposta(resposta: Resposta<unknown>): Error {
+    const corpo = resposta.data as { erro?: string } | null;
+    return new Error(corpo?.erro || `A API respondeu ${resposta.status}.`);
+}
+
+// GET relacoes-tags/{clienteId}.
+export async function listarRelacoes(clienteId: string): Promise<RelacaoTagResumo[]> {
+    const resposta = await chamar<RelacaoTagResumo[]>(clienteId, "get", caminho(clienteId));
+    if (resposta.status === 200) return resposta.data;
+    throw erroDaResposta(resposta);
+}
+
+// GET relacoes-tags/{clienteId}/{id}. null = 404 relacao_inexistente.
+export async function consultarRelacao(clienteId: string, id: number): Promise<RelacaoTagConsulta | null> {
+    const resposta = await chamar<RelacaoTagConsulta>(clienteId, "get", caminho(clienteId, id));
+    if (resposta.status === 200) return resposta.data;
+    if (resposta.status === 404 && motivoDe(resposta) === "relacao_inexistente") return null;
+    throw erroDaResposta(resposta);
+}
+
+// GET relacoes-tags/{clienteId}/tags-estado.
+export async function listarTagsEstado(clienteId: string): Promise<TagEstadoCadastrada[]> {
+    const resposta = await chamar<{ clienteId: string; tags: TagEstadoCadastrada[] }>(
+        clienteId,
+        "get",
+        caminho(clienteId, "tags-estado")
+    );
+    if (resposta.status === 200) return resposta.data.tags;
+    throw erroDaResposta(resposta);
+}
+
+// GET relacoes-tags/{clienteId}/estados?tags=a,b&inicio&fim. 400 com bloqueios volta como
+// resposta (bloqueios preenchidos); 400 sem bloqueios (pedido mal formado) vira erro.
+export async function consultarEstados(
+    clienteId: string,
+    tags: string[],
+    inicio: string,
+    fim: string
+): Promise<EstadosObservados> {
+    const consulta = new URLSearchParams({ tags: tags.join(","), inicio, fim });
+    const resposta = await chamar<EstadosObservados>(
+        clienteId,
+        "get",
+        `${caminho(clienteId, "estados")}?${consulta.toString()}`
+    );
+    if (resposta.status === 200) return resposta.data;
+    if (resposta.status === 400 && resposta.data?.bloqueios?.length) return resposta.data;
+    throw erroDaResposta(resposta);
+}
+
+// POST relacoes-tags/simular. Prévia sem gravar; 400 com bloqueios volta como resposta.
+export async function simularRelacao(pedido: SimularRelacaoPedido): Promise<SimulacaoRelacao> {
+    const resposta = await chamar<SimulacaoRelacao>(pedido.clienteId, "post", `${BASE}/simular`, pedido);
+    if (resposta.status === 200) return resposta.data;
+    if (resposta.status === 400 && resposta.data?.bloqueios?.length) return resposta.data;
+    throw erroDaResposta(resposta);
+}
+
+// Resposta de toda gravação (200): a relação como no GET, mais o que foi feito.
+interface RespostaGravacao extends RelacaoTagConsulta {
+    mensagem: string;
+    acao: "aplicado" | "restaurado" | "ativado" | "desativado";
+    // false: ativar/desativar encontrou a relação já no estado pedido (nada gravado).
+    alterado: boolean;
+    simulacaoId: string | null;
+}
+
+export type ResultadoGravacaoRelacao =
+    | { tipo: "gravado"; mensagem: string; alterado: boolean; consulta: RelacaoTagConsulta }
+    // 409 simulacao_desconhecida_ou_vencida: id vencido, já usado ou perdido num reinício da API.
+    | { tipo: "previa_vencida"; mensagem: string }
+    // 409 relacao_mudou: a relação mudou desde a prévia ou desde que a tela a leu.
+    | { tipo: "relacao_mudou"; mensagem: string }
+    // 404 relacao_inexistente / sem_versao_anterior.
+    | { tipo: "relacao_inexistente"; mensagem: string }
+    | { tipo: "sem_versao_anterior"; mensagem: string };
+
+function resultadoGravacao(resposta: Resposta<RespostaGravacao>): ResultadoGravacaoRelacao {
+    if (resposta.status === 200) {
+        const { clienteId, relacao, carimbo, versaoAnterior } = resposta.data;
+        return {
+            tipo: "gravado",
+            mensagem: resposta.data.mensagem,
+            alterado: resposta.data.alterado,
+            consulta: { clienteId, relacao, carimbo, versaoAnterior },
+        };
+    }
+
+    const motivo = motivoDe(resposta);
+    if (resposta.status === 409) {
+        return motivo === "relacao_mudou"
+            ? { tipo: "relacao_mudou", mensagem: mensagemDe(resposta) }
+            : { tipo: "previa_vencida", mensagem: mensagemDe(resposta) };
+    }
+    if (resposta.status === 404 && motivo === "sem_versao_anterior") {
+        return { tipo: "sem_versao_anterior", mensagem: mensagemDe(resposta) };
+    }
+    if (resposta.status === 404 && motivo === "relacao_inexistente") {
+        return { tipo: "relacao_inexistente", mensagem: mensagemDe(resposta) };
+    }
+
+    // 400 (pedido mal formado ou prévia de outro cliente).
+    throw erroDaResposta(resposta);
+}
+
+// POST relacoes-tags/aplicar { clienteId, simulacaoId }.
+// MUDA A DETECÇÃO: grava exatamente o candidato da prévia e deixa a relação ativa.
+export async function aplicarRelacao(clienteId: string, simulacaoId: string): Promise<ResultadoGravacaoRelacao> {
+    const resposta = await chamar<RespostaGravacao>(clienteId, "post", `${BASE}/aplicar`, { clienteId, simulacaoId });
+    return resultadoGravacao(resposta);
+}
+
+// POST relacoes-tags/{clienteId}/{id}/restaurar-anterior { carimboAtual }.
+// MUDA A DETECÇÃO: alterna entre os dois últimos estados (voltar de novo desfaz).
+export async function restaurarRelacaoAnterior(
+    clienteId: string,
+    id: number,
+    carimboAtual: string
+): Promise<ResultadoGravacaoRelacao> {
+    const resposta = await chamar<RespostaGravacao>(clienteId, "post", caminho(clienteId, id, "restaurar-anterior"), {
+        carimboAtual,
+    });
+    return resultadoGravacao(resposta);
+}
+
+// PATCH relacoes-tags/{clienteId}/{id}/ativar | desativar { carimboAtual }.
+// MUDA A DETECÇÃO: desativar é o rollback de uma relação nova.
+export async function mudarAtivacaoRelacao(
+    clienteId: string,
+    id: number,
+    ativar: boolean,
+    carimboAtual: string
+): Promise<ResultadoGravacaoRelacao> {
+    const resposta = await chamar<RespostaGravacao>(
+        clienteId,
+        "patch",
+        caminho(clienteId, id, ativar ? "ativar" : "desativar"),
+        { carimboAtual }
+    );
+    return resultadoGravacao(resposta);
+}

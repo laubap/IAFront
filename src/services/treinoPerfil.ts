@@ -125,18 +125,45 @@ export interface Resposta<T> {
     data: T;
 }
 
+export type Metodo = "get" | "post" | "patch";
+
+// Responde no lugar da IAApi, no navegador (modo de dados falsos de cada serviço).
+export type ResponderFake = (
+    metodo: Metodo,
+    url: string,
+    corpo: unknown,
+    clienteId: string
+) => Promise<Resposta<unknown>>;
+
+// Carrega o módulo falso de um serviço; null = API real. Cada serviço monta o seu com
+// "variavelLigada ? () => import(...) : null": com a variável desligada, o import some do build.
+export type CarregarFake = (() => Promise<ResponderFake>) | null;
+
+const fakeTreinoPerfil: CarregarFake = treinoPerfilModoFake
+    ? async () => {
+          const { responderFake } = await import("./treinoPerfil.fake");
+          // O treino não usa patch.
+          return (metodo, url, corpo, clienteId) =>
+              metodo === "patch"
+                  ? Promise.resolve({ status: 405, data: { erro: "Método não usado no treino do perfil." } })
+                  : responderFake(metodo, url, corpo, clienteId);
+      }
+    : null;
+
 // 4xx voltam como resposta (o contrato usa 400/404/409 com corpo); 5xx e rede lançam erro.
 // clienteId só é usado pelo modo falso (a API real não o recebe em GET /tags e /tags/perfis).
-// Exportado para outros serviços da Configuração (ex.: relações entre tags).
+// Exportado para outros serviços da Configuração (ex.: relações entre tags), que passam o
+// próprio módulo falso em "fake"; sem ele, vale o do treino do perfil.
 export async function requisitar<T>(
     clienteId: string,
-    metodo: "get" | "post",
+    metodo: Metodo,
     url: string,
-    corpo?: unknown
+    corpo?: unknown,
+    fake: CarregarFake = fakeTreinoPerfil
 ): Promise<Resposta<T>> {
-    if (treinoPerfilModoFake) {
-        const { responderFake } = await import("./treinoPerfil.fake");
-        return (await responderFake(metodo, url, corpo, clienteId)) as Resposta<T>;
+    if (fake) {
+        const responder = await fake();
+        return (await responder(metodo, url, corpo, clienteId)) as Resposta<T>;
     }
 
     const response = await api.request<T>({
