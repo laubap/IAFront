@@ -35,16 +35,21 @@ export function AvisosSimulacao({ avisos, informacoes }: AvisosProps) {
                 </Alert>
             )}
 
-            {avisos.map((aviso) => (
-                <Alert key={aviso.codigo} variant="outlined" severity="warning" sx={{ color: "text.primary" }}>
+            {avisos.map((aviso, indice) => (
+                <Alert
+                    key={`${aviso.codigo}-${indice}`}
+                    variant="outlined"
+                    severity="warning"
+                    sx={{ color: "text.primary" }}
+                >
                     <AlertTitle sx={{ color: "warning.main" }}>{tituloAviso(aviso)}</AlertTitle>
                     {textoAviso(aviso)}
                 </Alert>
             ))}
 
-            {informacoes.map((informacao) => (
+            {informacoes.map((informacao, indice) => (
                 <Alert
-                    key={informacao.codigo}
+                    key={`${informacao.codigo}-${indice}`}
                     variant="outlined"
                     severity="info"
                     icon={<InfoOutlinedIcon fontSize="inherit" />}
@@ -94,8 +99,8 @@ export function AvisosTecnicos({ avisos, informacoes }: AvisosProps) {
                     </TableRow>
                 </TableHead>
                 <TableBody>
-                    {todos.map((item) => (
-                        <TableRow key={`${item.tipo}-${item.codigo}`}>
+                    {todos.map((item, indice) => (
+                        <TableRow key={`${item.tipo}-${item.codigo}-${indice}`}>
                             <TableCell sx={{ fontFamily: "monospace" }}>{item.codigo}</TableCell>
                             <TableCell>{item.tipo}</TableCell>
                             <TableCell>{item.mensagem}</TableCell>

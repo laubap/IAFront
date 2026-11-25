@@ -120,14 +120,15 @@ export interface TagTreino {
 // O módulo falso só é carregado (e só entra no build) com a variável ligada.
 export const treinoPerfilModoFake = import.meta.env.VITE_TREINO_PERFIL_FAKE === "1";
 
-interface Resposta<T> {
+export interface Resposta<T> {
     status: number;
     data: T;
 }
 
 // 4xx voltam como resposta (o contrato usa 400/404/409 com corpo); 5xx e rede lançam erro.
 // clienteId só é usado pelo modo falso (a API real não o recebe em GET /tags e /tags/perfis).
-async function requisitar<T>(
+// Exportado para outros serviços da Configuração (ex.: relações entre tags).
+export async function requisitar<T>(
     clienteId: string,
     metodo: "get" | "post",
     url: string,

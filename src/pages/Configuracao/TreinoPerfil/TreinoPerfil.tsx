@@ -47,8 +47,9 @@ import PassoAplicar from "./PassoAplicar";
 import type { EstadoPasso } from "./PassoGuiado";
 import PassoGuiado from "./PassoGuiado";
 import PerfilAtual from "./PerfilAtual";
+import { ResumoAplicarPerfil, ResumoVoltarPerfil } from "./ResumosPerfil";
 import SeletorPeriodo from "./SeletorPeriodo";
-import { AJUDA } from "./textosAjuda";
+import { AJUDA, TEXTOS_APLICAR_PERFIL, TEXTOS_VOLTAR_PERFIL, textoTrava } from "./textosAjuda";
 import type { ResultadoVoltar } from "./VoltarAnterior";
 import VoltarAnteriorDialog, { AvisoResultadoVoltar, BotaoVoltar } from "./VoltarAnterior";
 
@@ -56,6 +57,8 @@ import VoltarAnteriorDialog, { AvisoResultadoVoltar, BotaoVoltar } from "./Volta
 type Etapa = 0 | 1 | 2 | 3 | 4;
 
 const LARGURA_COLUNA = 960;
+
+const TEXTO_TRAVA_PERFIL = textoTrava("VITE_PERMITIR_GRAVAR_PERFIL");
 
 function Subtitulo({ texto, ajuda }: { texto: string; ajuda?: string }) {
     return (
@@ -170,7 +173,7 @@ function TreinoPerfil() {
         return () => window.clearInterval(id);
     }, [validaAteMs]);
 
-    const serieGrafico = useMemo(() => reduzirSerie(simulacao?.serie ?? []), [simulacao]);
+    const serieGrafico = useMemo(() => reduzirSerie(simulacao?.serie ?? [], (ponto) => ponto.valor), [simulacao]);
 
     function recarregarPerfil() {
         setConsulta(undefined);
@@ -243,7 +246,10 @@ function TreinoPerfil() {
                 recarregarPerfil();
                 setVersaoLista((versao) => versao + 1);
             } else {
-                setResultadoAplicar({ tipo: resultado.tipo, mensagem: resultado.mensagem });
+                setResultadoAplicar({
+                    tipo: resultado.tipo === "perfil_mudou" ? "mudou" : resultado.tipo,
+                    mensagem: resultado.mensagem,
+                });
             }
         } catch (error) {
             console.error("Erro ao aplicar o perfil:", error);
@@ -276,7 +282,11 @@ function TreinoPerfil() {
                 setEtapa(1);
                 setVersaoLista((versao) => versao + 1);
             } else {
-                setResultadoVoltar({ tipo: resultado.tipo, mensagem: resultado.mensagem });
+                // 404 sem_versao_anterior e sem_perfil_atual: a mesma mensagem (não há anterior).
+                setResultadoVoltar({
+                    tipo: resultado.tipo === "perfil_mudou" ? "mudou" : "sem_anterior",
+                    mensagem: resultado.mensagem,
+                });
             }
         } catch (error) {
             console.error("Erro ao voltar ao perfil anterior:", error);
@@ -345,8 +355,10 @@ function TreinoPerfil() {
                     acoes={
                         <>
                             <BotaoVoltar
-                                consulta={consulta}
+                                temAnterior={Boolean(consulta?.versaoAnterior)}
+                                textoSemAnterior={TEXTOS_VOLTAR_PERFIL.semAnteriorBotao}
                                 permitido={gravarPerfilPermitido}
+                                textoTrava={TEXTO_TRAVA_PERFIL}
                                 desabilitado={ocupado}
                                 aoClicar={() => setDialogVoltarAberto(true)}
                             />
@@ -366,6 +378,7 @@ function TreinoPerfil() {
                                 {resultadoVoltar && (
                                     <AvisoResultadoVoltar
                                         resultado={resultadoVoltar}
+                                        textos={TEXTOS_VOLTAR_PERFIL}
                                         aoRecarregar={() => {
                                             setResultadoVoltar(null);
                                             recarregarPerfil();
@@ -583,8 +596,10 @@ function TreinoPerfil() {
                     }
                     acoes={
                         <BotaoVoltar
-                            consulta={consulta}
+                            temAnterior={Boolean(consulta?.versaoAnterior)}
+                            textoSemAnterior={TEXTOS_VOLTAR_PERFIL.semAnteriorBotao}
                             permitido={gravarPerfilPermitido}
+                            textoTrava={TEXTO_TRAVA_PERFIL}
                             desabilitado={ocupado}
                             aoClicar={() => setDialogVoltarAberto(true)}
                         />
@@ -592,11 +607,30 @@ function TreinoPerfil() {
                 >
                     {previa && (
                         <PassoAplicar
-                            previa={previa}
-                            unidade={unidade}
-                            cortarEmZero={cortarEmZero}
+                            resumo={
+                                <ResumoAplicarPerfil previa={previa} unidade={unidade} cortarEmZero={cortarEmZero} />
+                            }
+                            resumoConfirmacao={
+                                <ResumoAplicarPerfil
+                                    previa={previa}
+                                    unidade={unidade}
+                                    cortarEmZero={cortarEmZero}
+                                    confirmacao
+                                />
+                            }
+                            textoDesfazer={
+                                previa.perfilAtual
+                                    ? 'Dá para desfazer depois com "Voltar ao anterior".'
+                                    : "Esta tag ainda não tem perfil: este será o primeiro, e não haverá versão " +
+                                      "anterior para voltar."
+                            }
+                            avisos={previa.avisos}
+                            informacoes={previa.informacoes}
+                            validaAte={previa.validaAte}
+                            textos={TEXTOS_APLICAR_PERFIL}
                             restanteMs={restanteMs}
                             permitido={gravarPerfilPermitido}
+                            textoTrava={TEXTO_TRAVA_PERFIL}
                             processando={aplicando}
                             resultado={resultadoAplicar}
                             aoAplicar={aplicar}
@@ -610,14 +644,17 @@ function TreinoPerfil() {
                 </PassoGuiado>
             </Box>
 
-            <VoltarAnteriorDialog
-                consulta={consulta}
-                unidade={unidade}
-                aberto={dialogVoltarAberto}
-                processando={voltando}
-                aoConfirmar={() => void voltar()}
-                aoFechar={() => setDialogVoltarAberto(false)}
-            />
+            {consulta?.versaoAnterior && (
+                <VoltarAnteriorDialog
+                    titulo={TEXTOS_VOLTAR_PERFIL.tituloDialogo}
+                    resumo={<ResumoVoltarPerfil consulta={consulta} unidade={unidade} />}
+                    textoDesfazer={TEXTOS_VOLTAR_PERFIL.desfazerDialogo}
+                    aberto={dialogVoltarAberto}
+                    processando={voltando}
+                    aoConfirmar={() => void voltar()}
+                    aoFechar={() => setDialogVoltarAberto(false)}
+                />
+            )}
         </Box>
     );
 }

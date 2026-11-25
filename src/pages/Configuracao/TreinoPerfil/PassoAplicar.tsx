@@ -1,23 +1,41 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { Alert, AlertTitle, Box, Button, Typography } from "@mui/material";
 
-import type { SimulacaoPerfil } from "../../../services/treinoPerfil";
+import type { AvisoTreinoPerfil } from "../../../services/treinoPerfil";
 import { AvisosSimulacao } from "./AvisosSimulacao";
 import ConfirmarAlteracaoDialog from "./ConfirmarAlteracaoDialog";
-import { faixaEmTexto, faixaNormal } from "./faixaNormal";
 import { formatarDataHora } from "./formatar";
-import { TEXTO_TRAVA } from "./textosAjuda";
+
+// Genérico: os textos e o resumo do que muda vêm da tela (perfil ou relação entre tags).
 
 export type ResultadoAplicar =
     | { tipo: "aplicado"; hora: string }
-    | { tipo: "previa_vencida" | "perfil_mudou" | "erro"; mensagem: string };
+    // mudou = 409 (o item mudou depois da prévia).
+    | { tipo: "previa_vencida" | "mudou" | "erro"; mensagem: string };
+
+export interface TextosAplicar {
+    botao: string;
+    tituloConfirmar: string;
+    tituloMudou: string;
+    textoMudou: string;
+}
 
 interface PassoAplicarProps {
-    previa: SimulacaoPerfil;
-    unidade?: string;
-    cortarEmZero: boolean;
+    // Frase acima do botão: o que passa a valer ao aplicar.
+    resumo: ReactNode;
+    // 1º parágrafo do diálogo de confirmação.
+    resumoConfirmacao: ReactNode;
+    // Última linha do diálogo (como desfazer).
+    textoDesfazer: string;
+    avisos: AvisoTreinoPerfil[];
+    informacoes: AvisoTreinoPerfil[];
+    validaAte: string | null;
+    textos: TextosAplicar;
     restanteMs: number | null;
     permitido: boolean;
+    // Motivo mostrado quando a gravação está travada (textoTrava(variavel)).
+    textoTrava: string;
     processando: boolean;
     resultado: ResultadoAplicar | null;
     aoAplicar: () => Promise<void>;
@@ -32,13 +50,18 @@ function formatarRestante(ms: number): string {
 
 const alertaErro = { color: "text.primary", mb: 2 };
 
-// ④ Aplicar (antes de aplicar): grava exatamente a prévia, depois de confirmar.
+// Aplicar (antes de aplicar): grava exatamente a prévia, depois de confirmar.
 function PassoAplicar({
-    previa,
-    unidade,
-    cortarEmZero,
+    resumo,
+    resumoConfirmacao,
+    textoDesfazer,
+    avisos,
+    informacoes,
+    validaAte,
+    textos,
     restanteMs,
     permitido,
+    textoTrava,
     processando,
     resultado,
     aoAplicar,
@@ -49,10 +72,7 @@ function PassoAplicar({
 
     const vencida = restanteMs === null || restanteMs <= 0;
     // Depois de um 409 a prévia não serve mais (o id foi consumido ou se perdeu).
-    const inutilizada = resultado?.tipo === "previa_vencida" || resultado?.tipo === "perfil_mudou";
-
-    const nova = previa.candidato ? faixaEmTexto(faixaNormal(previa.candidato, cortarEmZero), unidade) : "";
-    const hoje = previa.perfilAtual ? faixaEmTexto(faixaNormal(previa.perfilAtual, cortarEmZero), unidade) : null;
+    const inutilizada = resultado?.tipo === "previa_vencida" || resultado?.tipo === "mudou";
 
     async function confirmar() {
         await aoAplicar();
@@ -61,10 +81,7 @@ function PassoAplicar({
 
     return (
         <Box>
-            <Typography sx={{ mb: 2, color: "text.primary" }}>
-                Ao aplicar, a IA passa a considerar normal <b>entre {nova}</b>
-                {hoje ? ` (hoje: entre ${hoje})` : ""} para a tag <b>{previa.tagName}</b>.
-            </Typography>
+            <Typography sx={{ mb: 2, color: "text.primary" }}>{resumo}</Typography>
 
             {resultado?.tipo === "previa_vencida" && (
                 <Alert
@@ -82,7 +99,7 @@ function PassoAplicar({
                 </Alert>
             )}
 
-            {resultado?.tipo === "perfil_mudou" && (
+            {resultado?.tipo === "mudou" && (
                 <Alert
                     variant="outlined"
                     severity="error"
@@ -93,9 +110,8 @@ function PassoAplicar({
                         </Button>
                     }
                 >
-                    <AlertTitle sx={{ color: "error.main" }}>O perfil mudou, recarregue</AlertTitle>
-                    O perfil desta tag foi alterado depois da prévia (outra aplicação ou um "voltar ao anterior"). Nada
-                    foi aplicado. Recarregue para ver o perfil de hoje e uma prévia nova.
+                    <AlertTitle sx={{ color: "error.main" }}>{textos.tituloMudou}</AlertTitle>
+                    {textos.textoMudou}
                 </Alert>
             )}
 
@@ -126,44 +142,39 @@ function PassoAplicar({
                     disabled={!permitido || vencida || inutilizada || processando}
                     onClick={() => setConfirmando(true)}
                 >
-                    Aplicar este perfil
+                    {textos.botao}
                 </Button>
 
                 {!inutilizada && !vencida && (
                     <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                        A prévia vale até {formatarDataHora(previa.validaAte)} (faltam {formatarRestante(restanteMs ?? 0)}).
+                        A prévia vale até {formatarDataHora(validaAte)} (faltam {formatarRestante(restanteMs ?? 0)}).
                     </Typography>
                 )}
             </Box>
 
             {!permitido && (
                 <Typography variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>
-                    {TEXTO_TRAVA}
+                    {textoTrava}
                 </Typography>
             )}
 
             <ConfirmarAlteracaoDialog
                 aberto={confirmando}
-                titulo="Aplicar o novo perfil?"
+                titulo={textos.tituloConfirmar}
                 textoConfirmar="Sim, aplicar"
                 processando={processando}
                 aoConfirmar={confirmar}
                 aoCancelar={() => setConfirmando(false)}
             >
-                <Typography sx={{ mb: 2 }}>
-                    A IA passará a considerar normal <b>entre {nova}</b>
-                    {hoje ? ` (hoje: entre ${hoje})` : ""}, aproximadamente, para a tag <b>{previa.tagName}</b>.
-                </Typography>
+                <Typography sx={{ mb: 2 }}>{resumoConfirmacao}</Typography>
 
                 <Typography variant="subtitle2" sx={{ mb: 1 }}>
                     Pontos de atenção da prévia
                 </Typography>
-                <AvisosSimulacao avisos={previa.avisos} informacoes={previa.informacoes} />
+                <AvisosSimulacao avisos={avisos} informacoes={informacoes} />
 
                 <Typography variant="body2" sx={{ mt: 2, color: "text.secondary" }}>
-                    {previa.perfilAtual
-                        ? 'Dá para desfazer depois com "Voltar ao anterior".'
-                        : "Esta tag ainda não tem perfil: este será o primeiro, e não haverá versão anterior para voltar."}
+                    {textoDesfazer}
                 </Typography>
             </ConfirmarAlteracaoDialog>
         </Box>

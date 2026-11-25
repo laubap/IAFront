@@ -13,7 +13,17 @@ import {
 
 interface HistoricoItem {
     dataHora: string;
-    valor: number;
+    // null: minuto sem valor (a linha fica com um buraco).
+    valor: number | null;
+    // Só com segundaLinha (ex.: valor previsto da relação entre tags).
+    valor2?: number | null;
+}
+
+// 2ª linha opcional, lida de valor2 em cada item do histórico.
+export interface SegundaLinhaGrafico {
+    rotulo: string;
+    cor: string;
+    tracejada?: boolean;
 }
 
 // Faixa desenhada como área (ex.: faixa normal do perfil atual e do candidato).
@@ -36,6 +46,9 @@ interface TagTrendChartProps {
     mostrarData?: boolean;
     altura?: number;
     unidade?: string;
+    // Opcionais (Relações entre tags): 2ª linha e nome da 1ª na legenda e na dica.
+    segundaLinha?: SegundaLinhaGrafico;
+    rotuloLinha?: string;
 }
 
 const MUITOS_PONTOS = 500;
@@ -48,6 +61,8 @@ function TagTrendChart({
     mostrarData = false,
     altura = 240,
     unidade,
+    segundaLinha,
+    rotuloLinha = "Valores do período",
 }: TagTrendChartProps) {
     const dados = historico.map((item) => ({
         hora: new Date(item.dataHora).toLocaleString("pt-BR", {
@@ -56,6 +71,7 @@ function TagTrendChart({
             minute: "2-digit",
         }),
         valor: item.valor,
+        valor2: item.valor2 ?? null,
     }));
 
     const denso = dados.length > MUITOS_PONTOS;
@@ -77,9 +93,12 @@ function TagTrendChart({
                             border: "1px solid #374151",
                             color: "#E5E7EB",
                         }}
-                        formatter={(valor) => [
-                            `${Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 3 })}${unidade ? ` ${unidade}` : ""}`,
-                            "Valor",
+                        formatter={(valor, nome) => [
+                            valor === null || valor === undefined
+                                ? "—"
+                                : `${Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 3 })}` +
+                                  (unidade ? ` ${unidade}` : ""),
+                            nome,
                         ]}
                     />
 
@@ -109,17 +128,32 @@ function TagTrendChart({
                     <Line
                         type="monotone"
                         dataKey="valor"
+                        name={segundaLinha ? rotuloLinha : "Valor"}
                         stroke="#60A5FA"
                         strokeWidth={denso ? 1.5 : 3}
                         dot={false}
                         isAnimationActive={!denso}
                     />
+
+                    {segundaLinha && (
+                        <Line
+                            type="monotone"
+                            dataKey="valor2"
+                            name={segundaLinha.rotulo}
+                            stroke={segundaLinha.cor}
+                            strokeWidth={denso ? 1.5 : 2}
+                            strokeDasharray={segundaLinha.tracejada ? "6 4" : undefined}
+                            dot={false}
+                            isAnimationActive={!denso}
+                        />
+                    )}
                 </LineChart>
             </ResponsiveContainer>
 
-            {faixas.length > 0 && (
+            {(faixas.length > 0 || segundaLinha) && (
                 <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", mt: 1, justifyContent: "center" }}>
-                    <Legenda cor="#60A5FA" rotulo="Valores do período" linha />
+                    <Legenda cor="#60A5FA" rotulo={rotuloLinha} linha />
+                    {segundaLinha && <Legenda cor={segundaLinha.cor} rotulo={segundaLinha.rotulo} linha />}
                     {faixas.map((faixa) => (
                         <Legenda
                             key={faixa.rotulo}

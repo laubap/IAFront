@@ -66,30 +66,34 @@ export function faixaEmTexto(faixa: Faixa, unidade?: string): string {
 
 // Só para desenhar: períodos longos têm até ~10 mil pontos (7 dias, 1 por minuto).
 // Agrupa em trechos e guarda o mínimo e o máximo de cada um, na ordem do tempo,
-// para nenhum pico sumir do gráfico.
-export function reduzirSerie(serie: PontoSeriePerfil[], maximo = 1500): PontoSeriePerfil[] {
+// para nenhum pico sumir do gráfico. A série tem de estar em ordem de tempo.
+// Genérica: valorDe diz qual valor medir (ex.: p => p.valor; na relação, o desvio).
+// Valor nulo (minuto sem leitura ou fora da condição): o 1º nulo do trecho também
+// fica, para o buraco continuar aparecendo no gráfico.
+export function reduzirSerie<T>(serie: T[], valorDe: (ponto: T) => number | null, maximo = 1500): T[] {
     if (serie.length <= maximo) return serie;
 
     const tamanho = Math.ceil(serie.length / Math.floor(maximo / 2));
-    const reduzida: PontoSeriePerfil[] = [];
+    const reduzida: T[] = [];
 
     for (let inicio = 0; inicio < serie.length; inicio += tamanho) {
-        const trecho = serie.slice(inicio, inicio + tamanho);
-        let menor = trecho[0];
-        let maior = trecho[0];
+        const fim = Math.min(inicio + tamanho, serie.length);
+        let menor = -1;
+        let maior = -1;
+        let nulo = -1;
 
-        for (const ponto of trecho) {
-            if (ponto.valor < menor.valor) menor = ponto;
-            if (ponto.valor > maior.valor) maior = ponto;
+        for (let i = inicio; i < fim; i++) {
+            const valor = valorDe(serie[i]);
+            if (valor === null) {
+                if (nulo < 0) nulo = i;
+                continue;
+            }
+            if (menor < 0 || valor < (valorDe(serie[menor]) as number)) menor = i;
+            if (maior < 0 || valor > (valorDe(serie[maior]) as number)) maior = i;
         }
 
-        if (menor === maior) {
-            reduzida.push(menor);
-        } else if (menor.dataHora <= maior.dataHora) {
-            reduzida.push(menor, maior);
-        } else {
-            reduzida.push(maior, menor);
-        }
+        const indices = [...new Set([menor, maior, nulo].filter((i) => i >= 0))].sort((a, b) => a - b);
+        for (const i of indices) reduzida.push(serie[i]);
     }
 
     return reduzida;

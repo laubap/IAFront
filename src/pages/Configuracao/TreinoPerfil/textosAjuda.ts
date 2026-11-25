@@ -1,9 +1,34 @@
 import { K_DESVIOS } from "./faixaNormal";
 
-// Por que "Aplicar" e "Voltar ao anterior" estão desabilitados sem VITE_PERMITIR_GRAVAR_PERFIL=1.
-export const TEXTO_TRAVA =
-    "Travado neste computador: muda a detecção de verdade. Para liberar, ligue VITE_PERMITIR_GRAVAR_PERFIL=1 " +
-    "no .env.local e reinicie o IAFront.";
+// Por que as ações que gravam estão desabilitadas sem a variável de liberação (ex.: VITE_PERMITIR_GRAVAR_PERFIL).
+export function textoTrava(variavel: string): string {
+    return (
+        `Travado neste computador: muda a detecção de verdade. Para liberar, ligue ${variavel}=1 ` +
+        "no .env.local e reinicie o IAFront."
+    );
+}
+
+// Textos do "Aplicar" e do "Voltar ao anterior" na tela Treino do perfil.
+export const TEXTOS_APLICAR_PERFIL = {
+    botao: "Aplicar este perfil",
+    tituloConfirmar: "Aplicar o novo perfil?",
+    tituloMudou: "O perfil mudou, recarregue",
+    textoMudou:
+        'O perfil desta tag foi alterado depois da prévia (outra aplicação ou um "voltar ao anterior"). Nada ' +
+        "foi aplicado. Recarregue para ver o perfil de hoje e uma prévia nova.",
+};
+
+export const TEXTOS_VOLTAR_PERFIL = {
+    semAnteriorBotao: "Não há perfil anterior guardado para esta tag.",
+    voltou: (hora: string) =>
+        `Perfil anterior restaurado em ${hora}. A detecção desta tag volta a usá-lo a partir da próxima leitura. ` +
+        'Para desfazer, use "Voltar ao anterior" de novo.',
+    tituloMudou: "O perfil mudou, recarregue",
+    textoMudou: "O perfil desta tag foi alterado depois que esta tela o leu. Nada foi alterado agora.",
+    semAnterior: "Não há perfil anterior para voltar nesta tag. Nada foi alterado.",
+    tituloDialogo: "Voltar ao perfil anterior?",
+    desfazerDialogo: 'Dá para desfazer: usar "Voltar ao anterior" de novo traz de volta o perfil de hoje.',
+};
 
 // Frases curtas do ícone (?) da tela Treino do perfil.
 export const AJUDA = {

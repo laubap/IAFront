@@ -1,32 +1,46 @@
+import type { ReactNode } from "react";
 import { Alert, AlertTitle, Box, Button, Tooltip, Typography } from "@mui/material";
 
-import type { PerfilTagConsulta } from "../../../services/treinoPerfil";
 import ConfirmarAlteracaoDialog from "./ConfirmarAlteracaoDialog";
-import { faixaEmTexto, faixaNormal, perfilSemNegativos } from "./faixaNormal";
 import { formatarDataHora } from "./formatar";
-import { TEXTO_TRAVA } from "./textosAjuda";
 
-// "Voltar ao anterior": restaura a versão anterior da tag (POST restaurar-anterior com o carimbo).
-// Voltar de novo desfaz. Usa o resumo da versaoAnterior do GET do perfil.
+// "Voltar ao anterior": restaura a versão anterior (POST restaurar-anterior com o carimbo).
+// Voltar de novo desfaz. Genérico: os textos vêm da tela (perfil ou relação entre tags).
 
 export type ResultadoVoltar =
     | { tipo: "voltou"; hora: string }
-    | { tipo: "perfil_mudou" | "sem_versao_anterior" | "sem_perfil_atual" | "erro"; mensagem: string };
+    // mudou = 409 (o item mudou depois que a tela o leu); sem_anterior = 404 sem versão para voltar.
+    | { tipo: "mudou" | "sem_anterior" | "erro"; mensagem: string };
+
+export interface TextosResultadoVoltar {
+    // Recebe a hora já formatada.
+    voltou: (hora: string) => string;
+    tituloMudou: string;
+    textoMudou: string;
+    semAnterior: string;
+}
 
 interface BotaoVoltarProps {
-    consulta: PerfilTagConsulta | null | undefined;
+    temAnterior: boolean;
+    // Motivo mostrado quando não há versão anterior.
+    textoSemAnterior: string;
     permitido: boolean;
+    // Motivo mostrado quando a gravação está travada (textoTrava(variavel)).
+    textoTrava: string;
     desabilitado: boolean;
     aoClicar: () => void;
 }
 
 // Botão da linha de resumo. Desabilitado, explica o motivo ao passar o mouse.
-export function BotaoVoltar({ consulta, permitido, desabilitado, aoClicar }: BotaoVoltarProps) {
-    const motivo = !consulta?.versaoAnterior
-        ? "Não há perfil anterior guardado para esta tag."
-        : !permitido
-          ? TEXTO_TRAVA
-          : null;
+export function BotaoVoltar({
+    temAnterior,
+    textoSemAnterior,
+    permitido,
+    textoTrava,
+    desabilitado,
+    aoClicar,
+}: BotaoVoltarProps) {
+    const motivo = !temAnterior ? textoSemAnterior : !permitido ? textoTrava : null;
 
     const botao = (
         <Button size="small" color="inherit" disabled={Boolean(motivo) || desabilitado} onClick={aoClicar}>
@@ -45,15 +59,15 @@ export function BotaoVoltar({ consulta, permitido, desabilitado, aoClicar }: Bot
 
 interface AvisoResultadoVoltarProps {
     resultado: ResultadoVoltar;
+    textos: TextosResultadoVoltar;
     aoRecarregar: () => void;
 }
 
-export function AvisoResultadoVoltar({ resultado, aoRecarregar }: AvisoResultadoVoltarProps) {
+export function AvisoResultadoVoltar({ resultado, textos, aoRecarregar }: AvisoResultadoVoltarProps) {
     if (resultado.tipo === "voltou") {
         return (
             <Alert variant="outlined" severity="success" sx={{ color: "text.primary" }}>
-                Perfil anterior restaurado em {formatarDataHora(resultado.hora)}. A detecção desta tag volta a usá-lo a
-                partir da próxima leitura. Para desfazer, use "Voltar ao anterior" de novo.
+                {textos.voltou(formatarDataHora(resultado.hora))}
             </Alert>
         );
     }
@@ -64,11 +78,11 @@ export function AvisoResultadoVoltar({ resultado, aoRecarregar }: AvisoResultado
         </Button>
     );
 
-    if (resultado.tipo === "perfil_mudou") {
+    if (resultado.tipo === "mudou") {
         return (
             <Alert variant="outlined" severity="error" sx={{ color: "text.primary" }} action={recarregar}>
-                <AlertTitle sx={{ color: "error.main" }}>O perfil mudou, recarregue</AlertTitle>
-                O perfil desta tag foi alterado depois que esta tela o leu. Nada foi alterado agora.
+                <AlertTitle sx={{ color: "error.main" }}>{textos.tituloMudou}</AlertTitle>
+                {textos.textoMudou}
             </Alert>
         );
     }
@@ -83,47 +97,45 @@ export function AvisoResultadoVoltar({ resultado, aoRecarregar }: AvisoResultado
 
     return (
         <Alert variant="outlined" severity="error" sx={{ color: "text.primary" }} action={recarregar}>
-            Não há perfil anterior para voltar nesta tag. Nada foi alterado.
+            {textos.semAnterior}
         </Alert>
     );
 }
 
 interface VoltarAnteriorDialogProps {
-    consulta: PerfilTagConsulta | null | undefined;
-    unidade?: string;
+    titulo: string;
+    // O que muda ao voltar (montado pela tela).
+    resumo: ReactNode;
+    textoDesfazer: string;
     aberto: boolean;
     processando: boolean;
     aoConfirmar: () => void;
     aoFechar: () => void;
 }
 
-function VoltarAnteriorDialog({ consulta, unidade, aberto, processando, aoConfirmar, aoFechar }: VoltarAnteriorDialogProps) {
-    const anterior = consulta?.versaoAnterior;
-    if (!consulta || !anterior) return null;
-
-    // O resumo da versão não traz o mínimo: o corte em zero segue o perfil de hoje da mesma tag.
-    const cortar = perfilSemNegativos(consulta.perfil);
-    const faixaHoje = faixaEmTexto(faixaNormal(consulta.perfil, cortar), unidade);
-    const faixaAnterior = faixaEmTexto(faixaNormal(anterior, cortar), unidade);
-
+function VoltarAnteriorDialog({
+    titulo,
+    resumo,
+    textoDesfazer,
+    aberto,
+    processando,
+    aoConfirmar,
+    aoFechar,
+}: VoltarAnteriorDialogProps) {
     return (
         <ConfirmarAlteracaoDialog
             aberto={aberto}
-            titulo="Voltar ao perfil anterior?"
+            titulo={titulo}
             textoConfirmar="Sim, voltar"
             processando={processando}
             aoConfirmar={aoConfirmar}
             aoCancelar={aoFechar}
         >
             <Box>
-                <Typography sx={{ mb: 1 }}>
-                    Hoje a IA considera normal entre {faixaHoje}. Voltando, ela passará a considerar normal{" "}
-                    <b>entre {faixaAnterior}</b> (perfil de {formatarDataHora(anterior.dataTreinamento)}),
-                    aproximadamente.
-                </Typography>
+                <Typography sx={{ mb: 1 }}>{resumo}</Typography>
 
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                    Dá para desfazer: usar "Voltar ao anterior" de novo traz de volta o perfil de hoje.
+                    {textoDesfazer}
                 </Typography>
             </Box>
         </ConfirmarAlteracaoDialog>
