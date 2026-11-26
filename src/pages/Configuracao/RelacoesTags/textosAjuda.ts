@@ -18,6 +18,7 @@ export const AJUDA = {
         "na situação escolhida.",
     r2: "Quanto a conta acompanha a tag, de 0 a 1. Perto de 1 é bom; abaixo de 0,9 a conta erra muito.",
     ativa: "Desativada, a relação fica guardada, mas a IA não a usa.",
+    ultimaAlteracao: "Quando a relação mudou pela última vez: calibração, volta ao anterior, ativação ou desativação.",
     recalibrar: "Calcular a conta de novo com outro período.",
     duplicar: "Copia tags e período para criar a relação de outra situação do equipamento.",
     previa: "Uma simulação: mostra a conta calculada e como ela teria se comportado no período, sem mudar nada.",

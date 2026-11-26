@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { Alert, AlertTitle, Box, Button, Chip, CircularProgress, Tooltip, Typography } from "@mui/material";
 
 import type { RelacaoTag, RelacaoTagConsulta } from "../../../services/relacoesTags";
@@ -56,11 +57,24 @@ function periodoEmTexto(inicio: string | null, fim: string | null): string {
 
 type Descrevivel = Pick<RelacaoTag, "toleranciaDesvio" | "r2" | "ativo" | "periodoInicio" | "periodoFim">;
 
-// Uma linha com o que a detecção usa: tolerância, R², situação e período.
-function descricao(r: Descrevivel, u?: string) {
+// O que a detecção usa: tolerância, R² e período (e a situação, quando pedida).
+function descricao(r: Descrevivel, u?: string, comSituacao = false) {
     return (
-        `tolerância ${comUnidade(`± ${numeroSimples(r.toleranciaDesvio)}`, u)}, R² ${r2EmTexto(r.r2)}, ` +
-        `${r.ativo ? "ativa" : "inativa"}, calibrada com ${periodoEmTexto(r.periodoInicio, r.periodoFim)}`
+        `tolerância ${comUnidade(`± ${numeroSimples(r.toleranciaDesvio)}`, u)}, R² ${r2EmTexto(r.r2)}` +
+        (comSituacao ? `, ${r.ativo ? "ativa" : "inativa"}` : "") +
+        `, calibrada com ${periodoEmTexto(r.periodoInicio, r.periodoFim)}`
+    );
+}
+
+// "Rótulo: valor" em uma linha (como no resumo do perfil da tela de treino).
+function Linha({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+    return (
+        <Typography variant="body2" sx={{ color: "text.primary" }}>
+            <Box component="span" sx={{ color: "text.secondary" }}>
+                {rotulo}:
+            </Box>{" "}
+            {children}
+        </Typography>
     );
 }
 
@@ -91,7 +105,9 @@ function BotaoGravar({
 }
 
 // Relação escolhida na lista: o que vale hoje, a versão anterior e as ações que gravam
-// (voltar ao anterior, ativar, desativar). Toda ação pede confirmação.
+// (voltar ao anterior; ativar ou desativar, num botão só). Toda ação pede confirmação.
+// "Nada alterado" (alterado = false) continua tratado: acontece se outra pessoa já mudou a
+// relação para o mesmo estado sem mudar o carimbo que esta tela tem.
 function ResumoRelacao({
     consulta,
     erro,
@@ -131,7 +147,7 @@ function ResumoRelacao({
             sx={{ backgroundColor: COR.fundoBloco, border: `1px solid ${COR.borda}`, borderRadius: RAIO, p: 2, mb: 2 }}
         >
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1 }}>
-                <Typography component="div" sx={{ fontWeight: 600, flexGrow: 1 }}>
+                <Typography component="h2" sx={{ fontWeight: 600, fontSize: 17, flexGrow: 1 }}>
                     Relação escolhida{relacao ? `: ${relacao.nome}` : ""}{" "}
                     {relacao && (
                         <Chip
@@ -168,20 +184,20 @@ function ResumoRelacao({
 
             {relacao && (
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-                    <Box>
-                        <Typography sx={{ fontFamily: "monospace" }}>
-                            {contaEmTexto(relacao.tagName, relacao.intercepto, lerPares(relacao.entradas))}
-                        </Typography>
-                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                            Tag prevista {relacao.tagName} · condição:{" "}
-                            {condicaoEmTexto(relacao.condicaoEstado)} · {descricao(relacao, unidade)}.
-                        </Typography>
-                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+                        <Linha rotulo="Conta">
+                            <Box component="span" sx={{ fontFamily: "monospace" }}>
+                                {contaEmTexto(relacao.tagName, relacao.intercepto, lerPares(relacao.entradas))}
+                            </Box>
+                        </Linha>
+                        <Linha rotulo="Condição">{condicaoEmTexto(relacao.condicaoEstado)}</Linha>
+                        <Linha rotulo="Hoje">{descricao(relacao, unidade)}</Linha>
+                        <Linha rotulo="Versão anterior">
                             {anterior
-                                ? `Versão anterior (guardada em ${formatarDataHora(anterior.dataVersao)}, ` +
-                                  `${origemEmTexto(anterior.origem)}): ${descricao(anterior, unidade)}.`
-                                : "Sem versão anterior guardada."}
-                        </Typography>
+                                ? `guardada em ${formatarDataHora(anterior.dataVersao)} ` +
+                                  `(${origemEmTexto(anterior.origem)}): ${descricao(anterior, unidade, true)}`
+                                : "nenhuma"}
+                        </Linha>
                     </Box>
 
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
@@ -197,17 +213,12 @@ function ResumoRelacao({
 
                         <Box sx={{ width: 12 }} />
 
+                        {/* Um botão só, com a ação que muda algo (ativa → Desativar; inativa → Ativar). */}
                         <BotaoGravar
-                            texto="Ativar"
+                            texto={relacao.ativo ? "Desativar" : "Ativar"}
                             motivo={motivoTrava}
                             desabilitado={ocupado}
-                            aoClicar={() => setDialogo("ativar")}
-                        />
-                        <BotaoGravar
-                            texto="Desativar"
-                            motivo={motivoTrava}
-                            desabilitado={ocupado}
-                            aoClicar={() => setDialogo("desativar")}
+                            aoClicar={() => setDialogo(relacao.ativo ? "desativar" : "ativar")}
                         />
                         <Ajuda texto={AJUDA_GRAVACAO.ativacao} />
                     </Box>

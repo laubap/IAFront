@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Box, Button, CircularProgress, Tooltip, Typography } from "@mui/material";
+import { Alert, Box } from "@mui/material";
 
-import AddIcon from "@mui/icons-material/AddOutlined";
 import HubIcon from "@mui/icons-material/Hub";
 
 import SectionTitle from "../../../components/SectionTitle/SectionTitle";
@@ -24,46 +23,22 @@ import {
     simularRelacao,
 } from "../../../services/relacoesTags";
 import { mensagemDeErro, textoLocal } from "../../../services/treinoPerfil";
-import Ajuda from "../TreinoPerfil/Ajuda";
-import { BloqueiosSimulacao } from "../TreinoPerfil/AvisosSimulacao";
-import { COR, RAIO } from "../TreinoPerfil/estilo";
-import { numeroSimples } from "../TreinoPerfil/faixaNormal";
+import { COR } from "../TreinoPerfil/estilo";
 import type { Periodo } from "../TreinoPerfil/formatar";
-import { formatarDataHora, periodoValidadoConfigurado, ultimas24Horas } from "../TreinoPerfil/formatar";
+import { periodoValidadoConfigurado, ultimas24Horas } from "../TreinoPerfil/formatar";
 import type { ResultadoAplicar } from "../TreinoPerfil/PassoAplicar";
-import PassoAplicar from "../TreinoPerfil/PassoAplicar";
-import type { EstadoPasso } from "../TreinoPerfil/PassoGuiado";
-import PassoGuiado from "../TreinoPerfil/PassoGuiado";
-import SeletorPeriodo from "../TreinoPerfil/SeletorPeriodo";
 import type { ResultadoVoltar } from "../TreinoPerfil/VoltarAnterior";
-import { condicaoEmTexto, lerPares, r2EmTexto, tagsDasEntradas } from "./formatarRelacao";
-import ListaRelacoes from "./ListaRelacoes";
-import PassoTagPrevista from "./PassoTagPrevista";
-import PreviaRelacao from "./PreviaRelacao";
+import BlocoRelacoes from "./BlocoRelacoes";
+import { lerPares, tagsDasEntradas } from "./formatarRelacao";
+import PassosRelacao from "./PassosRelacao";
 import type { ResultadoAtivacao } from "./ResumoRelacao";
 import ResumoRelacao from "./ResumoRelacao";
-import SeletorCondicao from "./SeletorCondicao";
-import SeletorEntradas from "./SeletorEntradas";
-import { AJUDA, TEXTO_CHAVE } from "./textosAjuda";
-import { AJUDA_GRAVACAO, FRASE_APLICAR_LIGA, TEXTO_TRAVA_RELACAO, TEXTOS_APLICAR_RELACAO } from "./textosGravacao";
+import { TEXTO_CHAVE } from "./textosAjuda";
+import type { Etapa, Modo } from "./tipos";
 import type { ItemCondicao } from "./validarRelacao";
-import { condicaoParaApi, problemasDoPasso1, problemasDoPasso2, sugerirNome, tagCurta } from "./validarRelacao";
+import { condicaoParaApi, problemasDoPasso1, problemasDoPasso2, sugerirNome } from "./validarRelacao";
 
 const LARGURA_COLUNA = 1100;
-
-const DICA_BLOQUEIO = "Ajuste o que a mensagem pede (tags, nome, condição ou período) e gere de novo.";
-const TEXTO_DESFAZER_RECALIBRAR = 'Dá para desfazer depois com "Voltar ao anterior".';
-const TEXTO_DESFAZER_NOVA = 'Relação nova: não haverá versão anterior. Para desfazer, use "Desativar".';
-
-// O que a coluna guiada está fazendo. Recalibrar mantém a tag; duplicar cria outra relação.
-type Modo =
-    | { tipo: "nova" }
-    | { tipo: "recalibrar"; relacao: RelacaoTagResumo }
-    | { tipo: "duplicar"; relacao: RelacaoTagResumo };
-
-// Passo atual: 0 = tag prevista e nome, 1 = entradas e condição, 2 = período, 3 = prévia,
-// 4 = aplicar, 5 = tudo feito (aplicada).
-type Etapa = 0 | 1 | 2 | 3 | 4 | 5;
 
 // Relação escolhida lida da API (com o carimbo), marcada com o id e a versão da leitura.
 interface ConsultaLida {
@@ -84,8 +59,9 @@ function condicaoDaRelacao(relacao: RelacaoTagResumo): ItemCondicao[] {
 }
 
 // Configuração → Relações entre tags (BACKLOG 45 da IAApi, padrão da tela Treino do perfil).
-// Lista + relação escolhida (voltar, ativar, desativar) + coluna guiada:
-// ① tag prevista e nome → ② entradas e condição → ③ período → ④ prévia → ⑤ aplicar.
+// Esta página guarda os estados e fala com a API; o desenho fica em BlocoRelacoes (lista),
+// ResumoRelacao (relação escolhida: voltar, ativar/desativar) e PassosRelacao (coluna guiada:
+// ① tag prevista e nome → ② entradas e condição → ③ período → ④ prévia → ⑤ aplicar).
 // Aplicar, voltar, ativar e desativar mudam a detecção: só com VITE_PERMITIR_GRAVAR_RELACAO=1 e confirmação.
 function RelacoesTags() {
     const { clienteId, tags: tagsBridge } = useCliente();
@@ -226,8 +202,6 @@ function RelacoesTags() {
 
     const problemas1 = problemasDoPasso1(prevista, nome);
     const problemas2 = problemasDoPasso2(prevista, entradas, condicao);
-
-    const estado = (passo: Etapa): EstadoPasso => (passo < etapa ? "feito" : passo === etapa ? "atual" : "futuro");
 
     // Qualquer mudança nos dados invalida a última resposta da API.
     function limparSimulacao() {
@@ -450,12 +424,6 @@ function RelacoesTags() {
 
     const ocupado = simulando || aplicando || processandoResumo !== null;
     const relacaoDoModo = modo && modo.tipo !== "nova" ? modo.relacao : null;
-    const tituloColuna =
-        modo?.tipo === "recalibrar"
-            ? `Recalibrar: ${modo.relacao.nome}`
-            : modo?.tipo === "duplicar"
-              ? `Duplicar: ${modo.relacao.nome}`
-              : "Nova relação";
 
     const previa =
         simulacao && simulacao.bloqueios.length === 0 && simulacao.candidato
@@ -471,16 +439,12 @@ function RelacoesTags() {
         tag ? tagsBridge.find((item) => item.fullName.toUpperCase() === tag.trim().toUpperCase())?.unidade : undefined;
     const unidade = unidadeDe(prevista);
 
-    const resumoCondicao = condicao.length
-        ? condicaoEmTexto(condicao.map((item) => `${item.tag}=${item.valor}`).join(";"))
-        : "qualquer estado";
-
     return (
         <Box sx={{ color: "text.primary", maxWidth: LARGURA_COLUNA }}>
             <SectionTitle
                 titulo="Relações entre tags"
                 subtitulo={
-                    `Cliente ${clienteId}. Estimar uma tag a partir de outras e avisar quando o valor medido ` +
+                    `Cliente ${clienteId}. Estimar uma tag a partir de outras e avisar quando o medido ` +
                     "se afastar do estimado."
                 }
                 icon={<HubIcon />}
@@ -488,8 +452,7 @@ function RelacoesTags() {
 
             {relacoesTagsModoFake && (
                 <Alert variant="outlined" severity="warning" sx={{ mb: 2, color: "text.primary" }}>
-                    Modo de dados falsos: esta tela não chama a API; aplicar, voltar, ativar e desativar só mudam a
-                    memória desta aba.
+                    Modo de dados falsos: nada vai para a API; as gravações só mudam a memória desta aba.
                 </Alert>
             )}
 
@@ -497,67 +460,17 @@ function RelacoesTags() {
                 {TEXTO_CHAVE}
             </Alert>
 
-            <Box
-                sx={{
-                    backgroundColor: COR.fundoBloco,
-                    border: `1px solid ${COR.borda}`,
-                    borderRadius: RAIO,
-                    p: 2,
-                    mb: 2,
-                }}
-            >
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5, flexWrap: "wrap" }}>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexGrow: 1 }}>
-                        <Typography sx={{ fontWeight: 600 }}>Relações cadastradas</Typography>
-                        <Ajuda texto={AJUDA.relacao} />
-                    </Box>
-
-                    <Tooltip title={ocupado ? "Aguarde a ação em andamento terminar." : ""} arrow>
-                        <span>
-                            <Button
-                                variant="contained"
-                                size="small"
-                                startIcon={<AddIcon />}
-                                disabled={ocupado}
-                                onClick={() => abrir({ tipo: "nova" })}
-                            >
-                                Nova relação
-                            </Button>
-                        </span>
-                    </Tooltip>
-                </Box>
-
-                {erroLista && (
-                    <Alert variant="outlined" severity="error" sx={{ color: "text.primary" }}>
-                        Não foi possível listar as relações: {erroLista}
-                    </Alert>
-                )}
-
-                {!erroLista && relacoes === null && (
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.secondary", py: 2 }}>
-                        <CircularProgress size={18} color="inherit" />
-                        Lendo as relações…
-                    </Box>
-                )}
-
-                {!erroLista && relacoes !== null && relacoes.length === 0 && (
-                    <Typography sx={{ color: "text.secondary", py: 2 }}>
-                        Nenhuma relação cadastrada para o cliente {clienteId}. Use "Nova relação" para criar a
-                        primeira.
-                    </Typography>
-                )}
-
-                {!erroLista && relacoes !== null && relacoes.length > 0 && (
-                    <ListaRelacoes
-                        relacoes={relacoes}
-                        selecionada={selecionada ?? relacaoDoModo?.id ?? null}
-                        motivoAcoesDesabilitadas={ocupado ? "Aguarde a ação em andamento terminar." : null}
-                        aoSelecionar={(relacao) => !ocupado && selecionar(relacao.id)}
-                        aoRecalibrar={(relacao) => abrir({ tipo: "recalibrar", relacao })}
-                        aoDuplicar={(relacao) => abrir({ tipo: "duplicar", relacao })}
-                    />
-                )}
-            </Box>
+            <BlocoRelacoes
+                clienteId={clienteId}
+                relacoes={relacoes}
+                erro={erroLista}
+                selecionada={selecionada ?? relacaoDoModo?.id ?? null}
+                ocupado={ocupado}
+                aoNova={() => abrir({ tipo: "nova" })}
+                aoSelecionar={(relacao) => selecionar(relacao.id)}
+                aoRecalibrar={(relacao) => abrir({ tipo: "recalibrar", relacao })}
+                aoDuplicar={(relacao) => abrir({ tipo: "duplicar", relacao })}
+            />
 
             {selecionada !== null && (
                 <ResumoRelacao
@@ -581,305 +494,69 @@ function RelacoesTags() {
             )}
 
             {modo && (
-                <Box component="section" aria-label={tituloColuna}>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5, flexWrap: "wrap" }}>
-                        <Typography component="h2" sx={{ fontWeight: 700, fontSize: 18, flexGrow: 1 }}>
-                            {tituloColuna}
-                        </Typography>
-                        <Button size="small" color="inherit" disabled={ocupado} onClick={fechar}>
-                            Cancelar
-                        </Button>
-                    </Box>
-
-                    {modo.tipo === "duplicar" && (
-                        <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>
-                            Copiadas a tag prevista, as entradas e o período. Escolha a condição da outra
-                            situação do equipamento; a relação original não muda.
-                        </Typography>
-                    )}
-
-                    <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-                        {/* ① Tag prevista e nome */}
-                        <PassoGuiado
-                            numero={1}
-                            titulo="Tag prevista"
-                            ajuda={AJUDA.tagPrevista}
-                            estado={estado(0)}
-                            resumo={
-                                <>
-                                    <Box component="span" sx={{ color: "text.primary", fontWeight: 600 }}>
-                                        {prevista}
-                                    </Box>{" "}
-                                    · nome: {nome}
-                                </>
-                            }
-                            acoes={
-                                <Button size="small" color="inherit" disabled={ocupado} onClick={() => setEtapa(0)}>
-                                    Alterar
-                                </Button>
-                            }
-                        >
-                            <PassoTagPrevista
-                                prevista={prevista}
-                                fixa={modo.tipo === "recalibrar"}
-                                opcoes={opcoesTags}
-                                nome={nome}
-                                nomeSugerido={nomeSugerido}
-                                nomeEditado={nomeEditado}
-                                problemas={problemas1}
-                                aoMudarPrevista={(tag) => {
-                                    setPrevista(tag);
-                                    limparSimulacao();
-                                }}
-                                aoMudarNome={(texto) => {
-                                    setNomeDigitado(texto);
-                                    setNomeEditado(true);
-                                    limparSimulacao();
-                                }}
-                                aoUsarSugerido={() => {
-                                    setNomeEditado(false);
-                                    limparSimulacao();
-                                }}
-                                aoContinuar={() => setEtapa(1)}
-                            />
-                        </PassoGuiado>
-
-                        {/* ② Entradas e condição */}
-                        <PassoGuiado
-                            numero={2}
-                            titulo="Entradas e condição"
-                            ajuda={AJUDA.entradas}
-                            estado={estado(1)}
-                            resumo={
-                                <>
-                                    entradas:{" "}
-                                    <Box component="span" sx={{ color: "text.primary" }}>
-                                        {entradas.map(tagCurta).join(", ") || "—"}
-                                    </Box>{" "}
-                                    · condição: {resumoCondicao}
-                                </>
-                            }
-                            acoes={
-                                <Button size="small" color="inherit" disabled={ocupado} onClick={() => setEtapa(1)}>
-                                    Alterar
-                                </Button>
-                            }
-                        >
-                            <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
-                                <SeletorEntradas
-                                    entradas={entradas}
-                                    opcoes={opcoesTags.filter(
-                                        (tag) => tag.toUpperCase() !== prevista.trim().toUpperCase()
-                                    )}
-                                    prevista={prevista}
-                                    desabilitado={ocupado}
-                                    aoMudar={(lista) => {
-                                        setEntradas(lista);
-                                        limparSimulacao();
-                                    }}
-                                />
-
-                                <Box>
-                                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 1 }}>
-                                        <Typography sx={{ fontWeight: 600 }}>
-                                            Condição de estado (opcional)
-                                        </Typography>
-                                        <Ajuda texto={AJUDA.condicao} />
-                                    </Box>
-                                    <SeletorCondicao
-                                        clienteId={clienteId}
-                                        tagsEstado={tagsEstado}
-                                        erroTagsEstado={erroTagsEstado}
-                                        condicao={condicao}
-                                        periodoSugerido={periodoEstados}
-                                        origemPeriodo={periodoValidado ? "período validado" : "últimas 24 horas"}
-                                        desabilitado={ocupado}
-                                        aoMudar={(lista) => {
-                                            setCondicao(lista);
-                                            limparSimulacao();
-                                        }}
-                                    />
-                                </Box>
-
-                                {problemas2.length > 0 && (
-                                    <Alert variant="outlined" severity="warning" sx={{ color: "text.primary" }}>
-                                        {problemas2.map((problema) => (
-                                            <Typography key={problema} variant="body2">
-                                                {problema}
-                                            </Typography>
-                                        ))}
-                                    </Alert>
-                                )}
-
-                                <Box>
-                                    <Button
-                                        variant="contained"
-                                        disabled={problemas2.length > 0}
-                                        onClick={() => setEtapa(2)}
-                                    >
-                                        Continuar
-                                    </Button>
-                                </Box>
-                            </Box>
-                        </PassoGuiado>
-
-                        {/* ③ Período */}
-                        <PassoGuiado
-                            numero={3}
-                            titulo="Período"
-                            ajuda={AJUDA.periodo}
-                            estado={estado(2)}
-                            resumo={
-                                `de ${formatarDataHora(`${periodo.inicio}:00`)} ` +
-                                `até ${formatarDataHora(`${periodo.fim}:00`)}`
-                            }
-                            acoes={
-                                <Button size="small" color="inherit" disabled={ocupado} onClick={() => setEtapa(2)}>
-                                    Alterar
-                                </Button>
-                            }
-                        >
-                            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                                <SeletorPeriodo
-                                    periodo={periodo}
-                                    periodoValidado={periodoValidado}
-                                    simulando={simulando}
-                                    textoBotao="Gerar prévia"
-                                    aoMudar={(novo) => {
-                                        setPeriodo(novo);
-                                        limparSimulacao();
-                                    }}
-                                    aoSimular={() => void gerarPrevia()}
-                                />
-
-                                {erroSimulacao && (
-                                    <Alert variant="outlined" severity="error" sx={{ color: "text.primary" }}>
-                                        Não foi possível gerar a prévia: {erroSimulacao}
-                                    </Alert>
-                                )}
-
-                                {simulacao && simulacao.bloqueios.length > 0 && (
-                                    <BloqueiosSimulacao
-                                        bloqueios={simulacao.bloqueios.map((bloqueio) => bloqueio.mensagem)}
-                                        detalheBridge={simulacao.detalheBridge}
-                                        titulo="Não foi possível fazer a prévia"
-                                        dica={DICA_BLOQUEIO}
-                                    />
-                                )}
-
-                                {previa && (
-                                    <Box>
-                                        <Button color="inherit" onClick={() => setEtapa(3)}>
-                                            Ver a prévia gerada
-                                        </Button>
-                                    </Box>
-                                )}
-                            </Box>
-                        </PassoGuiado>
-
-                        {/* ④ Prévia */}
-                        <PassoGuiado
-                            numero={4}
-                            titulo="Prévia"
-                            ajuda={AJUDA.previa}
-                            estado={estado(3)}
-                            resumo={
-                                previa &&
-                                `tolerância ± ${numeroSimples(previa.candidato.toleranciaDesvio)} · R² ` +
-                                    `${r2EmTexto(previa.candidato.r2)} · ` +
-                                    (previa.avisos.length === 0
-                                        ? "nenhum ponto de atenção"
-                                        : `${previa.avisos.length} ponto(s) de atenção`)
-                            }
-                            acoes={
-                                etapa < 5 && (
-                                    <Button
-                                        size="small"
-                                        color="inherit"
-                                        disabled={ocupado}
-                                        onClick={() => setEtapa(3)}
-                                    >
-                                        Ver de novo
-                                    </Button>
-                                )
-                            }
-                        >
-                            {previa && (
-                                <PreviaRelacao
-                                    previa={previa}
-                                    tagsEstado={tagsEstado ?? []}
-                                    unidade={unidade}
-                                    restanteMs={restanteMs}
-                                    desabilitado={ocupado}
-                                    aoGerarDeNovo={() => void gerarPrevia()}
-                                    aoEscolherOutroPeriodo={() => setEtapa(2)}
-                                    aoContinuar={() => setEtapa(4)}
-                                />
-                            )}
-                        </PassoGuiado>
-
-                        {/* ⑤ Aplicar */}
-                        <PassoGuiado
-                            numero={5}
-                            titulo="Aplicar"
-                            ajuda={AJUDA_GRAVACAO.aplicar}
-                            estado={estado(4)}
-                            resumo={
-                                resultadoAplicar?.tipo === "aplicado" && (
-                                    <>
-                                        <Box component="span" sx={{ color: "success.main", fontWeight: 600 }}>
-                                            Aplicada em {formatarDataHora(resultadoAplicar.hora)}
-                                        </Box>{" "}
-                                        · a relação está ativa (veja "Relação escolhida", acima)
-                                    </>
-                                )
-                            }
-                        >
-                            {previa && (
-                                <PassoAplicar
-                                    resumo={
-                                        <>
-                                            Ao aplicar, a relação <b>{nome}</b> passa a valer para a tag{" "}
-                                            <b>{previa.candidato.tagPrevista}</b> com tolerância{" "}
-                                            <b>± {numeroSimples(previa.candidato.toleranciaDesvio)}</b>
-                                            {previa.atual
-                                                ? ` (hoje: ± ${numeroSimples(previa.atual.toleranciaDesvio)})`
-                                                : ""}
-                                            . <b>{FRASE_APLICAR_LIGA}</b>
-                                        </>
-                                    }
-                                    resumoConfirmacao={
-                                        <>
-                                            A relação <b>{nome}</b> passará a valer para a tag{" "}
-                                            <b>{previa.candidato.tagPrevista}</b>, com tolerância ±{" "}
-                                            {numeroSimples(previa.candidato.toleranciaDesvio)} e R²{" "}
-                                            {r2EmTexto(previa.candidato.r2)}. <b>{FRASE_APLICAR_LIGA}</b> Se a
-                                            detecção por relação estiver ligada para este cliente, ela passa a
-                                            avisar a partir da próxima avaliação.
-                                        </>
-                                    }
-                                    textoDesfazer={previa.atual ? TEXTO_DESFAZER_RECALIBRAR : TEXTO_DESFAZER_NOVA}
-                                    avisos={previa.avisos}
-                                    informacoes={previa.informacoes}
-                                    contextoAvisos="relacao"
-                                    validaAte={previa.validaAte}
-                                    textos={TEXTOS_APLICAR_RELACAO}
-                                    restanteMs={restanteMs}
-                                    permitido={gravarRelacaoPermitido}
-                                    textoTrava={TEXTO_TRAVA_RELACAO}
-                                    processando={aplicando}
-                                    resultado={resultadoAplicar}
-                                    aoAplicar={aplicar}
-                                    aoGerarOutra={() => void gerarPrevia()}
-                                    aoRecarregarEGerar={() => {
-                                        recarregar();
-                                        void gerarPrevia();
-                                    }}
-                                />
-                            )}
-                        </PassoGuiado>
-                    </Box>
-                </Box>
+                <PassosRelacao
+                    clienteId={clienteId}
+                    modo={modo}
+                    etapa={etapa}
+                    ocupado={ocupado}
+                    aoIrPara={setEtapa}
+                    aoCancelar={fechar}
+                    prevista={prevista}
+                    nome={nome}
+                    nomeSugerido={nomeSugerido}
+                    nomeEditado={nomeEditado}
+                    opcoesTags={opcoesTags}
+                    problemasPasso1={problemas1}
+                    aoMudarPrevista={(tag) => {
+                        setPrevista(tag);
+                        limparSimulacao();
+                    }}
+                    aoMudarNome={(texto) => {
+                        setNomeDigitado(texto);
+                        setNomeEditado(true);
+                        limparSimulacao();
+                    }}
+                    aoUsarSugerido={() => {
+                        setNomeEditado(false);
+                        limparSimulacao();
+                    }}
+                    entradas={entradas}
+                    condicao={condicao}
+                    tagsEstado={tagsEstado}
+                    erroTagsEstado={erroTagsEstado}
+                    periodoEstados={periodoEstados}
+                    origemPeriodo={periodoValidado ? "período validado" : "últimas 24 horas"}
+                    problemasPasso2={problemas2}
+                    aoMudarEntradas={(lista) => {
+                        setEntradas(lista);
+                        limparSimulacao();
+                    }}
+                    aoMudarCondicao={(lista) => {
+                        setCondicao(lista);
+                        limparSimulacao();
+                    }}
+                    periodo={periodo}
+                    periodoValidado={periodoValidado}
+                    simulando={simulando}
+                    simulacao={simulacao}
+                    erroSimulacao={erroSimulacao}
+                    aoMudarPeriodo={(novo) => {
+                        setPeriodo(novo);
+                        limparSimulacao();
+                    }}
+                    aoGerarPrevia={() => void gerarPrevia()}
+                    previa={previa}
+                    unidade={unidade}
+                    restanteMs={restanteMs}
+                    permitido={gravarRelacaoPermitido}
+                    aplicando={aplicando}
+                    resultadoAplicar={resultadoAplicar}
+                    aoAplicar={aplicar}
+                    aoRecarregarEGerar={() => {
+                        recarregar();
+                        void gerarPrevia();
+                    }}
+                />
             )}
         </Box>
     );

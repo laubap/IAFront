@@ -15,7 +15,7 @@ import {
 import type { RelacaoTagResumo } from "../../../services/relacoesTags";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
-import { condicaoEmTexto, r2EmTexto, tagsDasEntradas } from "./formatarRelacao";
+import { condicaoEmTexto, lerPares, r2EmTexto, tagsDasEntradas } from "./formatarRelacao";
 import { AJUDA } from "./textosAjuda";
 
 interface ListaRelacoesProps {
@@ -97,7 +97,7 @@ function ListaRelacoes({
                         <Cabecalho texto="Condição" ajuda={AJUDA.condicao} />
                         <Cabecalho texto="Situação" ajuda={AJUDA.ativa} />
                         <Cabecalho texto="R²" ajuda={AJUDA.r2} />
-                        <Cabecalho texto="Calibrada em" />
+                        <Cabecalho texto="Última alteração" ajuda={AJUDA.ultimaAlteracao} />
                         <TableCell sx={celulaCabecalho} />
                     </TableRow>
                 </TableHead>
@@ -111,7 +111,7 @@ function ListaRelacoes({
                             onClick={() => aoSelecionar(relacao)}
                             sx={{ cursor: "pointer" }}
                         >
-                            <TableCell>
+                            <TableCell sx={{ minWidth: 150 }}>
                                 <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{relacao.nome}</Typography>
                             </TableCell>
                             <TableCell sx={{ whiteSpace: "nowrap" }}>{relacao.tagPrevista}</TableCell>
@@ -123,7 +123,14 @@ function ListaRelacoes({
                                 </Box>
                             </TableCell>
                             <TableCell sx={{ color: relacao.condicaoEstado ? "text.primary" : "text.secondary" }}>
-                                {condicaoEmTexto(relacao.condicaoEstado)}
+                                {/* Um par por linha, sem quebrar no meio ("TAG42 = 1"). */}
+                                {lerPares(relacao.condicaoEstado).length === 0
+                                    ? condicaoEmTexto(relacao.condicaoEstado)
+                                    : lerPares(relacao.condicaoEstado).map((par) => (
+                                          <Box key={par.tag} sx={{ whiteSpace: "nowrap" }}>
+                                              {condicaoEmTexto(`${par.tag}=${par.numero}`)}
+                                          </Box>
+                                      ))}
                             </TableCell>
                             <TableCell>
                                 {relacao.ativo ? (
@@ -136,19 +143,22 @@ function ListaRelacoes({
                             <TableCell sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>
                                 {formatarDataHora(relacao.dataCalibracao)}
                             </TableCell>
-                            <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                                <Acao
-                                    texto="Recalibrar"
-                                    ajuda={AJUDA.recalibrar}
-                                    motivo={motivoAcoesDesabilitadas}
-                                    aoClicar={() => aoRecalibrar(relacao)}
-                                />
-                                <Acao
-                                    texto="Duplicar"
-                                    ajuda={AJUDA.duplicar}
-                                    motivo={motivoAcoesDesabilitadas}
-                                    aoClicar={() => aoDuplicar(relacao)}
-                                />
+                            <TableCell align="right">
+                                {/* Ações empilhadas: a tabela cabe na largura da tela sem rolar. */}
+                                <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+                                    <Acao
+                                        texto="Recalibrar"
+                                        ajuda={AJUDA.recalibrar}
+                                        motivo={motivoAcoesDesabilitadas}
+                                        aoClicar={() => aoRecalibrar(relacao)}
+                                    />
+                                    <Acao
+                                        texto="Duplicar"
+                                        ajuda={AJUDA.duplicar}
+                                        motivo={motivoAcoesDesabilitadas}
+                                        aoClicar={() => aoDuplicar(relacao)}
+                                    />
+                                </Box>
                             </TableCell>
                         </TableRow>
                     ))}

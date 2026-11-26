@@ -58,8 +58,6 @@ function Numero({
                 borderRadius: RAIO,
                 px: 1.5,
                 py: 1,
-                minWidth: 150,
-                flex: "1 1 150px",
             }}
         >
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
@@ -156,7 +154,7 @@ function PreviaRelacao({
             </Box>
 
             {/* 2º os números */}
-            <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 1.5 }}>
                 <Numero rotulo="Tolerância" ajuda={AJUDA.tolerancia} valor={textoTolerancia} />
                 <Numero
                     rotulo="R²"
