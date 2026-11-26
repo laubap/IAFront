@@ -7,6 +7,8 @@ import {
     Chip,
     Collapse,
     IconButton,
+    Alert,
+    Snackbar,
     Table,
     TableBody,
     TableCell,
@@ -75,6 +77,8 @@ function Tags() {
     const [tagSelecionada, setTagSelecionada] = useState<TagCliente | null>(null);
     const [tendencias, setTendencias] = useState<Record<string, TendenciaTag>>({});
     const [carregandoTendencia, setCarregandoTendencia] = useState<string | null>(null);
+    const [versaoLista, setVersaoLista] = useState(0);
+    const [avisoContexto, setAvisoContexto] = useState<string | null>(null);
 
     const navigate = useNavigate();
 
@@ -82,7 +86,7 @@ function Tags() {
         api.get("/tags/visao-cliente")
             .then((response) => setTags(response.data))
             .catch((error) => console.error("Erro ao buscar tags:", error));
-    }, []);
+    }, [versaoLista]);
 
     function formatarData(data: string | null) {
         if (!data) return "-";
@@ -464,8 +468,24 @@ function Tags() {
                     onClose={() => setDialogAberto(false)}
                     clienteId={tagSelecionada.clienteId}
                     tagName={tagSelecionada.tagName}
+                    onSuccess={() => {
+                        setDialogAberto(false);
+                        setAvisoContexto(`Contexto da tag ${tagSelecionada.tagName} salvo.`);
+                        setVersaoLista((versao) => versao + 1);
+                    }}
                 />
             )}
+
+            <Snackbar
+                open={avisoContexto !== null}
+                autoHideDuration={5000}
+                onClose={() => setAvisoContexto(null)}
+                anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+            >
+                <Alert severity="success" variant="filled" onClose={() => setAvisoContexto(null)}>
+                    {avisoContexto}
+                </Alert>
+            </Snackbar>
         </Box>
     );
 }

@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { isAxiosError } from "axios";
 import {
+    Alert,
     Box,
     Button,
     Chip,
+    CircularProgress,
     Dialog,
     DialogActions,
     DialogContent,
@@ -16,107 +19,215 @@ import {
 } from "@mui/material";
 
 import { api } from "../../services/api";
+import { mensagemDeErro } from "../../services/treinoPerfil";
 
 interface TagContextoDialogProps {
     open: boolean;
     onClose: () => void;
+    // Depois de salvar. Sem ele, o diálogo só fecha.
     onSuccess?: () => void;
     clienteId: string;
     tagName: string;
 }
 
-function TagContextoDialog({
-    open,
-    onClose,
-    onSuccess,
-    clienteId,
-    tagName,
-}: TagContextoDialogProps) {
-    const [tipoRepresentacao, setTipoRepresentacao] = useState("");
-    const [descricao, setDescricao] = useState("");
-    const [criticidade, setCriticidade] = useState("");
-    const [equipamento, setEquipamento] = useState("");
-    const [area, setArea] = useState("");
-    const [observacaoModoOperacao, setObservacaoModoOperacao] = useState("");
+// Campos que POST /api/tags/contexto grava (todos, inclusive os vazios) e que
+// GET /api/tags/contexto devolve.
+interface ContextoTag {
+    tipoRepresentacao: string;
+    descricao: string;
+    criticidade: string;
+    equipamento: string;
+    area: string;
+    observacaoModoOperacao: string;
+    impactos: string[];
+    causasProvaveis: string[];
+    acoesRecomendadas: string[];
+    modosOperacao: string[];
+}
 
-    const [impactoAtual, setImpactoAtual] = useState("");
-    const [causaAtual, setCausaAtual] = useState("");
-    const [acaoAtual, setAcaoAtual] = useState("");
-    const [modoAtual, setModoAtual] = useState("");
+type CampoTexto = "tipoRepresentacao" | "descricao" | "criticidade" | "equipamento" | "area" | "observacaoModoOperacao";
+type CampoDeLista = "impactos" | "causasProvaveis" | "acoesRecomendadas" | "modosOperacao";
 
-    const [impactos, setImpactos] = useState<string[]>([]);
-    const [causasProvaveis, setCausasProvaveis] = useState<string[]>([]);
-    const [acoesRecomendadas, setAcoesRecomendadas] = useState<string[]>([]);
-    const [modosOperacao, setModosOperacao] = useState<string[]>([]);
+// Resposta do GET: textos podem vir null.
+type ContextoApi = { [campo in CampoTexto]: string | null } & { [campo in CampoDeLista]: string[] | null };
 
-    const [mensagem, setMensagem] = useState("");
+const CONTEXTO_VAZIO: ContextoTag = {
+    tipoRepresentacao: "",
+    descricao: "",
+    criticidade: "",
+    equipamento: "",
+    area: "",
+    observacaoModoOperacao: "",
+    impactos: [],
+    causasProvaveis: [],
+    acoesRecomendadas: [],
+    modosOperacao: [],
+};
+
+const TIPOS = [
+    { valor: "temperatura", rotulo: "Temperatura" },
+    { valor: "pressao", rotulo: "Pressão" },
+    { valor: "vazao", rotulo: "Vazão" },
+    { valor: "nivel", rotulo: "Nível" },
+    { valor: "vibracao", rotulo: "Vibração" },
+    { valor: "digital", rotulo: "Digital" },
+    { valor: "perfil-comportamental", rotulo: "Perfil comportamental" },
+];
+
+const CRITICIDADES = [
+    { valor: "baixa", rotulo: "Baixa" },
+    { valor: "media", rotulo: "Média" },
+    { valor: "alta", rotulo: "Alta" },
+    { valor: "critica", rotulo: "Crítica" },
+];
+
+function deApi(dados: ContextoApi): ContextoTag {
+    return {
+        tipoRepresentacao: dados.tipoRepresentacao ?? "",
+        descricao: dados.descricao ?? "",
+        criticidade: dados.criticidade ?? "",
+        equipamento: dados.equipamento ?? "",
+        area: dados.area ?? "",
+        observacaoModoOperacao: dados.observacaoModoOperacao ?? "",
+        impactos: dados.impactos ?? [],
+        causasProvaveis: dados.causasProvaveis ?? [],
+        acoesRecomendadas: dados.acoesRecomendadas ?? [],
+        modosOperacao: dados.modosOperacao ?? [],
+    };
+}
+
+function erroDoSalvar(error: unknown): string {
+    // 400 do contexto vem com { mensagem }.
+    if (isAxiosError(error)) {
+        const mensagem = (error.response?.data as { mensagem?: string } | undefined)?.mensagem;
+        if (mensagem) return mensagem;
+    }
+    return mensagemDeErro(error);
+}
+
+// O formulário fica dentro do Dialog: é desmontado ao fechar e tem key por cliente + tag,
+// então nada passa de uma tag para outra.
+function TagContextoDialog({ open, onClose, onSuccess, clienteId, tagName }: TagContextoDialogProps) {
+    return (
+        <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+            <FormularioContexto
+                key={`${clienteId}|${tagName}`}
+                clienteId={clienteId}
+                tagName={tagName}
+                onClose={onClose}
+                onSuccess={onSuccess ?? onClose}
+            />
+        </Dialog>
+    );
+}
+
+interface FormularioContextoProps {
+    clienteId: string;
+    tagName: string;
+    onClose: () => void;
+    onSuccess: () => void;
+}
+
+function FormularioContexto({ clienteId, tagName, onClose, onSuccess }: FormularioContextoProps) {
+    const [contexto, setContexto] = useState<ContextoTag>(CONTEXTO_VAZIO);
+    // Salvar grava todos os campos: só libera depois de ler o contexto atual (ou saber que não há).
+    const [carga, setCarga] = useState<"carregando" | "pronto" | "erro">("carregando");
+    const [erroCarga, setErroCarga] = useState("");
+    const [versaoCarga, setVersaoCarga] = useState(0);
+
+    const [novos, setNovos] = useState<Record<CampoDeLista, string>>({
+        impactos: "",
+        causasProvaveis: "",
+        acoesRecomendadas: "",
+        modosOperacao: "",
+    });
+
+    const [erroSalvar, setErroSalvar] = useState("");
     const [salvando, setSalvando] = useState(false);
 
-    function adicionarItem(
-        valor: string,
-        setValor: (valor: string) => void,
-        lista: string[],
-        setLista: (lista: string[]) => void
-    ) {
-        const texto = valor.trim();
+    useEffect(() => {
+        let ativo = true;
 
-        if (!texto) return;
+        api.get<ContextoApi>("/tags/contexto", { params: { clienteId, tagName } })
+            .then((response) => {
+                if (!ativo) return;
+                setContexto(deApi(response.data));
+                setCarga("pronto");
+            })
+            .catch((error) => {
+                if (!ativo) return;
 
-        if (!lista.includes(texto)) {
-            setLista([...lista, texto]);
-        }
+                // 404: a tag ainda não tem contexto; o formulário começa vazio.
+                if (isAxiosError(error) && error.response?.status === 404) {
+                    setContexto(CONTEXTO_VAZIO);
+                    setCarga("pronto");
+                    return;
+                }
 
-        setValor("");
+                console.error("Erro ao ler o contexto da tag:", error);
+                setErroCarga(mensagemDeErro(error));
+                setCarga("erro");
+            });
+
+        return () => {
+            ativo = false;
+        };
+    }, [clienteId, tagName, versaoCarga]);
+
+    function mudarTexto(campo: CampoTexto, valor: string) {
+        setContexto((atual) => ({ ...atual, [campo]: valor }));
     }
 
-    function removerItem(
-        item: string,
-        lista: string[],
-        setLista: (lista: string[]) => void
-    ) {
-        setLista(lista.filter((x) => x !== item));
+    function adicionarItem(campo: CampoDeLista) {
+        const texto = novos[campo].trim();
+        if (!texto) return;
+
+        setContexto((atual) =>
+            atual[campo].includes(texto) ? atual : { ...atual, [campo]: [...atual[campo], texto] }
+        );
+        setNovos((atual) => ({ ...atual, [campo]: "" }));
+    }
+
+    function removerItem(campo: CampoDeLista, item: string) {
+        setContexto((atual) => ({ ...atual, [campo]: atual[campo].filter((x) => x !== item) }));
+    }
+
+    function tentarDeNovo() {
+        setCarga("carregando");
+        setErroCarga("");
+        setVersaoCarga((versao) => versao + 1);
     }
 
     async function salvarContexto() {
+        if (carga !== "pronto") return;
+
+        setSalvando(true);
+        setErroSalvar("");
+
         try {
-            setSalvando(true);
-            setMensagem("Salvando contexto...");
-
-await api.post("/tags/contexto", {
-    clienteId,
-    tagName,
-    tipoRepresentacao,
-    descricao,
-    criticidade,
-    impactos,
-    modosOperacao,
-    causasProvaveis,
-    acoesRecomendadas,
-    equipamento,
-    area,
-    observacaoModoOperacao,
-});
-
-setMensagem("");
-
-onSuccess?.();
-        } catch (error: any) {
-            console.error(error);
-
-            const erro =
-                error?.response?.data?.erro ||
-                error?.response?.data?.message ||
-                error?.message ||
-                "Erro ao salvar contexto.";
-
-            setMensagem(String(erro));
+            await api.post("/tags/contexto", { clienteId, tagName, ...contexto });
+            onSuccess();
+        } catch (error) {
+            console.error("Erro ao salvar o contexto da tag:", error);
+            setErroSalvar(erroDoSalvar(error));
         } finally {
             setSalvando(false);
         }
     }
 
+    const campoLista = (campo: CampoDeLista, titulo: string) => (
+        <CampoLista
+            titulo={titulo}
+            valor={novos[campo]}
+            setValor={(valor) => setNovos((atual) => ({ ...atual, [campo]: valor }))}
+            lista={contexto[campo]}
+            adicionar={() => adicionarItem(campo)}
+            remover={(item) => removerItem(campo, item)}
+        />
+    );
+
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+        <>
             <DialogTitle>Contexto da Tag</DialogTitle>
 
             <DialogContent>
@@ -124,119 +235,106 @@ onSuccess?.();
                     {tagName}
                 </Typography>
 
-                <FormControl fullWidth sx={{ mb: 3 }}>
-                    <InputLabel>Tipo da variável</InputLabel>
-                    <Select
-                        value={tipoRepresentacao}
-                        label="Tipo da variável"
-                        onChange={(e) => setTipoRepresentacao(e.target.value)}
+                {carga === "carregando" && (
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, color: "text.secondary" }}>
+                        <CircularProgress size={20} />
+                        Lendo o contexto atual da tag…
+                    </Box>
+                )}
+
+                {carga === "erro" && (
+                    <Alert
+                        variant="outlined"
+                        severity="error"
+                        sx={{ color: "text.primary" }}
+                        action={
+                            <Button color="inherit" size="small" onClick={tentarDeNovo}>
+                                Tentar de novo
+                            </Button>
+                        }
                     >
-                        <MenuItem value="temperatura">Temperatura</MenuItem>
-                        <MenuItem value="pressao">Pressão</MenuItem>
-                        <MenuItem value="vazao">Vazão</MenuItem>
-                        <MenuItem value="nivel">Nível</MenuItem>
-                        <MenuItem value="vibracao">Vibração</MenuItem>
-                        <MenuItem value="digital">Digital</MenuItem>
-                        <MenuItem value="perfil-comportamental">Perfil comportamental</MenuItem>
-                    </Select>
-                </FormControl>
+                        Não foi possível ler o contexto atual: {erroCarga}. Para não apagar o que já está
+                        salvo, a edição fica bloqueada até conseguir ler.
+                    </Alert>
+                )}
 
-                <TextField
-                    fullWidth
-                    label="Descrição"
-                    value={descricao}
-                    onChange={(e) => setDescricao(e.target.value)}
-                    sx={{ mb: 3 }}
-                />
+                {carga === "pronto" && (
+                    <>
+                        <FormControl fullWidth sx={{ mb: 3 }}>
+                            <InputLabel>Tipo da variável</InputLabel>
+                            <Select
+                                value={contexto.tipoRepresentacao}
+                                label="Tipo da variável"
+                                onChange={(e) => mudarTexto("tipoRepresentacao", e.target.value)}
+                            >
+                                {opcoesComValorAtual(TIPOS, contexto.tipoRepresentacao).map((opcao) => (
+                                    <MenuItem key={opcao.valor} value={opcao.valor}>
+                                        {opcao.rotulo}
+                                    </MenuItem>
+                                ))}
+                            </Select>
+                        </FormControl>
 
-                <FormControl fullWidth sx={{ mb: 3 }}>
-                    <InputLabel>Criticidade</InputLabel>
-                    <Select
-                        value={criticidade}
-                        label="Criticidade"
-                        onChange={(e) => setCriticidade(e.target.value)}
-                    >
-                        <MenuItem value="baixa">Baixa</MenuItem>
-                        <MenuItem value="media">Média</MenuItem>
-                        <MenuItem value="alta">Alta</MenuItem>
-                        <MenuItem value="critica">Crítica</MenuItem>
-                    </Select>
-                </FormControl>
+                        <TextField
+                            fullWidth
+                            label="Descrição"
+                            value={contexto.descricao}
+                            onChange={(e) => mudarTexto("descricao", e.target.value)}
+                            sx={{ mb: 3 }}
+                        />
 
-                <TextField
-                    fullWidth
-                    label="Equipamento"
-                    value={equipamento}
-                    onChange={(e) => setEquipamento(e.target.value)}
-                    sx={{ mb: 3 }}
-                />
+                        <FormControl fullWidth sx={{ mb: 3 }}>
+                            <InputLabel>Criticidade</InputLabel>
+                            <Select
+                                value={contexto.criticidade}
+                                label="Criticidade"
+                                onChange={(e) => mudarTexto("criticidade", e.target.value)}
+                            >
+                                {opcoesComValorAtual(CRITICIDADES, contexto.criticidade).map((opcao) => (
+                                    <MenuItem key={opcao.valor} value={opcao.valor}>
+                                        {opcao.rotulo}
+                                    </MenuItem>
+                                ))}
+                            </Select>
+                        </FormControl>
 
-                <TextField
-                    fullWidth
-                    label="Área"
-                    value={area}
-                    onChange={(e) => setArea(e.target.value)}
-                    sx={{ mb: 3 }}
-                />
+                        <TextField
+                            fullWidth
+                            label="Equipamento"
+                            value={contexto.equipamento}
+                            onChange={(e) => mudarTexto("equipamento", e.target.value)}
+                            sx={{ mb: 3 }}
+                        />
 
-                <CampoLista
-                    titulo="Impactos possíveis"
-                    valor={impactoAtual}
-                    setValor={setImpactoAtual}
-                    lista={impactos}
-                    adicionar={() =>
-                        adicionarItem(impactoAtual, setImpactoAtual, impactos, setImpactos)
-                    }
-                    remover={(item) => removerItem(item, impactos, setImpactos)}
-                />
+                        <TextField
+                            fullWidth
+                            label="Área"
+                            value={contexto.area}
+                            onChange={(e) => mudarTexto("area", e.target.value)}
+                            sx={{ mb: 3 }}
+                        />
 
-                <CampoLista
-                    titulo="Causas prováveis"
-                    valor={causaAtual}
-                    setValor={setCausaAtual}
-                    lista={causasProvaveis}
-                    adicionar={() =>
-                        adicionarItem(causaAtual, setCausaAtual, causasProvaveis, setCausasProvaveis)
-                    }
-                    remover={(item) => removerItem(item, causasProvaveis, setCausasProvaveis)}
-                />
+                        {campoLista("impactos", "Impactos possíveis")}
+                        {campoLista("causasProvaveis", "Causas prováveis")}
+                        {campoLista("acoesRecomendadas", "Ações recomendadas")}
+                        {campoLista("modosOperacao", "Modos de operação")}
 
-                <CampoLista
-                    titulo="Ações recomendadas"
-                    valor={acaoAtual}
-                    setValor={setAcaoAtual}
-                    lista={acoesRecomendadas}
-                    adicionar={() =>
-                        adicionarItem(acaoAtual, setAcaoAtual, acoesRecomendadas, setAcoesRecomendadas)
-                    }
-                    remover={(item) => removerItem(item, acoesRecomendadas, setAcoesRecomendadas)}
-                />
+                        <TextField
+                            fullWidth
+                            multiline
+                            minRows={3}
+                            label="Observação operacional"
+                            value={contexto.observacaoModoOperacao}
+                            onChange={(e) => mudarTexto("observacaoModoOperacao", e.target.value)}
+                            sx={{ mt: 2 }}
+                        />
+                    </>
+                )}
 
-                <CampoLista
-                    titulo="Modos de operação"
-                    valor={modoAtual}
-                    setValor={setModoAtual}
-                    lista={modosOperacao}
-                    adicionar={() =>
-                        adicionarItem(modoAtual, setModoAtual, modosOperacao, setModosOperacao)
-                    }
-                    remover={(item) => removerItem(item, modosOperacao, setModosOperacao)}
-                />
-
-                <TextField
-                    fullWidth
-                    multiline
-                    minRows={3}
-                    label="Observação operacional"
-                    value={observacaoModoOperacao}
-                    onChange={(e) => setObservacaoModoOperacao(e.target.value)}
-                    sx={{ mt: 2 }}
-                />
-
-                {mensagem && (
-                    <Typography color="text.secondary" sx={{ mt: 3 }}>
-                        {mensagem}
-                    </Typography>
+                {erroSalvar && (
+                    <Alert variant="outlined" severity="error" sx={{ mt: 3, color: "text.primary" }}>
+                        Não foi possível salvar o contexto: {erroSalvar}
+                    </Alert>
                 )}
             </DialogContent>
 
@@ -246,13 +344,20 @@ onSuccess?.();
                 <Button
                     variant="contained"
                     onClick={salvarContexto}
-                    disabled={salvando}
+                    disabled={carga !== "pronto" || salvando}
                 >
                     {salvando ? "Salvando..." : "Salvar contexto"}
                 </Button>
             </DialogActions>
-        </Dialog>
+        </>
     );
+}
+
+// Valor salvo que não está na lista fixa (ex.: gravado por outra tela) continua aparecendo.
+function opcoesComValorAtual(opcoes: { valor: string; rotulo: string }[], atual: string) {
+    return atual && !opcoes.some((opcao) => opcao.valor === atual)
+        ? [...opcoes, { valor: atual, rotulo: atual }]
+        : opcoes;
 }
 
 interface CampoListaProps {
@@ -264,14 +369,7 @@ interface CampoListaProps {
     remover: (item: string) => void;
 }
 
-function CampoLista({
-    titulo,
-    valor,
-    setValor,
-    lista,
-    adicionar,
-    remover,
-}: CampoListaProps) {
+function CampoLista({ titulo, valor, setValor, lista, adicionar, remover }: CampoListaProps) {
     return (
         <Box sx={{ mb: 3 }}>
             <TextField
@@ -290,11 +388,7 @@ function CampoLista({
 
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
                 {lista.map((item) => (
-                    <Chip
-                        key={item}
-                        label={item}
-                        onDelete={() => remover(item)}
-                    />
+                    <Chip key={item} label={item} onDelete={() => remover(item)} />
                 ))}
             </Box>
         </Box>
