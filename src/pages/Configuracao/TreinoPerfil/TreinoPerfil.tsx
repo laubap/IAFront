@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { Link as RouterLink, useLocation, useSearchParams } from "react-router-dom";
 import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
 
 import ModelTrainingIcon from "@mui/icons-material/ModelTraining";
@@ -606,6 +606,13 @@ function TreinoPerfil() {
                                 </Box>{" "}
                                 · a detecção desta tag usa o novo perfil a partir da próxima leitura
                             </>
+                        )
+                    }
+                    abaixoDoResumo={
+                        resultadoAplicar?.tipo === "aplicado" && (
+                            <Button variant="outlined" component={RouterLink} to="/configuracao/relacoes-tags">
+                                Relacionar com outras tags
+                            </Button>
                         )
                     }
                     acoes={
