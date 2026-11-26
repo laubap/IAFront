@@ -18,13 +18,14 @@ import Ajuda from "../TreinoPerfil/Ajuda";
 import { BloqueiosSimulacao } from "../TreinoPerfil/AvisosSimulacao";
 import { COR, RAIO } from "../TreinoPerfil/estilo";
 import type { Periodo } from "../TreinoPerfil/formatar";
-import { periodoValidadoConfigurado, ultimas24Horas } from "../TreinoPerfil/formatar";
+import { formatarDataHora, periodoValidadoConfigurado, ultimas24Horas } from "../TreinoPerfil/formatar";
 import type { EstadoPasso } from "../TreinoPerfil/PassoGuiado";
 import PassoGuiado from "../TreinoPerfil/PassoGuiado";
 import SeletorPeriodo from "../TreinoPerfil/SeletorPeriodo";
 import { condicaoEmTexto, lerPares, tagsDasEntradas } from "./formatarRelacao";
 import ListaRelacoes from "./ListaRelacoes";
 import PassoTagPrevista from "./PassoTagPrevista";
+import PreviaRelacao from "./PreviaRelacao";
 import SeletorCondicao from "./SeletorCondicao";
 import SeletorEntradas from "./SeletorEntradas";
 import { AJUDA, TEXTO_CHAVE } from "./textosAjuda";
@@ -41,8 +42,8 @@ type Modo =
     | { tipo: "recalibrar"; relacao: RelacaoTagResumo }
     | { tipo: "duplicar"; relacao: RelacaoTagResumo };
 
-// Passo atual: 0 = tag prevista e nome, 1 = entradas e condição, 2 = período.
-type Etapa = 0 | 1 | 2;
+// Passo atual: 0 = tag prevista e nome, 1 = entradas e condição, 2 = período, 3 = prévia.
+type Etapa = 0 | 1 | 2 | 3;
 
 // Período "YYYY-MM-DDTHH:mm:ss" da API → valor de campo datetime-local.
 function periodoDaRelacao(relacao: RelacaoTagResumo): Periodo | null {
@@ -55,8 +56,8 @@ function condicaoDaRelacao(relacao: RelacaoTagResumo): ItemCondicao[] {
 }
 
 // Configuração → Relações entre tags (BACKLOG 45 da IAApi, padrão da tela Treino do perfil).
-// Lista + coluna guiada: ① tag prevista e nome → ② entradas e condição → ③ período.
-// R2: "Gerar prévia" chama a API e mostra só os bloqueios; a prévia completa chega na R3.
+// Lista + coluna guiada: ① tag prevista e nome → ② entradas e condição → ③ período → ④ prévia.
+// Nada é gravado até aqui; aplicar, voltar, ativar e desativar chegam na R4.
 function RelacoesTags() {
     const { clienteId, tags: tagsBridge } = useCliente();
     const periodoValidado = useMemo(() => periodoValidadoConfigurado(), []);
@@ -81,6 +82,22 @@ function RelacoesTags() {
     const [simulando, setSimulando] = useState(false);
     const [simulacao, setSimulacao] = useState<SimulacaoRelacao | null>(null);
     const [erroSimulacao, setErroSimulacao] = useState<string | null>(null);
+    const [agora, setAgora] = useState(0);
+
+    // Validade do simulacaoId (15 min na API): relógio de 1 s até vencer.
+    const validaAteMs = simulacao?.validaAte ? new Date(simulacao.validaAte).getTime() : null;
+
+    useEffect(() => {
+        if (validaAteMs === null) return;
+
+        const id = window.setInterval(() => {
+            const instante = Date.now();
+            setAgora(instante);
+            if (instante >= validaAteMs) window.clearInterval(id);
+        }, 1000);
+
+        return () => window.clearInterval(id);
+    }, [validaAteMs]);
 
     useEffect(() => {
         let ativo = true;
@@ -193,6 +210,7 @@ function RelacoesTags() {
 
         setSimulando(true);
         limparSimulacao();
+        setEtapa(2);
 
         try {
             const resultado = await simularRelacao({
@@ -205,7 +223,10 @@ function RelacoesTags() {
                 inicio: `${periodo.inicio}:00`,
                 fim: `${periodo.fim}:00`,
             });
+            setAgora(Date.now());
             setSimulacao(resultado);
+            // Sem bloqueio: abre a prévia. Com bloqueio: fica no período, onde o motivo aparece.
+            if (resultado.bloqueios.length === 0 && resultado.candidato) setEtapa(3);
         } catch (error) {
             console.error("Erro ao gerar a prévia da relação:", error);
             setErroSimulacao(mensagemDeErro(error));
@@ -222,6 +243,13 @@ function RelacoesTags() {
             : modo?.tipo === "duplicar"
               ? `Duplicar: ${modo.relacao.nome}`
               : "Nova relação";
+
+    const previa =
+        simulacao && simulacao.bloqueios.length === 0 && simulacao.candidato
+            ? { ...simulacao, candidato: simulacao.candidato }
+            : null;
+    const restanteMs = validaAteMs === null ? null : validaAteMs - agora;
+    const unidade = tagsBridge.find((tag) => tag.fullName.toUpperCase() === prevista.trim().toUpperCase())?.unidade;
 
     const resumoCondicao = condicao.length
         ? condicaoEmTexto(condicao.map((item) => `${item.tag}=${item.valor}`).join(";"))
@@ -454,7 +482,21 @@ function RelacoesTags() {
                         </PassoGuiado>
 
                         {/* ③ Período */}
-                        <PassoGuiado numero={3} titulo="Período" ajuda={AJUDA.periodo} estado={estado(2)}>
+                        <PassoGuiado
+                            numero={3}
+                            titulo="Período"
+                            ajuda={AJUDA.periodo}
+                            estado={estado(2)}
+                            resumo={
+                                `de ${formatarDataHora(`${periodo.inicio}:00`)} ` +
+                                `até ${formatarDataHora(`${periodo.fim}:00`)}`
+                            }
+                            acoes={
+                                <Button size="small" color="inherit" disabled={ocupado} onClick={() => setEtapa(2)}>
+                                    Alterar
+                                </Button>
+                            }
+                        >
                             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                                 <SeletorPeriodo
                                     periodo={periodo}
@@ -483,13 +525,29 @@ function RelacoesTags() {
                                     />
                                 )}
 
-                                {simulacao && simulacao.bloqueios.length === 0 && (
-                                    <Alert variant="outlined" severity="success" sx={{ color: "text.primary" }}>
-                                        Prévia gerada, sem bloqueios (nada foi gravado). O gráfico, os números e o
-                                        "Aplicar" chegam na próxima etapa desta tela.
-                                    </Alert>
+                                {previa && (
+                                    <Box>
+                                        <Button color="inherit" onClick={() => setEtapa(3)}>
+                                            Ver a prévia gerada
+                                        </Button>
+                                    </Box>
                                 )}
                             </Box>
+                        </PassoGuiado>
+
+                        {/* ④ Prévia */}
+                        <PassoGuiado numero={4} titulo="Prévia" ajuda={AJUDA.previa} estado={estado(3)}>
+                            {previa && (
+                                <PreviaRelacao
+                                    previa={previa}
+                                    tagsEstado={tagsEstado ?? []}
+                                    unidade={unidade}
+                                    restanteMs={restanteMs}
+                                    desabilitado={ocupado}
+                                    aoGerarDeNovo={() => void gerarPrevia()}
+                                    aoEscolherOutroPeriodo={() => setEtapa(2)}
+                                />
+                            )}
                         </PassoGuiado>
                     </Box>
                 </Box>

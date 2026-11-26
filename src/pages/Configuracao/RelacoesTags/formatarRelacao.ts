@@ -40,3 +40,18 @@ export function r2EmTexto(r2: number | null | undefined): string {
     if (r2 === null || r2 === undefined || !Number.isFinite(r2)) return "—";
     return r2.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 }
+
+// Número curto para a conta (até 4 algarismos significativos).
+function numeroCurto(valor: number): string {
+    return valor.toLocaleString("pt-BR", { maximumSignificantDigits: 4 });
+}
+
+// "TAG25 ≈ 4,1 + 0,82 × TAG33 − 0,37 × TAG24" (tags sem o prefixo do cliente).
+export function contaEmTexto(prevista: string, intercepto: number, coeficientes: ParTagNumero[]): string {
+    const curta = (tag: string) => tag.split(".").pop() ?? tag;
+    let texto = `${curta(prevista)} ≈ ${numeroCurto(intercepto)}`;
+    for (const { tag, numero } of coeficientes) {
+        texto += ` ${numero < 0 ? "−" : "+"} ${numeroCurto(Math.abs(numero))} × ${curta(tag)}`;
+    }
+    return texto;
+}

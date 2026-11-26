@@ -47,8 +47,11 @@ interface TagTrendChartProps {
     altura?: number;
     unidade?: string;
     // Opcionais (Relações entre tags): 2ª linha e nome da 1ª na legenda e na dica.
+    // Sem rotuloLinha: "Valores do período" na legenda e "Valor" na dica.
     segundaLinha?: SegundaLinhaGrafico;
     rotuloLinha?: string;
+    // Opcional: limites do eixo Y (ex.: ["auto", "auto"] para não começar em 0). Padrão do Recharts.
+    dominioY?: [number | string, number | string];
 }
 
 const MUITOS_PONTOS = 500;
@@ -62,7 +65,8 @@ function TagTrendChart({
     altura = 240,
     unidade,
     segundaLinha,
-    rotuloLinha = "Valores do período",
+    rotuloLinha,
+    dominioY,
 }: TagTrendChartProps) {
     const dados = historico.map((item) => ({
         hora: new Date(item.dataHora).toLocaleString("pt-BR", {
@@ -84,6 +88,7 @@ function TagTrendChart({
                     <XAxis dataKey="hora" stroke="#9CA3AF" minTickGap={40} />
                     <YAxis
                         stroke="#9CA3AF"
+                        domain={dominioY}
                         tickFormatter={(valor: number) => valor.toLocaleString("pt-BR", { maximumSignificantDigits: 4 })}
                     />
 
@@ -128,7 +133,7 @@ function TagTrendChart({
                     <Line
                         type="monotone"
                         dataKey="valor"
-                        name={segundaLinha ? rotuloLinha : "Valor"}
+                        name={rotuloLinha ?? "Valor"}
                         stroke="#60A5FA"
                         strokeWidth={denso ? 1.5 : 3}
                         dot={false}
@@ -141,7 +146,7 @@ function TagTrendChart({
                             dataKey="valor2"
                             name={segundaLinha.rotulo}
                             stroke={segundaLinha.cor}
-                            strokeWidth={denso ? 1.5 : 2}
+                            strokeWidth={denso ? 1.25 : 2}
                             strokeDasharray={segundaLinha.tracejada ? "6 4" : undefined}
                             dot={false}
                             isAnimationActive={!denso}
@@ -152,8 +157,15 @@ function TagTrendChart({
 
             {(faixas.length > 0 || segundaLinha) && (
                 <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", mt: 1, justifyContent: "center" }}>
-                    <Legenda cor="#60A5FA" rotulo={rotuloLinha} linha />
-                    {segundaLinha && <Legenda cor={segundaLinha.cor} rotulo={segundaLinha.rotulo} linha />}
+                    <Legenda cor="#60A5FA" rotulo={rotuloLinha ?? "Valores do período"} linha />
+                    {segundaLinha && (
+                        <Legenda
+                            cor={segundaLinha.cor}
+                            rotulo={segundaLinha.rotulo}
+                            linha
+                            tracejada={segundaLinha.tracejada}
+                        />
+                    )}
                     {faixas.map((faixa) => (
                         <Legenda
                             key={faixa.rotulo}
@@ -187,7 +199,9 @@ function Legenda({
             <Box
                 sx={
                     linha
-                        ? { width: 22, height: 3, backgroundColor: cor, borderRadius: 1 }
+                        ? tracejada
+                            ? { width: 22, height: 0, borderTop: `2px dashed ${cor}` }
+                            : { width: 22, height: 3, backgroundColor: cor, borderRadius: 1 }
                         : {
                               width: 22,
                               height: 12,

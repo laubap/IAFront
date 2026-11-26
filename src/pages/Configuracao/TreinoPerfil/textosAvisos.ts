@@ -68,10 +68,71 @@ const TEXTOS: Record<string, TextoAviso> = {
     },
 };
 
-export function tituloAviso(aviso: AvisoTreinoPerfil): string {
-    return TEXTOS[aviso.codigo]?.titulo ?? "Atenção";
+// Relações entre tags (BACKLOG 45 da IAApi): códigos próprios e os comuns com outro sentido
+// (a relação envolve a tag prevista e as entradas, não uma tag só). Os outros vêm de TEXTOS.
+const TEXTOS_RELACAO: Record<string, TextoAviso> = {
+    r2_baixo: {
+        titulo: "A conta acompanha pouco a tag",
+        texto: (a) =>
+            (a.valor === null
+                ? "A tag prevista não variou no período, então não dá para medir o quanto a conta a acompanha. "
+                : `R² de ${n(a.valor, 3)}; o ideal é ${n(a.limite, 2) ?? "0,9"} ou mais. `) +
+            "Tente outras entradas ou uma condição de estado.",
+    },
+    pouco_aplicavel: {
+        titulo: "Relação pouco usada",
+        texto: (a) =>
+            `Só ${n(a.valor, 1) ?? "uma pequena parte"} % do período pôde ser avaliado ` +
+            `(o ideal é ${n(a.limite) ?? "20"} % ou mais). O equipamento troca muito de situação ou faltam ` +
+            "leituras, e a relação ficaria pouco tempo em uso.",
+    },
+    folga_baixa: {
+        titulo: "Pouca folga até o alarme",
+        texto: (a) =>
+            `No próprio período normal, o desvio chegou a ${a.valor === null ? "perto" : `${n(a.valor * 100)} %`} ` +
+            "da tolerância. Pode haver alarme sem falha.",
+    },
+    estados_misturados: {
+        titulo: "Situações misturadas",
+        texto: (a) =>
+            `O equipamento passou por ${n(a.valor) ?? "várias"} situações no período e não há condição ` +
+            "escolhida: a conta mistura as situações. Escolha uma condição (uma relação por situação).",
+    },
+    buraco: {
+        titulo: "Leituras faltando",
+        texto: () =>
+            "Faltam leituras desta tag em parte do período. A conta pode não representar a operação inteira.",
+    },
+    anomalias_no_periodo: {
+        titulo: "Anomalias no período",
+        texto: (a) =>
+            `A IA registrou ${n(a.valor) ?? "alguma"} anomalia(s) na tag prevista ou nas entradas durante o ` +
+            "período. Se houve falha, a conta pode aprender a falha como se fosse normal.",
+    },
+    minutos_na_condicao: {
+        titulo: "Tempo na condição",
+        texto: (a) =>
+            `A condição escolhida valeu em ${n(a.valor, 1) ?? "parte"} % do período. Só esses minutos entram ` +
+            "na conta.",
+    },
+    estados_nao_conferidos: {
+        titulo: "Situações não conferidas",
+        texto: () =>
+            "Não foi possível ler as tags de estado no período, então a mistura de situações não foi conferida.",
+    },
+};
+
+// Contexto da tela: "perfil" (Treino do perfil, padrão) ou "relacao" (Relações entre tags).
+export type ContextoAviso = "perfil" | "relacao";
+
+function textoDe(aviso: AvisoTreinoPerfil, contexto: ContextoAviso): TextoAviso | undefined {
+    return (contexto === "relacao" ? TEXTOS_RELACAO[aviso.codigo] : undefined) ?? TEXTOS[aviso.codigo];
 }
 
-export function textoAviso(aviso: AvisoTreinoPerfil): string {
-    return TEXTOS[aviso.codigo]?.texto(aviso) ?? aviso.mensagem;
+export function tituloAviso(aviso: AvisoTreinoPerfil, contexto: ContextoAviso = "perfil"): string {
+    return textoDe(aviso, contexto)?.titulo ?? "Atenção";
+}
+
+export function textoAviso(aviso: AvisoTreinoPerfil, contexto: ContextoAviso = "perfil"): string {
+    return textoDe(aviso, contexto)?.texto(aviso) ?? aviso.mensagem;
 }

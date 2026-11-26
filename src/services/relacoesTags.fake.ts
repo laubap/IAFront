@@ -20,6 +20,7 @@
 //   recalibrar a relação "só B-02": logo depois da prévia, "outra pessoa" muda a relação:
 //     aplicar dá 409 relacao_mudou
 //   entradas TAG41 e TAG42 juntas: entradas_redundantes; nome já usado na mesma tag: nome_repetido
+// Série longa (mais de 2 dias): pico de 1 minuto (+6 no real) a 70 % do período.
 // Regras iguais às da API: período (fim > início, fim não futuro, até 7 dias), até 4 entradas,
 // 300 minutos válidos no mínimo, prevista fora das entradas, sem tag repetida. Prévia vale 15 min.
 
@@ -413,7 +414,9 @@ function responderSimular(clienteId: string, corpo: unknown): Resposta<unknown> 
         }
     }
     if (condicao.length === 0 && tagsEstado(clienteId).length > 0) {
-        avisos.push(avisoTag("estados_misturados", "Sem condição, e uma tag de estado mudou no período.", null, null, null));
+        avisos.push(
+            avisoTag("estados_misturados", "Sem condição, e as tags de estado tiveram 3 combinações no período.", null, 3, 1)
+        );
     }
 
     const tagsCondicao = condicao.map((c) => c.tag);
@@ -422,8 +425,18 @@ function responderSimular(clienteId: string, corpo: unknown): Resposta<unknown> 
         minutosPeriodo,
         trocaMuito
     );
+    // Como na API: valor = % dos minutos do período na condição.
+    const naCondicaoPercentual =
+        Math.round((serie.filter((s) => s.naCondicao).length / Math.max(1, serie.length)) * 1000) / 10;
     const informacoes = condicao.length
-        ? [aviso("minutos_na_condicao", `${naCondicao} minutos na condição escolhida.`, naCondicao, null)]
+        ? [
+              aviso(
+                  "minutos_na_condicao",
+                  `A condição vale em ${naCondicaoPercentual} % do período; ${naCondicao} minutos têm todas as tags.`,
+                  naCondicaoPercentual,
+                  null
+              ),
+          ]
         : [];
 
     const coeficientes = p.entradas.map((tag, i) => ({ tag, coeficiente: i === 0 ? 0.82 : -0.37 / i }));
@@ -499,8 +512,13 @@ function montarSerie(inicio: Date, minutos: number, comCondicao: boolean, cenari
         const semLeitura = cenario === "TAG22" && i >= 200 && i < 295;
 
         const previsto = semLeitura ? null : 50 + 8 * Math.sin(i / 120) + 3 * Math.sin(i / 17);
+        // Série longa (mais de 2 dias): um pico de 1 minuto a 70 % do período, para conferir que a
+        // redução de pontos do gráfico não o esconde.
+        const pico = minutos > 2 * 1440 && i === Math.floor(minutos * 0.7) ? 6 : 0;
         const residuo =
-            previsto === null ? null : ruido(i, 1) * escala + (cenario === "TAG28" ? 0.4 * Math.sin(i / 40) : 0);
+            previsto === null
+                ? null
+                : ruido(i, 1) * escala + (cenario === "TAG28" ? 0.4 * Math.sin(i / 40) : 0) + pico;
         const real = previsto === null || residuo === null ? null : previsto + residuo;
 
         residuos.push(naCondicao ? residuo : null);

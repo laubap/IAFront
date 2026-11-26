@@ -17,16 +17,25 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 
 import type { AvisoTreinoPerfil } from "../../../services/treinoPerfil";
 import { COR } from "./estilo";
+import type { ContextoAviso } from "./textosAvisos";
 import { textoAviso, tituloAviso } from "./textosAvisos";
 
+// Aviso com a tag a que se refere (relação entre tags: buraco, valor_congelado); opcional.
+type AvisoComTag = AvisoTreinoPerfil & { tag?: string | null };
+
 interface AvisosProps {
-    avisos: AvisoTreinoPerfil[];
+    avisos: AvisoComTag[];
     informacoes: AvisoTreinoPerfil[];
+}
+
+interface AvisosSimulacaoProps extends AvisosProps {
+    // Textos da tela: "perfil" (padrão) ou "relacao".
+    contexto?: ContextoAviso;
 }
 
 // Pontos de atenção em linguagem simples. Não impedem aplicar nem mudam a detecção.
 // Amarelo = atenção; verde = nada a observar; informações em cinza (não são alerta).
-export function AvisosSimulacao({ avisos, informacoes }: AvisosProps) {
+export function AvisosSimulacao({ avisos, informacoes, contexto = "perfil" }: AvisosSimulacaoProps) {
     return (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
             {avisos.length === 0 && (
@@ -42,8 +51,11 @@ export function AvisosSimulacao({ avisos, informacoes }: AvisosProps) {
                     severity="warning"
                     sx={{ color: "text.primary" }}
                 >
-                    <AlertTitle sx={{ color: "warning.main" }}>{tituloAviso(aviso)}</AlertTitle>
-                    {textoAviso(aviso)}
+                    <AlertTitle sx={{ color: "warning.main" }}>
+                        {tituloAviso(aviso, contexto)}
+                        {aviso.tag ? ` · ${aviso.tag}` : ""}
+                    </AlertTitle>
+                    {textoAviso(aviso, contexto)}
                 </Alert>
             ))}
 
@@ -59,8 +71,8 @@ export function AvisosSimulacao({ avisos, informacoes }: AvisosProps) {
                         "& .MuiAlert-icon": { color: "text.secondary" },
                     }}
                 >
-                    <AlertTitle sx={{ color: "text.primary" }}>{tituloAviso(informacao)}</AlertTitle>
-                    {textoAviso(informacao)}
+                    <AlertTitle sx={{ color: "text.primary" }}>{tituloAviso(informacao, contexto)}</AlertTitle>
+                    {textoAviso(informacao, contexto)}
                 </Alert>
             ))}
         </Box>
