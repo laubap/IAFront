@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
     Alert,
     Autocomplete,
@@ -7,10 +8,6 @@ import {
     Card,
     CardContent,
     Chip,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
     TextField,
     Typography,
     createFilterOptions,
@@ -19,14 +16,20 @@ import {
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import { api } from "../../services/api";
+import { mensagemDeErro } from "../../services/treinoPerfil";
 import { useCliente } from "../../contexts/ClienteContext";
 import type { BridgeTag } from "../../contexts/ClienteContext";
-import TagContextoDialog from "../../components/TagContextoDialog/TagContextoDialog";
+import { textoTrava } from "../Configuracao/TreinoPerfil/textosAjuda";
 
 interface TagIaConfig {
     clienteId: string;
     tagName: string;
 }
+
+// VITE_PERMITIR_GRAVAR_CADASTRO=1: libera "Cadastrar tag", que grava a configuração na IAApi.
+// Desligada por padrão, para não gravar por engano durante testes.
+const gravarCadastroPermitido = import.meta.env.VITE_PERMITIR_GRAVAR_CADASTRO === "1";
+const TEXTO_TRAVA_CADASTRO = textoTrava("VITE_PERMITIR_GRAVAR_CADASTRO");
 
 // O catálogo do Bridge tem milhares de tags: mostra no máximo 100 por vez; o resto, pela busca.
 const filtrarTags = createFilterOptions<BridgeTag>({ limit: 100 });
@@ -35,14 +38,15 @@ function rotuloTag(tag: BridgeTag) {
     return tag.descricao ? `${tag.fullName} — ${tag.descricao}` : tag.fullName;
 }
 
+// Cadastrar a tag só a configura (POST /api/tags/configurar). O treino vem depois, na tela
+// Treino do perfil, escolhendo o período: ao terminar, a tela leva para lá com a tag escolhida.
 function CadastrarTag() {
     const { clienteId, tags, carregandoTags } = useCliente();
+    const navigate = useNavigate();
 
     // Tags já configuradas para este cliente (GET /api/tags). null = ainda não se sabe.
-    // Cadastrar de novo retreinaria o perfil e mudaria a detecção, por isso ficam desabilitadas.
     const [cadastradas, setCadastradas] = useState<Set<string> | null>(null);
     const [erroCadastradas, setErroCadastradas] = useState(false);
-    const [versaoCadastradas, setVersaoCadastradas] = useState(0);
 
     useEffect(() => {
         api.get<TagIaConfig[]>("/tags")
@@ -60,7 +64,7 @@ function CadastrarTag() {
                 console.error("Erro ao buscar tags já cadastradas:", error);
                 setErroCadastradas(true);
             });
-    }, [clienteId, versaoCadastradas]);
+    }, [clienteId]);
 
     const [tagName, setTagName] = useState("");
 
@@ -72,65 +76,29 @@ function CadastrarTag() {
     function jaCadastrada(tag: BridgeTag) {
         return cadastradas?.has(tag.fullName.toUpperCase()) ?? false;
     }
-    const [mensagem, setMensagem] = useState("");
+
+    const [erro, setErro] = useState("");
     const [processando, setProcessando] = useState(false);
 
-    const [dialogSucesso, setDialogSucesso] = useState(false);
-    const [dialogContexto, setDialogContexto] = useState(false);
-    const [tagRecemCadastrada, setTagRecemCadastrada] = useState("");
-    const [dialogContextoSalvo, setDialogContextoSalvo] = useState(false);
+    async function cadastrarTag() {
+        if (!tagName || !gravarCadastroPermitido) return;
 
-    async function cadastrarETreinarTag() {
+        setProcessando(true);
+        setErro("");
+
         try {
-            setProcessando(true);
-            setMensagem("Configurando tag para IA...");
-
             await api.post("/tags/configurar", {
                 clienteId,
                 tagName,
                 iaAtiva: true,
             });
 
-            setMensagem("Tag configurada. Treinando perfil...");
-
-            await api.post("/tags/treinar-perfil", {
-                clienteId,
-                tagName,
+            navigate(`/configuracao/treino-perfil?tag=${encodeURIComponent(tagName)}`, {
+                state: { tagCadastrada: tagName },
             });
-
-            setMensagem("Perfil treinado. Executando análise inicial...");
-
-            await api.post("/anomalias/tag/valor-atual", {
-                clienteId,
-                tagName,
-            });
-
-            setTagRecemCadastrada(tagName);
-            setVersaoCadastradas((versao) => versao + 1);
-            setMensagem("");
-            setDialogSucesso(true);
-            setTagName("");
-        } catch (error: any) {
-            console.error(error);
-
-            const erroApi =
-                error?.response?.data?.erro ||
-                error?.response?.data?.detalhe ||
-                error?.response?.data?.title ||
-                error?.response?.data ||
-                error?.message ||
-                "Erro ao cadastrar, treinar ou analisar a tag.";
-
-            const erroTexto = String(erroApi);
-
-            if (erroTexto.includes("Histórico insuficiente")) {
-                setMensagem(
-                    "Tag cadastrada para monitoramento, mas ainda não há histórico suficiente para treinar a IA. Isso pode acontecer quando a tag não possui leituras suficientes no histórico ou quando os dados disponíveis foram removidos na limpeza de outliers."
-                );
-            } else {
-                setMensagem(erroTexto);
-            }
-        } finally {
+        } catch (error) {
+            console.error("Erro ao cadastrar a tag:", error);
+            setErro(mensagemDeErro(error));
             setProcessando(false);
         }
     }
@@ -139,7 +107,7 @@ function CadastrarTag() {
         <Box>
             <SectionTitle
                 titulo="Cadastrar Tag IA"
-                subtitulo="Cadastre uma tag para ser monitorada e treinada pela IA Marrari."
+                subtitulo="Cadastre uma tag para a IA Marrari monitorar. Em seguida, treine a tag escolhendo o período."
                 icon={<LocalOfferIcon />}
             />
 
@@ -191,80 +159,25 @@ function CadastrarTag() {
 
                     <Button
                         variant="contained"
-                        onClick={cadastrarETreinarTag}
-                        disabled={!tagName || processando}
+                        onClick={cadastrarTag}
+                        disabled={!gravarCadastroPermitido || !tagName || processando}
                     >
-                        {processando ? "Processando..." : "Cadastrar e Treinar Tag"}
+                        {processando ? "Cadastrando..." : "Cadastrar tag"}
                     </Button>
 
-                    {mensagem && (
-                        <Typography color="text.secondary" sx={{ mt: 3 }}>
-                            {mensagem}
+                    {!gravarCadastroPermitido && (
+                        <Typography variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>
+                            {TEXTO_TRAVA_CADASTRO}
                         </Typography>
+                    )}
+
+                    {erro && (
+                        <Alert variant="outlined" severity="error" sx={{ mt: 3, color: "text.primary" }}>
+                            Não foi possível cadastrar a tag: {erro}
+                        </Alert>
                     )}
                 </CardContent>
             </Card>
-
-            <Dialog open={dialogSucesso} onClose={() => setDialogSucesso(false)}>
-                <DialogTitle>🎉 Tag cadastrada com sucesso!</DialogTitle>
-
-                <DialogContent>
-                    <Typography color="text.secondary">
-                        A IA já está monitorando esta tag. Quanto mais informações você fornecer,
-                        mais precisos serão os diagnósticos.
-                    </Typography>
-                </DialogContent>
-
-                <DialogActions>
-                    <Button variant="outlined" onClick={() => setDialogSucesso(false)}>
-                        Fazer depois
-                    </Button>
-
-                    <Button
-                        variant="contained"
-                        onClick={() => {
-                            setDialogSucesso(false);
-                            setDialogContexto(true);
-                        }}
-                    >
-                        Adicionar contexto
-                    </Button>
-                </DialogActions>
-            </Dialog>
-
-<TagContextoDialog
-    open={dialogContexto}
-    onClose={() => setDialogContexto(false)}
-    clienteId={clienteId}
-    tagName={tagRecemCadastrada}
-    onSuccess={() => {
-        setDialogContexto(false);
-        setDialogContextoSalvo(true);
-    }}
-/>
-
-<Dialog
-    open={dialogContextoSalvo}
-    onClose={() => setDialogContextoSalvo(false)}
->
-    <DialogTitle>✅ Contexto salvo com sucesso!</DialogTitle>
-
-    <DialogContent>
-        <Typography color="text.secondary">
-            A tag foi treinada, analisada e agora possui contexto operacional.
-            Os próximos diagnósticos da IA Marrari serão mais completos.
-        </Typography>
-    </DialogContent>
-
-    <DialogActions>
-        <Button
-            variant="contained"
-            onClick={() => setDialogContextoSalvo(false)}
-        >
-            Entendi
-        </Button>
-    </DialogActions>
-</Dialog>
         </Box>
     );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
 
 import ModelTrainingIcon from "@mui/icons-material/ModelTraining";
@@ -73,17 +74,23 @@ function Subtitulo({ texto, ajuda }: { texto: string; ajuda?: string }) {
 // Uma coluna guiada: ① Tag → ② Período → ③ Prévia (nada é gravado) → ④ Aplicar (muda a detecção).
 // Só o passo atual fica aberto; os feitos viram uma linha de resumo; os próximos ficam apagados.
 // Aplicar e voltar só ficam habilitados com VITE_PERMITIR_GRAVAR_PERFIL=1.
+// ?tag=NOME já abre com a tag escolhida, no passo ② (ex.: vindo de Cadastrar tag).
 function TreinoPerfil() {
     const { clienteId, tags: tagsBridge } = useCliente();
     const periodoValidado = useMemo(() => periodoValidadoConfigurado(), []);
 
-    const [etapa, setEtapa] = useState<Etapa>(0);
+    // Lidos só na abertura da tela.
+    const [parametros] = useSearchParams();
+    const [tagInicial] = useState(() => parametros.get("tag")?.trim() || null);
+    const tagCadastrada = (useLocation().state as { tagCadastrada?: string } | null)?.tagCadastrada ?? null;
+
+    const [etapa, setEtapa] = useState<Etapa>(tagInicial ? 1 : 0);
 
     const [tags, setTags] = useState<TagTreino[] | null>(null);
     const [erroTags, setErroTags] = useState<string | null>(null);
     const [versaoLista, setVersaoLista] = useState(0);
 
-    const [tagName, setTagName] = useState<string | null>(null);
+    const [tagName, setTagName] = useState<string | null>(tagInicial);
     // undefined = carregando; null = tag sem perfil.
     const [consulta, setConsulta] = useState<PerfilTagConsulta | null | undefined>(undefined);
     const [erroConsulta, setErroConsulta] = useState<string | null>(null);
@@ -334,6 +341,13 @@ function TreinoPerfil() {
             {treinoPerfilModoFake && (
                 <Alert variant="outlined" severity="warning" sx={{ mb: 2, color: "text.primary" }}>
                     Modo de dados falsos: esta tela não chama a API; aplicar e voltar só mudam a memória desta aba.
+                </Alert>
+            )}
+
+            {/* Vindo de Cadastrar tag: some ao trocar de tag ou depois de aplicar. */}
+            {tagCadastrada && tagName === tagCadastrada && etapa < 4 && (
+                <Alert variant="outlined" severity="success" sx={{ mb: 2, color: "text.primary" }}>
+                    Tag <b>{tagCadastrada}</b> cadastrada. Próximo passo: treinar a tag escolhendo o período.
                 </Alert>
             )}
 
