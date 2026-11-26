@@ -12,7 +12,7 @@ import { formatarDataHora, formatarNumero, formatarPercentual } from "../TreinoP
 import ComparacaoRelacoes from "./ComparacaoRelacoes";
 import { contaEmTexto, r2EmTexto } from "./formatarRelacao";
 import { AJUDA, ajudaGraficoDesvio } from "./textosAjuda";
-import { estadoEmTexto } from "./rotulosEstado";
+import { estadoEmTexto } from "../../../utils/rotulosEstado";
 
 // Cor da 2ª linha (valor estimado): lilás tracejado, por cima do medido (azul aparece entre os traços);
 // sem significado de ok/atenção/erro.

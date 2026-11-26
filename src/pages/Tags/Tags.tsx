@@ -28,6 +28,7 @@ import BuildIcon from "@mui/icons-material/Build";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import AddIcon from "@mui/icons-material/Add";
 import EditNoteIcon from "@mui/icons-material/EditNote";
+import RuleIcon from "@mui/icons-material/Rule";
 
 import { useNavigate } from "react-router-dom";
 
@@ -36,6 +37,15 @@ import TagContextoDialog from "../../components/TagContextoDialog/TagContextoDia
 import TagTrendChart from "../../components/TagTrendChart/TagTrendChart";
 import { api } from "../../services/api";
 import { useCliente } from "../../contexts/ClienteContext";
+import RegrasTag from "../../components/RegrasTag/RegrasTag";
+import { listarRegrasTags } from "../../services/regrasTags";
+import type { RegrasDaTag } from "../../services/regrasTags";
+import { mensagemDeErro } from "../../services/treinoPerfil";
+import Ajuda from "../Configuracao/TreinoPerfil/Ajuda";
+
+const AJUDA_REGRAS =
+    "Regras cadastradas para esta tag, só para consulta. \"Cadastrada, desligada\": a regra existe, " +
+    "mas está desligada para o cliente e não gera alerta.";
 
 interface TagCliente {
     id: number;
@@ -87,7 +97,32 @@ function Tags() {
     const [avisoContexto, setAvisoContexto] = useState<string | null>(null);
 
     const navigate = useNavigate();
-    const { clienteId } = useCliente();
+    const { clienteId, tags: catalogo } = useCliente();
+
+    // Regras de todas as tags do cliente (só leitura), por nome da tag em maiúsculas.
+    const [regras, setRegras] = useState<Map<string, RegrasDaTag> | null>(null);
+    const [erroRegras, setErroRegras] = useState<string | null>(null);
+
+    useEffect(() => {
+        let ativo = true;
+
+        listarRegrasTags(clienteId)
+            .then((lista) => {
+                if (ativo) setRegras(new Map(lista.map((item) => [item.tagName.toUpperCase(), item])));
+            })
+            .catch((error) => {
+                console.error("Erro ao ler as regras das tags:", error);
+                if (ativo) setErroRegras(mensagemDeErro(error));
+            });
+
+        return () => {
+            ativo = false;
+        };
+    }, [clienteId]);
+
+    function unidadeDe(tagName: string) {
+        return catalogo.find((item) => item.fullName.toUpperCase() === tagName.toUpperCase())?.unidade || undefined;
+    }
 
     useEffect(() => {
         api.get("/tags/visao-cliente")
@@ -463,6 +498,21 @@ function Tags() {
                                                                 >
                                                                     Adicionar / Editar Contexto
                                                                 </Button>
+                                                            </Box>
+
+                                                            <Box sx={detailBoxStyle}>
+                                                                <Box sx={detailTitleStyle}>
+                                                                    <RuleIcon fontSize="small" />
+                                                                    Regras desta tag
+                                                                    <Ajuda texto={AJUDA_REGRAS} />
+                                                                </Box>
+
+                                                                <RegrasTag
+                                                                    regras={regras?.get(tag.tagName.toUpperCase())}
+                                                                    carregando={regras === null && erroRegras === null}
+                                                                    erro={erroRegras}
+                                                                    unidade={unidadeDe(tag.tagName)}
+                                                                />
                                                             </Box>
                                                         </Box>
                                                     </Box>

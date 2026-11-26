@@ -24,7 +24,7 @@ import { formatarDataHora, formatarPercentual } from "../TreinoPerfil/formatar";
 import type { Periodo } from "../TreinoPerfil/formatar";
 import { AJUDA } from "./textosAjuda";
 import type { ItemCondicao } from "./validarRelacao";
-import { valorEstadoEmTexto } from "./rotulosEstado";
+import { valorEstadoEmTexto } from "../../../utils/rotulosEstado";
 import { lerValor, rotuloTagEstado } from "./validarRelacao";
 
 // A rota de estados aceita poucas tags por vez (bloqueio tags_demais na API).

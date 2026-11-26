@@ -16,7 +16,7 @@ import type { RelacaoTagResumo, TagEstadoCadastrada } from "../../../services/re
 import Ajuda from "../TreinoPerfil/Ajuda";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
 import { lerPares, r2EmTexto, tagsDasEntradas } from "./formatarRelacao";
-import { estadoEmTexto } from "./rotulosEstado";
+import { estadoEmTexto } from "../../../utils/rotulosEstado";
 import { AJUDA } from "./textosAjuda";
 
 interface ListaRelacoesProps {

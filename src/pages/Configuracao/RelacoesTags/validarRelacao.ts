@@ -1,5 +1,5 @@
 import type { TagEstadoCadastrada, ValorEstado } from "../../../services/relacoesTags";
-import { estadoEmTexto, nomeDoEstado } from "./rotulosEstado";
+import { estadoEmTexto, nomeDoEstado } from "../../../utils/rotulosEstado";
 
 // Regras checadas já na tela, antes de chamar a API (a API confere de novo e bloqueia).
 // Limite igual ao da IAApi (RelacaoTags:Calibracao:EntradasMaximas, decisão 2 da T45).

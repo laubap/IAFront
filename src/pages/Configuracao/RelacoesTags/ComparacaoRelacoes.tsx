@@ -5,7 +5,7 @@ import Ajuda from "../TreinoPerfil/Ajuda";
 import { numeroSimples } from "../TreinoPerfil/faixaNormal";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
 import { contaEmTexto, lerPares, r2EmTexto } from "./formatarRelacao";
-import { condicaoEmTextoRotulada } from "./rotulosEstado";
+import { condicaoEmTextoRotulada } from "../../../utils/rotulosEstado";
 import { AJUDA } from "./textosAjuda";
 
 interface ComparacaoRelacoesProps {

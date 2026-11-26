@@ -11,7 +11,7 @@ import { formatarDataHora } from "../TreinoPerfil/formatar";
 import type { ResultadoVoltar } from "../TreinoPerfil/VoltarAnterior";
 import VoltarAnteriorDialog, { AvisoResultadoVoltar, BotaoVoltar } from "../TreinoPerfil/VoltarAnterior";
 import { contaEmTexto, lerPares, r2EmTexto } from "./formatarRelacao";
-import { condicaoEmTextoRotulada } from "./rotulosEstado";
+import { condicaoEmTextoRotulada } from "../../../utils/rotulosEstado";
 import { AJUDA_GRAVACAO, origemEmTexto, TEXTO_TRAVA_RELACAO, TEXTOS_VOLTAR_RELACAO } from "./textosGravacao";
 
 export type ResultadoAtivacao =

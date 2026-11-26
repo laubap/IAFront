@@ -8,7 +8,7 @@ import type { ResultadoAplicar } from "../TreinoPerfil/PassoAplicar";
 import type { EstadoPasso } from "../TreinoPerfil/PassoGuiado";
 import PassoGuiado from "../TreinoPerfil/PassoGuiado";
 import { r2EmTexto } from "./formatarRelacao";
-import { condicaoRotulada } from "./rotulosEstado";
+import { condicaoRotulada } from "../../../utils/rotulosEstado";
 import PassoAplicarRelacao from "./PassoAplicarRelacao";
 import PassoEntradasCondicao from "./PassoEntradasCondicao";
 import PassoPeriodoRelacao from "./PassoPeriodoRelacao";
