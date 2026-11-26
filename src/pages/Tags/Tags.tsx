@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
     Box,
     Button,
@@ -35,6 +35,7 @@ import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import TagContextoDialog from "../../components/TagContextoDialog/TagContextoDialog";
 import TagTrendChart from "../../components/TagTrendChart/TagTrendChart";
 import { api } from "../../services/api";
+import { useCliente } from "../../contexts/ClienteContext";
 
 interface TagCliente {
     id: number;
@@ -70,6 +71,11 @@ interface TendenciaTag {
     }[];
 }
 
+// Tendências guardadas por cliente + tag (o mesmo nome pode existir em dois clientes).
+function chaveTag(tag: TagCliente) {
+    return `${tag.clienteId}|${tag.tagName}`;
+}
+
 function Tags() {
     const [tags, setTags] = useState<TagCliente[]>([]);
     const [tagAberta, setTagAberta] = useState<number | null>(null);
@@ -81,12 +87,16 @@ function Tags() {
     const [avisoContexto, setAvisoContexto] = useState<string | null>(null);
 
     const navigate = useNavigate();
+    const { clienteId } = useCliente();
 
     useEffect(() => {
         api.get("/tags/visao-cliente")
             .then((response) => setTags(response.data))
             .catch((error) => console.error("Erro ao buscar tags:", error));
     }, [versaoLista]);
+
+    // visao-cliente devolve todos os clientes: fica só o do useCliente().
+    const tagsDoCliente = tags.filter((tag) => tag.clienteId.toUpperCase() === clienteId.toUpperCase());
 
     function formatarData(data: string | null) {
         if (!data) return "-";
@@ -101,17 +111,18 @@ function Tags() {
     function alternarTag(tag: TagCliente) {
         setTagAberta((atual) => (atual === tag.id ? null : tag.id));
 
-        if (!tendencias[tag.tagName]) {
-            setCarregandoTendencia(tag.tagName);
+        const chave = chaveTag(tag);
 
-            // Cliente da própria linha: a lista (visao-cliente) traz todos os clientes.
+        if (!tendencias[chave]) {
+            setCarregandoTendencia(chave);
+
             api.get(
                 `/tags/tendencia/${encodeURIComponent(tag.clienteId)}/${encodeURIComponent(tag.tagName)}?horas=6`
             )
                 .then((response) => {
                     setTendencias((atual) => ({
                         ...atual,
-                        [tag.tagName]: response.data,
+                        [chave]: response.data,
                     }));
                 })
                 .catch((error) => {
@@ -136,6 +147,16 @@ function Tags() {
         if (valor === "anomala" || valor === "anômala") return "error";
 
         return "default";
+    }
+
+    function textoStatus(status: string) {
+        const valor = status?.toLowerCase();
+
+        if (valor === "normal") return "Normal";
+        if (valor === "sem_analise") return "Sem análise";
+        if (valor === "anomala" || valor === "anômala") return "Anômala";
+
+        return status;
     }
 
     function transformarEmLista(valor: string[] | string | null) {
@@ -210,14 +231,14 @@ function Tags() {
                         </TableHead>
 
                         <TableBody>
-                            {tags.map((tag) => {
+                            {tagsDoCliente.map((tag) => {
                                 const impactos = transformarEmLista(tag.impactos);
                                 const acoes = transformarEmLista(tag.acoesRecomendadas);
-                                const tendencia = tendencias[tag.tagName];
+                                const tendencia = tendencias[chaveTag(tag)];
 
                                 return (
-                                    <>
-                                        <TableRow key={tag.id} hover>
+                                    <Fragment key={tag.id}>
+                                        <TableRow hover>
                                             <TableCell width={48}>
                                                 <IconButton
                                                     size="small"
@@ -242,7 +263,7 @@ function Tags() {
 
                                             <TableCell>
                                                 <Chip
-                                                    label={tag.status}
+                                                    label={textoStatus(tag.status)}
                                                     color={corStatus(tag.status)}
                                                     size="small"
                                                 />
@@ -285,7 +306,7 @@ function Tags() {
                                                                 </Box>
 
                                                                 <Chip
-                                                                    label={tag.status}
+                                                                    label={textoStatus(tag.status)}
                                                                     color={corStatus(tag.status)}
                                                                     size="small"
                                                                     sx={{ mb: 1 }}
@@ -336,7 +357,7 @@ function Tags() {
                                                                     📈 Tendência recente
                                                                 </Box>
 
-                                                                {carregandoTendencia === tag.tagName ? (
+                                                                {carregandoTendencia === chaveTag(tag) ? (
                                                                     <Typography color="text.secondary">
                                                                         Carregando tendência da tag...
                                                                     </Typography>
@@ -448,13 +469,13 @@ function Tags() {
                                                 </Collapse>
                                             </TableCell>
                                         </TableRow>
-                                    </>
+                                    </Fragment>
                                 );
                             })}
                         </TableBody>
                     </Table>
 
-                    {tags.length === 0 && (
+                    {tagsDoCliente.length === 0 && (
                         <Typography color="text.secondary" sx={{ mt: 3 }}>
                             Nenhuma tag encontrada.
                         </Typography>
