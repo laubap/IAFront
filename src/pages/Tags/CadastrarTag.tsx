@@ -19,7 +19,6 @@ import { api } from "../../services/api";
 import { mensagemDeErro } from "../../services/treinoPerfil";
 import { useCliente } from "../../contexts/ClienteContext";
 import type { BridgeTag } from "../../contexts/ClienteContext";
-import { textoTrava } from "../Configuracao/TreinoPerfil/textosAjuda";
 
 interface TagIaConfig {
     clienteId: string;
@@ -29,7 +28,9 @@ interface TagIaConfig {
 // VITE_PERMITIR_GRAVAR_CADASTRO=1: libera "Cadastrar tag", que grava a configuração na IAApi.
 // Desligada por padrão, para não gravar por engano durante testes.
 const gravarCadastroPermitido = import.meta.env.VITE_PERMITIR_GRAVAR_CADASTRO === "1";
-const TEXTO_TRAVA_CADASTRO = textoTrava("VITE_PERMITIR_GRAVAR_CADASTRO");
+const TEXTO_TRAVA_CADASTRO =
+    "Travado neste computador: cadastrar coloca a tag em monitoramento. " +
+    "Ligue VITE_PERMITIR_GRAVAR_CADASTRO=1 para liberar.";
 
 // O catálogo do Bridge tem milhares de tags: mostra no máximo 100 por vez; o resto, pela busca.
 const filtrarTags = createFilterOptions<BridgeTag>({ limit: 100 });
