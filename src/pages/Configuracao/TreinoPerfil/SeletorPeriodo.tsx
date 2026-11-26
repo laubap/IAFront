@@ -9,10 +9,19 @@ interface SeletorPeriodoProps {
     simulando: boolean;
     aoMudar: (periodo: Periodo) => void;
     aoSimular: () => void;
+    // Opcionais (Relações entre tags): texto do botão. Padrão: "Ver prévia".
+    textoBotao?: string;
 }
 
 // Início e fim em horário local (datetime-local), com atalhos. Recorte [início, fim).
-function SeletorPeriodo({ periodo, periodoValidado, simulando, aoMudar, aoSimular }: SeletorPeriodoProps) {
+function SeletorPeriodo({
+    periodo,
+    periodoValidado,
+    simulando,
+    aoMudar,
+    aoSimular,
+    textoBotao = "Ver prévia",
+}: SeletorPeriodoProps) {
     const preenchido = campoValido(periodo.inicio) && campoValido(periodo.fim);
     const horas = duracaoEmHoras(periodo);
     const invertido = horas !== null && horas <= 0;
@@ -67,7 +76,7 @@ function SeletorPeriodo({ periodo, periodoValidado, simulando, aoMudar, aoSimula
                 onClick={aoSimular}
                 startIcon={simulando ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
-                {simulando ? "Preparando a prévia…" : "Ver prévia"}
+                {simulando ? "Preparando a prévia…" : textoBotao}
             </Button>
 
             <Typography variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>

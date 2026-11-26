@@ -20,7 +20,9 @@ import { AJUDA } from "./textosAjuda";
 
 interface ListaRelacoesProps {
     relacoes: RelacaoTagResumo[];
-    // Motivo para as ações ainda desabilitadas; null = habilitadas.
+    // Relação em recalibração ou duplicação (linha destacada).
+    selecionada: number | null;
+    // Motivo para as ações desabilitadas; null = habilitadas.
     motivoAcoesDesabilitadas: string | null;
     aoRecalibrar: (relacao: RelacaoTagResumo) => void;
     aoDuplicar: (relacao: RelacaoTagResumo) => void;
@@ -39,25 +41,39 @@ function Cabecalho({ texto, ajuda }: { texto: string; ajuda?: string }) {
     );
 }
 
-// Botão pequeno; desabilitado, explica o motivo ao passar o mouse.
-function Acao({ texto, motivo, aoClicar }: { texto: string; motivo: string | null; aoClicar: () => void }) {
+// Botão pequeno com dica; desabilitado, a dica explica o motivo.
+function Acao({
+    texto,
+    ajuda,
+    motivo,
+    aoClicar,
+}: {
+    texto: string;
+    ajuda: string;
+    motivo: string | null;
+    aoClicar: () => void;
+}) {
     const botao: ReactNode = (
         <Button size="small" color="inherit" disabled={Boolean(motivo)} onClick={aoClicar}>
             {texto}
         </Button>
     );
 
-    return motivo ? (
-        <Tooltip title={motivo} arrow>
+    return (
+        <Tooltip title={motivo ?? ajuda} arrow>
             <span>{botao}</span>
         </Tooltip>
-    ) : (
-        botao
     );
 }
 
 // Relações do cliente (só leitura). Uma linha por relação; ações por linha.
-function ListaRelacoes({ relacoes, motivoAcoesDesabilitadas, aoRecalibrar, aoDuplicar }: ListaRelacoesProps) {
+function ListaRelacoes({
+    relacoes,
+    selecionada,
+    motivoAcoesDesabilitadas,
+    aoRecalibrar,
+    aoDuplicar,
+}: ListaRelacoesProps) {
     return (
         <Box sx={{ overflowX: "auto" }}>
             <Table size="small">
@@ -76,7 +92,7 @@ function ListaRelacoes({ relacoes, motivoAcoesDesabilitadas, aoRecalibrar, aoDup
 
                 <TableBody>
                     {relacoes.map((relacao) => (
-                        <TableRow key={relacao.id}>
+                        <TableRow key={relacao.id} selected={relacao.id === selecionada}>
                             <TableCell>
                                 <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{relacao.nome}</Typography>
                             </TableCell>
@@ -105,11 +121,13 @@ function ListaRelacoes({ relacoes, motivoAcoesDesabilitadas, aoRecalibrar, aoDup
                             <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
                                 <Acao
                                     texto="Recalibrar"
+                                    ajuda={AJUDA.recalibrar}
                                     motivo={motivoAcoesDesabilitadas}
                                     aoClicar={() => aoRecalibrar(relacao)}
                                 />
                                 <Acao
                                     texto="Duplicar"
+                                    ajuda={AJUDA.duplicar}
                                     motivo={motivoAcoesDesabilitadas}
                                     aoClicar={() => aoDuplicar(relacao)}
                                 />

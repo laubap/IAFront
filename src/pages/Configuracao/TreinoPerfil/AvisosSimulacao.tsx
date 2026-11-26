@@ -117,24 +117,32 @@ export function AvisosTecnicos({ avisos, informacoes }: AvisosProps) {
 interface BloqueiosSimulacaoProps {
     bloqueios: string[];
     detalheBridge: string | null;
+    // Opcionais (Relações entre tags): título e o que fazer. Padrão: textos do treino (período).
+    titulo?: string;
+    dica?: string;
 }
 
 // Bloqueios (400 da API): não há prévia para este período.
-export function BloqueiosSimulacao({ bloqueios, detalheBridge }: BloqueiosSimulacaoProps) {
+export function BloqueiosSimulacao({
+    bloqueios,
+    detalheBridge,
+    titulo = "Não foi possível fazer a prévia com este período",
+    dica = "Escolha outro período e tente de novo.",
+}: BloqueiosSimulacaoProps) {
     const [mostrarDetalhe, setMostrarDetalhe] = useState(false);
 
     return (
         <Alert variant="outlined" severity="error" sx={{ color: "text.primary" }}>
-            <AlertTitle sx={{ color: "error.main" }}>Não foi possível fazer a prévia com este período</AlertTitle>
+            <AlertTitle sx={{ color: "error.main" }}>{titulo}</AlertTitle>
 
-            {bloqueios.map((bloqueio) => (
-                <Typography key={bloqueio} variant="body2">
+            {bloqueios.map((bloqueio, indice) => (
+                <Typography key={`${indice}-${bloqueio}`} variant="body2">
                     {bloqueio}
                 </Typography>
             ))}
 
             <Typography variant="body2" sx={{ mt: 1 }}>
-                Escolha outro período e tente de novo.
+                {dica}
             </Typography>
 
             {detalheBridge && (
