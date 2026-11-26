@@ -610,7 +610,11 @@ function TreinoPerfil() {
                     }
                     abaixoDoResumo={
                         resultadoAplicar?.tipo === "aplicado" && (
-                            <Button variant="outlined" component={RouterLink} to="/configuracao/relacoes-tags">
+                            <Button
+                                variant="outlined"
+                                component={RouterLink}
+                                to={`/configuracao/relacoes-tags?tag=${encodeURIComponent(tagName ?? "")}`}
+                            >
                                 Relacionar com outras tags
                             </Button>
                         )

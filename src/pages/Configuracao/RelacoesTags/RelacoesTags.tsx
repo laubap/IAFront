@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Alert, Box } from "@mui/material";
 
 import HubIcon from "@mui/icons-material/Hub";
@@ -63,9 +64,15 @@ function condicaoDaRelacao(relacao: RelacaoTagResumo): ItemCondicao[] {
 // ResumoRelacao (relação escolhida: voltar, ativar/desativar) e PassosRelacao (coluna guiada:
 // ① tag prevista e nome → ② entradas e condição → ③ período → ④ prévia → ⑤ aplicar).
 // Aplicar, voltar, ativar e desativar mudam a detecção: só com VITE_PERMITIR_GRAVAR_RELACAO=1 e confirmação.
+// ?tag=NOME (ex.: vindo do Treino do perfil) já abre a "Nova relação" com a tag sugerida como prevista;
+// "Nova relação" depois também a sugere.
 function RelacoesTags() {
     const { clienteId, tags: tagsBridge } = useCliente();
     const periodoValidado = useMemo(() => periodoValidadoConfigurado(), []);
+
+    // Lido só na abertura da tela.
+    const [parametros] = useSearchParams();
+    const [tagSugerida] = useState(() => parametros.get("tag")?.trim() || "");
 
     const [relacoes, setRelacoes] = useState<RelacaoTagResumo[] | null>(null);
     const [erroLista, setErroLista] = useState<string | null>(null);
@@ -73,9 +80,9 @@ function RelacoesTags() {
     const [tagsEstado, setTagsEstado] = useState<TagEstadoCadastrada[] | null>(null);
     const [erroTagsEstado, setErroTagsEstado] = useState<string | null>(null);
 
-    const [modo, setModo] = useState<Modo | null>(null);
+    const [modo, setModo] = useState<Modo | null>(tagSugerida ? { tipo: "nova" } : null);
     const [etapa, setEtapa] = useState<Etapa>(0);
-    const [prevista, setPrevista] = useState("");
+    const [prevista, setPrevista] = useState(tagSugerida);
     const [nomeDigitado, setNomeDigitado] = useState("");
     const [nomeEditado, setNomeEditado] = useState(false);
     const [entradas, setEntradas] = useState<string[]>([]);
@@ -225,7 +232,7 @@ function RelacoesTags() {
 
         if (novo.tipo === "nova") {
             setEtapa(0);
-            setPrevista("");
+            setPrevista(tagSugerida);
             setNomeDigitado("");
             setNomeEditado(false);
             setEntradas([]);
