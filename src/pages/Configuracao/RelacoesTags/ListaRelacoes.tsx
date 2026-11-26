@@ -32,7 +32,8 @@ interface ListaRelacoesProps {
     aoDuplicar: (relacao: RelacaoTagResumo) => void;
 }
 
-const celulaCabecalho = { color: "text.secondary", fontWeight: 500, whiteSpace: "nowrap" };
+// Títulos podem quebrar em duas linhas ("Última / alteração"): a tabela cabe na tela com os rótulos dos estados.
+const celulaCabecalho = { color: "text.secondary", fontWeight: 500, lineHeight: 1.3 };
 
 function Cabecalho({ texto, ajuda }: { texto: string; ajuda?: string }) {
     return (
