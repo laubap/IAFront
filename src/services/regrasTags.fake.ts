@@ -1,5 +1,6 @@
 // Modo de dados falsos das Regras desta tag (VITE_REGRAS_TAGS_FAKE=1).
-// Responde no lugar da IAApi, no navegador, com o contrato combinado de GET /api/regras-tags/{clienteId}.
+// Responde no lugar da IAApi, no navegador, com o contrato de GET /api/regras-tags/{clienteId}
+// (sempre 200 com a lista; tagNivel só no papel vazao).
 // Nenhuma chamada sai daqui. Só é carregado com a variável ligada.
 //
 // Cenários (nomes montados com o cliente da tela, ex.: PK2.TAG42; mesmos nomes do modo falso
@@ -9,7 +10,7 @@
 //   TAG30  faixa válida 0 a 100 (no máximo também é falha), ligada
 //   TAG31  contador de vida (+60 por minuto, volta a 0 depois de 59 999), cadastrado e desligado
 //   TAG28  balanço de massa: o nível (entra TAG26, sai TAG27), ligado
-//   TAG26, TAG27  balanço de massa: vazões do balanço da TAG28
+//   TAG26, TAG27  balanço de massa: vazões do balanço da TAG28 (tagNivel = TAG28)
 //   TAG34  só regras: valor congelado (15 min) e faixa válida 0 a 10
 //   TAG25  prevista nas 3 relações (a "as duas" inativa); TAG33 e TAG24 são entradas delas
 //   TAG22  nenhuma regra (não vem na lista)
@@ -73,8 +74,8 @@ function regrasDo(clienteId: string): RegrasDaTag[] {
             contadorVida: { avancoEsperadoPorMinuto: 60, valorMaximo: 59999, ligada: false },
         },
         { ...base("TAG28"), balancoMassa: { papel: "nivel", fluxos, ligada: true } },
-        { ...base("TAG26"), balancoMassa: { papel: "vazao", fluxos, ligada: true } },
-        { ...base("TAG27"), balancoMassa: { papel: "vazao", fluxos, ligada: true } },
+        { ...base("TAG26"), balancoMassa: { papel: "vazao", fluxos, tagNivel: t("TAG28"), ligada: true } },
+        { ...base("TAG27"), balancoMassa: { papel: "vazao", fluxos, tagNivel: t("TAG28"), ligada: true } },
         {
             ...base("TAG34"),
             somenteRegras: true,

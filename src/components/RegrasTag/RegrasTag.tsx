@@ -154,7 +154,11 @@ function RegrasTag({ regras, carregando, erro, unidade }: RegrasTagProps) {
 
             {balancoMassa && (
                 <Item titulo="Balanço de massa" ajuda={AJUDA.balancoMassa} situacao={<Situacao ligada={balancoMassa.ligada} />}>
-                    <BalancoEmTexto papel={balancoMassa.papel} fluxos={balancoMassa.fluxos} />
+                    <BalancoEmTexto
+                        papel={balancoMassa.papel}
+                        fluxos={balancoMassa.fluxos}
+                        tagNivel={balancoMassa.tagNivel ?? null}
+                    />
                 </Item>
             )}
 
@@ -179,7 +183,15 @@ function RegrasTag({ regras, carregando, erro, unidade }: RegrasTagProps) {
     );
 }
 
-function BalancoEmTexto({ papel, fluxos }: { papel: "nivel" | "vazao"; fluxos: string }) {
+function BalancoEmTexto({
+    papel,
+    fluxos,
+    tagNivel,
+}: {
+    papel: "nivel" | "vazao";
+    fluxos: string;
+    tagNivel: string | null;
+}) {
     const pares = lerPares(fluxos);
     const entram = pares.filter((par) => par.numero > 0).map((par) => tagCurta(par.tag));
     const saem = pares.filter((par) => par.numero < 0).map((par) => tagCurta(par.tag));
@@ -189,6 +201,7 @@ function BalancoEmTexto({ papel, fluxos }: { papel: "nivel" | "vazao"; fluxos: s
             <Typography variant="body2">
                 {papel === "nivel" ? "Esta tag é o nível do reservatório." : "Esta tag é uma das vazões do balanço."}
             </Typography>
+            {papel === "vazao" && tagNivel && <Typography variant="body2">Balanço de nível: {tagNivel}</Typography>}
             <Typography variant="body2">
                 Entra: {entram.length ? entram.join(", ") : "—"} · Sai: {saem.length ? saem.join(", ") : "—"}
             </Typography>

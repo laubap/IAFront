@@ -2,8 +2,8 @@ import type { CarregarFake } from "./treinoPerfil";
 import { requisitar } from "./treinoPerfil";
 import type { RotuloEstado } from "./relacoesTags";
 
-// Regras cadastradas por tag (BACKLOG 43/44/45 da IAApi), só leitura: GET /api/regras-tags/{clienteId}.
-// Contrato combinado antes da rota existir. "ligada" = a chave daquela regra está ligada para o
+// Regras cadastradas por tag (BACKLOG 43/44/45 da IAApi), só leitura: GET /api/regras-tags/{clienteId}
+// (IAApi, DTOs/RegrasTagsConsulta.cs; BACKLOG 45.RT). "ligada" = a chave daquela regra está ligada para o
 // cliente; false = a regra está cadastrada, mas desligada (não roda).
 
 export interface FaixaValidaRegra {
@@ -40,6 +40,8 @@ export interface BalancoMassaRegra {
     papel: "nivel" | "vazao";
     // "tag=fator;..." (fator + entra, − sai).
     fluxos: string;
+    // Tag de nível do balanço; só no papel vazao (a API omite quando não há).
+    tagNivel?: string | null;
     ligada: boolean;
 }
 
@@ -81,11 +83,8 @@ export async function listarRegrasTags(clienteId: string): Promise<RegrasDaTag[]
         fakeRegras
     );
 
+    // A rota sempre responde 200 com a lista (vazia sem regras): qualquer outro status é erro.
     if (resposta.status === 200) return resposta.data;
-
-    if (resposta.status === 404) {
-        throw new Error("a IAApi ainda não tem a consulta das regras (GET /api/regras-tags).");
-    }
 
     const corpo = resposta.data as { erro?: string } | null;
     throw new Error(corpo?.erro || `A API respondeu ${resposta.status}.`);
