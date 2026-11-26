@@ -93,6 +93,8 @@ function TagTrendChart({
                     />
 
                     <Tooltip
+                        // Ordem fixa: a 1ª linha (ex.: medido) antes da 2ª (estimado).
+                        itemSorter={(item) => (item.dataKey === "valor" ? 0 : 1)}
                         contentStyle={{
                             backgroundColor: "#111827",
                             border: "1px solid #374151",

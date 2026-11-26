@@ -1,0 +1,300 @@
+import { useState } from "react";
+import { Alert, AlertTitle, Box, Button, Chip, CircularProgress, Tooltip, Typography } from "@mui/material";
+
+import type { RelacaoTag, RelacaoTagConsulta } from "../../../services/relacoesTags";
+import Ajuda from "../TreinoPerfil/Ajuda";
+import ConfirmarAlteracaoDialog from "../TreinoPerfil/ConfirmarAlteracaoDialog";
+import { COR, RAIO } from "../TreinoPerfil/estilo";
+import { numeroSimples } from "../TreinoPerfil/faixaNormal";
+import { formatarDataHora } from "../TreinoPerfil/formatar";
+import type { ResultadoVoltar } from "../TreinoPerfil/VoltarAnterior";
+import VoltarAnteriorDialog, { AvisoResultadoVoltar, BotaoVoltar } from "../TreinoPerfil/VoltarAnterior";
+import { condicaoEmTexto, contaEmTexto, lerPares, r2EmTexto } from "./formatarRelacao";
+import { AJUDA_GRAVACAO, origemEmTexto, TEXTO_TRAVA_RELACAO, TEXTOS_VOLTAR_RELACAO } from "./textosGravacao";
+
+export type ResultadoAtivacao =
+    | { tipo: "feito"; ativar: boolean; alterado: boolean; hora: string }
+    | { tipo: "mudou" | "erro"; mensagem: string };
+
+interface ResumoRelacaoProps {
+    // undefined = lendo; null = não encontrada.
+    consulta: RelacaoTagConsulta | null | undefined;
+    erro: string | null;
+    unidade?: string;
+    permitido: boolean;
+    // Outra gravação ou prévia em andamento.
+    desabilitado: boolean;
+    processando: "voltar" | "ativacao" | null;
+    resultadoVoltar: ResultadoVoltar | null;
+    resultadoAtivacao: ResultadoAtivacao | null;
+    aoVoltar: () => Promise<void>;
+    aoMudarAtivacao: (ativar: boolean) => Promise<void>;
+    aoRecarregar: () => void;
+    aoFechar: () => void;
+}
+
+type Dialogo = "voltar" | "ativar" | "desativar" | null;
+
+// O que acontece ao confirmar ativar/desativar (ou que nada muda, se já está assim).
+function textoDialogoAtivacao(relacao: RelacaoTag, ativar: boolean): string {
+    if (relacao.ativo === ativar) {
+        const situacao = relacao.ativo ? "ativa" : "inativa";
+        return `A relação ${relacao.nome} já está ${situacao}: confirmar não muda nada.`;
+    }
+    return ativar
+        ? `A IA volta a usar a relação ${relacao.nome} na tag ${relacao.tagName}.`
+        : `A relação ${relacao.nome} fica guardada, mas a IA deixa de usá-la. Dá para ativar de novo depois.`;
+}
+
+function comUnidade(texto: string, unidade?: string) {
+    return unidade ? `${texto} ${unidade}` : texto;
+}
+
+function periodoEmTexto(inicio: string | null, fim: string | null): string {
+    return inicio && fim ? `${formatarDataHora(inicio)} a ${formatarDataHora(fim)}` : "período não informado";
+}
+
+type Descrevivel = Pick<RelacaoTag, "toleranciaDesvio" | "r2" | "ativo" | "periodoInicio" | "periodoFim">;
+
+// Uma linha com o que a detecção usa: tolerância, R², situação e período.
+function descricao(r: Descrevivel, u?: string) {
+    return (
+        `tolerância ${comUnidade(`± ${numeroSimples(r.toleranciaDesvio)}`, u)}, R² ${r2EmTexto(r.r2)}, ` +
+        `${r.ativo ? "ativa" : "inativa"}, calibrada com ${periodoEmTexto(r.periodoInicio, r.periodoFim)}`
+    );
+}
+
+// Botão que grava; desabilitado, a dica explica o motivo (trava ou outra ação em andamento).
+function BotaoGravar({
+    texto,
+    motivo,
+    desabilitado,
+    aoClicar,
+}: {
+    texto: string;
+    motivo: string | null;
+    desabilitado: boolean;
+    aoClicar: () => void;
+}) {
+    const botao = (
+        <Button size="small" color="inherit" disabled={Boolean(motivo) || desabilitado} onClick={aoClicar}>
+            {texto}
+        </Button>
+    );
+    return motivo ? (
+        <Tooltip title={motivo} arrow>
+            <span>{botao}</span>
+        </Tooltip>
+    ) : (
+        botao
+    );
+}
+
+// Relação escolhida na lista: o que vale hoje, a versão anterior e as ações que gravam
+// (voltar ao anterior, ativar, desativar). Toda ação pede confirmação.
+function ResumoRelacao({
+    consulta,
+    erro,
+    unidade,
+    permitido,
+    desabilitado,
+    processando,
+    resultadoVoltar,
+    resultadoAtivacao,
+    aoVoltar,
+    aoMudarAtivacao,
+    aoRecarregar,
+    aoFechar,
+}: ResumoRelacaoProps) {
+    const [dialogo, setDialogo] = useState<Dialogo>(null);
+
+    const relacao = consulta?.relacao ?? null;
+    const anterior = consulta?.versaoAnterior ?? null;
+    const ocupado = desabilitado || processando !== null;
+    const motivoTrava = permitido ? null : TEXTO_TRAVA_RELACAO;
+
+    async function confirmarAtivacao(ativar: boolean) {
+        await aoMudarAtivacao(ativar);
+        setDialogo(null);
+    }
+
+    const recarregar = (
+        <Button color="inherit" size="small" onClick={aoRecarregar}>
+            Recarregar
+        </Button>
+    );
+
+    return (
+        <Box
+            component="section"
+            aria-label="Relação escolhida"
+            sx={{ backgroundColor: COR.fundoBloco, border: `1px solid ${COR.borda}`, borderRadius: RAIO, p: 2, mb: 2 }}
+        >
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1 }}>
+                <Typography component="div" sx={{ fontWeight: 600, flexGrow: 1 }}>
+                    Relação escolhida{relacao ? `: ${relacao.nome}` : ""}{" "}
+                    {relacao && (
+                        <Chip
+                            size="small"
+                            variant="outlined"
+                            color={relacao.ativo ? "success" : "default"}
+                            label={relacao.ativo ? "ativa" : "inativa"}
+                            sx={{ ml: 0.5 }}
+                        />
+                    )}
+                </Typography>
+                <Button size="small" color="inherit" disabled={processando !== null} onClick={aoFechar}>
+                    Fechar
+                </Button>
+            </Box>
+
+            {erro && (
+                <Alert variant="outlined" severity="error" sx={{ color: "text.primary" }} action={recarregar}>
+                    Não foi possível ler a relação: {erro}
+                </Alert>
+            )}
+
+            {!erro && consulta === undefined && (
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.secondary" }}>
+                    <CircularProgress size={16} color="inherit" /> Lendo a relação…
+                </Box>
+            )}
+
+            {!erro && consulta === null && (
+                <Alert variant="outlined" severity="warning" sx={{ color: "text.primary" }} action={recarregar}>
+                    A relação não foi encontrada (pode ter sido apagada). Recarregue a lista.
+                </Alert>
+            )}
+
+            {relacao && (
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+                    <Box>
+                        <Typography sx={{ fontFamily: "monospace" }}>
+                            {contaEmTexto(relacao.tagName, relacao.intercepto, lerPares(relacao.entradas))}
+                        </Typography>
+                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                            Tag prevista {relacao.tagName} · condição:{" "}
+                            {condicaoEmTexto(relacao.condicaoEstado)} · {descricao(relacao, unidade)}.
+                        </Typography>
+                        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                            {anterior
+                                ? `Versão anterior (guardada em ${formatarDataHora(anterior.dataVersao)}, ` +
+                                  `${origemEmTexto(anterior.origem)}): ${descricao(anterior, unidade)}.`
+                                : "Sem versão anterior guardada."}
+                        </Typography>
+                    </Box>
+
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                        <BotaoVoltar
+                            temAnterior={Boolean(anterior)}
+                            textoSemAnterior={TEXTOS_VOLTAR_RELACAO.semAnteriorBotao}
+                            permitido={permitido}
+                            textoTrava={TEXTO_TRAVA_RELACAO}
+                            desabilitado={ocupado}
+                            aoClicar={() => setDialogo("voltar")}
+                        />
+                        <Ajuda texto={AJUDA_GRAVACAO.voltar} />
+
+                        <Box sx={{ width: 12 }} />
+
+                        <BotaoGravar
+                            texto="Ativar"
+                            motivo={motivoTrava}
+                            desabilitado={ocupado}
+                            aoClicar={() => setDialogo("ativar")}
+                        />
+                        <BotaoGravar
+                            texto="Desativar"
+                            motivo={motivoTrava}
+                            desabilitado={ocupado}
+                            aoClicar={() => setDialogo("desativar")}
+                        />
+                        <Ajuda texto={AJUDA_GRAVACAO.ativacao} />
+                    </Box>
+
+                    {!permitido && (
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                            {TEXTO_TRAVA_RELACAO}
+                        </Typography>
+                    )}
+
+                    {resultadoVoltar && (
+                        <AvisoResultadoVoltar
+                            resultado={resultadoVoltar}
+                            textos={TEXTOS_VOLTAR_RELACAO}
+                            aoRecarregar={aoRecarregar}
+                        />
+                    )}
+
+                    {resultadoAtivacao?.tipo === "feito" &&
+                        (resultadoAtivacao.alterado ? (
+                            <Alert variant="outlined" severity="success" sx={{ color: "text.primary" }}>
+                                Relação {resultadoAtivacao.ativar ? "ativada" : "desativada"} em{" "}
+                                {formatarDataHora(resultadoAtivacao.hora)}.{" "}
+                                {resultadoAtivacao.ativar
+                                    ? "A IA volta a usá-la a partir da próxima avaliação."
+                                    : "A IA deixa de usá-la a partir da próxima avaliação; ela continua guardada."}
+                            </Alert>
+                        ) : (
+                            <Alert
+                                variant="outlined"
+                                severity="info"
+                                sx={{ color: "text.primary", borderColor: COR.borda }}
+                            >
+                                Nada alterado: a relação já estava {resultadoAtivacao.ativar ? "ativa" : "inativa"}.
+                            </Alert>
+                        ))}
+
+                    {resultadoAtivacao?.tipo === "mudou" && (
+                        <Alert variant="outlined" severity="error" sx={{ color: "text.primary" }} action={recarregar}>
+                            <AlertTitle sx={{ color: "error.main" }}>{TEXTOS_VOLTAR_RELACAO.tituloMudou}</AlertTitle>
+                            {TEXTOS_VOLTAR_RELACAO.textoMudou}
+                        </Alert>
+                    )}
+
+                    {resultadoAtivacao?.tipo === "erro" && (
+                        <Alert variant="outlined" severity="error" sx={{ color: "text.primary" }}>
+                            Não foi possível {resultadoAtivacao.mensagem}
+                        </Alert>
+                    )}
+                </Box>
+            )}
+
+            {relacao && anterior && (
+                <VoltarAnteriorDialog
+                    titulo={TEXTOS_VOLTAR_RELACAO.tituloDialogo}
+                    resumo={
+                        <>
+                            Hoje: {descricao(relacao, unidade)}. Voltando, passa a valer a versão guardada em{" "}
+                            {formatarDataHora(anterior.dataVersao)} ({origemEmTexto(anterior.origem)}):{" "}
+                            <b>{descricao(anterior, unidade)}</b>.
+                        </>
+                    }
+                    textoDesfazer={TEXTOS_VOLTAR_RELACAO.desfazerDialogo}
+                    aberto={dialogo === "voltar"}
+                    processando={processando === "voltar"}
+                    aoConfirmar={() => void aoVoltar().then(() => setDialogo(null))}
+                    aoFechar={() => setDialogo(null)}
+                />
+            )}
+
+            {relacao && (dialogo === "ativar" || dialogo === "desativar") && (
+                <ConfirmarAlteracaoDialog
+                    aberto
+                    titulo={dialogo === "ativar" ? "Ativar a relação?" : "Desativar a relação?"}
+                    textoConfirmar={dialogo === "ativar" ? "Sim, ativar" : "Sim, desativar"}
+                    processando={processando === "ativacao"}
+                    aviso={relacao.ativo === (dialogo === "ativar") ? null : undefined}
+                    aoConfirmar={() => void confirmarAtivacao(dialogo === "ativar")}
+                    aoCancelar={() => setDialogo(null)}
+                >
+                    <Typography>
+                        {textoDialogoAtivacao(relacao, dialogo === "ativar")}
+                    </Typography>
+                </ConfirmarAlteracaoDialog>
+            )}
+        </Box>
+    );
+}
+
+export default ResumoRelacao;

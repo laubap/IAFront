@@ -27,6 +27,7 @@ interface PreviaRelacaoProps {
     desabilitado: boolean;
     aoGerarDeNovo: () => void;
     aoEscolherOutroPeriodo: () => void;
+    aoContinuar: () => void;
 }
 
 function Subtitulo({ texto, ajuda }: { texto: string; ajuda?: string }) {
@@ -101,6 +102,7 @@ function PreviaRelacao({
     desabilitado,
     aoGerarDeNovo,
     aoEscolherOutroPeriodo,
+    aoContinuar,
 }: PreviaRelacaoProps) {
     const candidato = previa.candidato;
     const codigos = new Set(previa.avisos.map((aviso) => aviso.codigo));
@@ -334,12 +336,12 @@ function PreviaRelacao({
             )}
 
             <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
+                <Button variant="contained" disabled={desabilitado} onClick={aoContinuar}>
+                    Continuar para aplicar
+                </Button>
                 <Button color="inherit" disabled={desabilitado} onClick={aoEscolherOutroPeriodo}>
                     Escolher outro período
                 </Button>
-                <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                    "Aplicar" chega na próxima etapa desta tela.
-                </Typography>
             </Box>
         </Box>
     );

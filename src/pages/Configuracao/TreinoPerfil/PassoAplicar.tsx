@@ -6,6 +6,7 @@ import type { AvisoTreinoPerfil } from "../../../services/treinoPerfil";
 import { AvisosSimulacao } from "./AvisosSimulacao";
 import ConfirmarAlteracaoDialog from "./ConfirmarAlteracaoDialog";
 import { formatarDataHora } from "./formatar";
+import type { ContextoAviso } from "./textosAvisos";
 
 // Genérico: os textos e o resumo do que muda vêm da tela (perfil ou relação entre tags).
 
@@ -28,8 +29,10 @@ interface PassoAplicarProps {
     resumoConfirmacao: ReactNode;
     // Última linha do diálogo (como desfazer).
     textoDesfazer: string;
-    avisos: AvisoTreinoPerfil[];
+    // Avisos da prévia (com a tag, quando a API manda) e os textos da tela ("perfil" por padrão).
+    avisos: (AvisoTreinoPerfil & { tag?: string | null })[];
     informacoes: AvisoTreinoPerfil[];
+    contextoAvisos?: ContextoAviso;
     validaAte: string | null;
     textos: TextosAplicar;
     restanteMs: number | null;
@@ -57,6 +60,7 @@ function PassoAplicar({
     textoDesfazer,
     avisos,
     informacoes,
+    contextoAvisos = "perfil",
     validaAte,
     textos,
     restanteMs,
@@ -171,7 +175,7 @@ function PassoAplicar({
                 <Typography variant="subtitle2" sx={{ mb: 1 }}>
                     Pontos de atenção da prévia
                 </Typography>
-                <AvisosSimulacao avisos={avisos} informacoes={informacoes} />
+                <AvisosSimulacao avisos={avisos} informacoes={informacoes} contexto={contextoAvisos} />
 
                 <Typography variant="body2" sx={{ mt: 2, color: "text.secondary" }}>
                     {textoDesfazer}

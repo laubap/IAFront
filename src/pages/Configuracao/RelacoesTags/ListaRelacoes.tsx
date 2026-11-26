@@ -24,6 +24,7 @@ interface ListaRelacoesProps {
     selecionada: number | null;
     // Motivo para as ações desabilitadas; null = habilitadas.
     motivoAcoesDesabilitadas: string | null;
+    aoSelecionar: (relacao: RelacaoTagResumo) => void;
     aoRecalibrar: (relacao: RelacaoTagResumo) => void;
     aoDuplicar: (relacao: RelacaoTagResumo) => void;
 }
@@ -54,7 +55,16 @@ function Acao({
     aoClicar: () => void;
 }) {
     const botao: ReactNode = (
-        <Button size="small" color="inherit" disabled={Boolean(motivo)} onClick={aoClicar}>
+        <Button
+            size="small"
+            color="inherit"
+            disabled={Boolean(motivo)}
+            onClick={(evento) => {
+                // Não escolhe a linha de novo (a ação já escolhe).
+                evento.stopPropagation();
+                aoClicar();
+            }}
+        >
             {texto}
         </Button>
     );
@@ -66,11 +76,13 @@ function Acao({
     );
 }
 
-// Relações do cliente (só leitura). Uma linha por relação; ações por linha.
+// Relações do cliente. Clicar na linha escolhe a relação (voltar, ativar, desativar no resumo);
+// Recalibrar e Duplicar abrem os passos.
 function ListaRelacoes({
     relacoes,
     selecionada,
     motivoAcoesDesabilitadas,
+    aoSelecionar,
     aoRecalibrar,
     aoDuplicar,
 }: ListaRelacoesProps) {
@@ -92,7 +104,13 @@ function ListaRelacoes({
 
                 <TableBody>
                     {relacoes.map((relacao) => (
-                        <TableRow key={relacao.id} selected={relacao.id === selecionada}>
+                        <TableRow
+                            key={relacao.id}
+                            hover
+                            selected={relacao.id === selecionada}
+                            onClick={() => aoSelecionar(relacao)}
+                            sx={{ cursor: "pointer" }}
+                        >
                             <TableCell>
                                 <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{relacao.nome}</Typography>
                             </TableCell>

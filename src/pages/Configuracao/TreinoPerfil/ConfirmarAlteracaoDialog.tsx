@@ -17,6 +17,8 @@ interface ConfirmarAlteracaoDialogProps {
     aoConfirmar: () => void;
     aoCancelar: () => void;
     children: ReactNode;
+    // Aviso em amarelo no fim. Padrão: o texto do treino; null = sem aviso (nada vai mudar).
+    aviso?: string | null;
 }
 
 // Confirmação de "Aplicar" e "Voltar ao anterior": as duas mudam a detecção de verdade.
@@ -28,6 +30,7 @@ function ConfirmarAlteracaoDialog({
     aoConfirmar,
     aoCancelar,
     children,
+    aviso = "Isto muda a detecção desta tag a partir da próxima leitura.",
 }: ConfirmarAlteracaoDialogProps) {
     return (
         <Dialog open={aberto} onClose={processando ? undefined : aoCancelar} maxWidth="sm" fullWidth>
@@ -36,9 +39,11 @@ function ConfirmarAlteracaoDialog({
             <DialogContent>
                 {children}
 
-                <Alert severity="warning" sx={{ mt: 2 }}>
-                    <b>Isto muda a detecção desta tag a partir da próxima leitura.</b>
-                </Alert>
+                {aviso && (
+                    <Alert severity="warning" sx={{ mt: 2 }}>
+                        <b>{aviso}</b>
+                    </Alert>
+                )}
             </DialogContent>
 
             <DialogActions sx={{ px: 3, pb: 2 }}>

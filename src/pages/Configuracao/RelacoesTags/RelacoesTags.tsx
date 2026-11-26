@@ -6,35 +6,54 @@ import HubIcon from "@mui/icons-material/Hub";
 
 import SectionTitle from "../../../components/SectionTitle/SectionTitle";
 import { useCliente } from "../../../contexts/ClienteContext";
-import type { RelacaoTagResumo, SimulacaoRelacao, TagEstadoCadastrada } from "../../../services/relacoesTags";
+import type {
+    RelacaoTagConsulta,
+    RelacaoTagResumo,
+    SimulacaoRelacao,
+    TagEstadoCadastrada,
+} from "../../../services/relacoesTags";
 import {
+    aplicarRelacao,
+    consultarRelacao,
+    gravarRelacaoPermitido,
     listarRelacoes,
     listarTagsEstado,
+    mudarAtivacaoRelacao,
     relacoesTagsModoFake,
+    restaurarRelacaoAnterior,
     simularRelacao,
 } from "../../../services/relacoesTags";
-import { mensagemDeErro } from "../../../services/treinoPerfil";
+import { mensagemDeErro, textoLocal } from "../../../services/treinoPerfil";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import { BloqueiosSimulacao } from "../TreinoPerfil/AvisosSimulacao";
 import { COR, RAIO } from "../TreinoPerfil/estilo";
+import { numeroSimples } from "../TreinoPerfil/faixaNormal";
 import type { Periodo } from "../TreinoPerfil/formatar";
 import { formatarDataHora, periodoValidadoConfigurado, ultimas24Horas } from "../TreinoPerfil/formatar";
+import type { ResultadoAplicar } from "../TreinoPerfil/PassoAplicar";
+import PassoAplicar from "../TreinoPerfil/PassoAplicar";
 import type { EstadoPasso } from "../TreinoPerfil/PassoGuiado";
 import PassoGuiado from "../TreinoPerfil/PassoGuiado";
 import SeletorPeriodo from "../TreinoPerfil/SeletorPeriodo";
-import { condicaoEmTexto, lerPares, tagsDasEntradas } from "./formatarRelacao";
+import type { ResultadoVoltar } from "../TreinoPerfil/VoltarAnterior";
+import { condicaoEmTexto, lerPares, r2EmTexto, tagsDasEntradas } from "./formatarRelacao";
 import ListaRelacoes from "./ListaRelacoes";
 import PassoTagPrevista from "./PassoTagPrevista";
 import PreviaRelacao from "./PreviaRelacao";
+import type { ResultadoAtivacao } from "./ResumoRelacao";
+import ResumoRelacao from "./ResumoRelacao";
 import SeletorCondicao from "./SeletorCondicao";
 import SeletorEntradas from "./SeletorEntradas";
 import { AJUDA, TEXTO_CHAVE } from "./textosAjuda";
+import { AJUDA_GRAVACAO, FRASE_APLICAR_LIGA, TEXTO_TRAVA_RELACAO, TEXTOS_APLICAR_RELACAO } from "./textosGravacao";
 import type { ItemCondicao } from "./validarRelacao";
 import { condicaoParaApi, problemasDoPasso1, problemasDoPasso2, sugerirNome, tagCurta } from "./validarRelacao";
 
 const LARGURA_COLUNA = 1100;
 
 const DICA_BLOQUEIO = "Ajuste o que a mensagem pede (tags, nome, condição ou período) e gere de novo.";
+const TEXTO_DESFAZER_RECALIBRAR = 'Dá para desfazer depois com "Voltar ao anterior".';
+const TEXTO_DESFAZER_NOVA = 'Relação nova: não haverá versão anterior. Para desfazer, use "Desativar".';
 
 // O que a coluna guiada está fazendo. Recalibrar mantém a tag; duplicar cria outra relação.
 type Modo =
@@ -42,8 +61,17 @@ type Modo =
     | { tipo: "recalibrar"; relacao: RelacaoTagResumo }
     | { tipo: "duplicar"; relacao: RelacaoTagResumo };
 
-// Passo atual: 0 = tag prevista e nome, 1 = entradas e condição, 2 = período, 3 = prévia.
-type Etapa = 0 | 1 | 2 | 3;
+// Passo atual: 0 = tag prevista e nome, 1 = entradas e condição, 2 = período, 3 = prévia,
+// 4 = aplicar, 5 = tudo feito (aplicada).
+type Etapa = 0 | 1 | 2 | 3 | 4 | 5;
+
+// Relação escolhida lida da API (com o carimbo), marcada com o id e a versão da leitura.
+interface ConsultaLida {
+    id: number;
+    versao: number;
+    consulta: RelacaoTagConsulta | null;
+    erro: string | null;
+}
 
 // Período "YYYY-MM-DDTHH:mm:ss" da API → valor de campo datetime-local.
 function periodoDaRelacao(relacao: RelacaoTagResumo): Periodo | null {
@@ -56,8 +84,9 @@ function condicaoDaRelacao(relacao: RelacaoTagResumo): ItemCondicao[] {
 }
 
 // Configuração → Relações entre tags (BACKLOG 45 da IAApi, padrão da tela Treino do perfil).
-// Lista + coluna guiada: ① tag prevista e nome → ② entradas e condição → ③ período → ④ prévia.
-// Nada é gravado até aqui; aplicar, voltar, ativar e desativar chegam na R4.
+// Lista + relação escolhida (voltar, ativar, desativar) + coluna guiada:
+// ① tag prevista e nome → ② entradas e condição → ③ período → ④ prévia → ⑤ aplicar.
+// Aplicar, voltar, ativar e desativar mudam a detecção: só com VITE_PERMITIR_GRAVAR_RELACAO=1 e confirmação.
 function RelacoesTags() {
     const { clienteId, tags: tagsBridge } = useCliente();
     const periodoValidado = useMemo(() => periodoValidadoConfigurado(), []);
@@ -78,6 +107,16 @@ function RelacoesTags() {
     const [periodo, setPeriodo] = useState<Periodo>(() => periodoValidado ?? ultimas24Horas());
     // Período só para a tabela de combinações do passo ② (o sugerido, fixo ao abrir a coluna).
     const [periodoEstados, setPeriodoEstados] = useState<Periodo>(() => periodoValidado ?? ultimas24Horas());
+
+    const [versaoLista, setVersaoLista] = useState(0);
+    const [selecionada, setSelecionada] = useState<number | null>(null);
+    const [consultaLida, setConsultaLida] = useState<ConsultaLida | null>(null);
+    const [versaoConsulta, setVersaoConsulta] = useState(0);
+    const [processandoResumo, setProcessandoResumo] = useState<"voltar" | "ativacao" | null>(null);
+    const [resultadoVoltar, setResultadoVoltar] = useState<ResultadoVoltar | null>(null);
+    const [resultadoAtivacao, setResultadoAtivacao] = useState<ResultadoAtivacao | null>(null);
+    const [aplicando, setAplicando] = useState(false);
+    const [resultadoAplicar, setResultadoAplicar] = useState<ResultadoAplicar | null>(null);
 
     const [simulando, setSimulando] = useState(false);
     const [simulacao, setSimulacao] = useState<SimulacaoRelacao | null>(null);
@@ -114,6 +153,14 @@ function RelacoesTags() {
                 if (ativo) setErroLista(mensagemDeErro(error));
             });
 
+        return () => {
+            ativo = false;
+        };
+    }, [clienteId, versaoLista]);
+
+    useEffect(() => {
+        let ativo = true;
+
         listarTagsEstado(clienteId)
             .then((lista) => {
                 if (ativo) {
@@ -130,6 +177,32 @@ function RelacoesTags() {
             ativo = false;
         };
     }, [clienteId]);
+
+    // Relação escolhida: lida de novo ao trocar a escolha ou ao recarregar.
+    useEffect(() => {
+        if (selecionada === null) return;
+        let ativo = true;
+
+        consultarRelacao(clienteId, selecionada)
+            .then((lida) => {
+                if (ativo) setConsultaLida({ id: selecionada, versao: versaoConsulta, consulta: lida, erro: null });
+            })
+            .catch((error) => {
+                console.error("Erro ao ler a relação:", error);
+                if (ativo) {
+                    setConsultaLida({
+                        id: selecionada,
+                        versao: versaoConsulta,
+                        consulta: null,
+                        erro: mensagemDeErro(error),
+                    });
+                }
+            });
+
+        return () => {
+            ativo = false;
+        };
+    }, [clienteId, selecionada, versaoConsulta]);
 
     // Tags oferecidas: as do Bridge, as das relações já cadastradas e as de estado.
     // Dá para digitar outra (a API confere).
@@ -162,11 +235,19 @@ function RelacoesTags() {
         setErroSimulacao(null);
     }
 
+    function selecionar(id: number) {
+        setSelecionada(id);
+        setResultadoVoltar(null);
+        setResultadoAtivacao(null);
+    }
+
     function abrir(novo: Modo) {
         const sugerido = periodoValidado ?? ultimas24Horas();
         setModo(novo);
         setPeriodoEstados(sugerido);
         limparSimulacao();
+        setResultadoAplicar(null);
+        if (novo.tipo !== "nova") selecionar(novo.relacao.id);
 
         if (novo.tipo === "nova") {
             setEtapa(0);
@@ -203,6 +284,137 @@ function RelacoesTags() {
     function fechar() {
         setModo(null);
         limparSimulacao();
+        setResultadoAplicar(null);
+    }
+
+    // Depois de gravar: mostra a relação como a API devolveu e lê a lista de novo.
+    function mostrarGravada(gravada: RelacaoTagConsulta) {
+        const id = gravada.relacao.id;
+        setSelecionada(id);
+        setConsultaLida({ id, versao: versaoConsulta, consulta: gravada, erro: null });
+        setVersaoLista((versao) => versao + 1);
+    }
+
+    function recarregar() {
+        setResultadoVoltar(null);
+        setResultadoAtivacao(null);
+        setVersaoConsulta((versao) => versao + 1);
+        setVersaoLista((versao) => versao + 1);
+    }
+
+    // Uma gravação na relação que está sendo recalibrada torna a prévia velha (o carimbo mudou).
+    function invalidarPreviaDa(id: number) {
+        if (modo?.tipo === "recalibrar" && modo.relacao.id === id && etapa < 5) {
+            limparSimulacao();
+            setResultadoAplicar(null);
+            if (etapa > 2) setEtapa(2);
+        }
+    }
+
+    // MUDA A DETECÇÃO: grava exatamente a prévia e liga a relação. Só com a trava liberada e confirmação.
+    async function aplicar() {
+        if (!previa?.simulacaoId || !gravarRelacaoPermitido) return;
+
+        setAplicando(true);
+        setResultadoAplicar(null);
+
+        try {
+            const resultado = await aplicarRelacao(clienteId, previa.simulacaoId);
+            if (resultado.tipo === "gravado") {
+                const relacao = resultado.consulta.relacao;
+                setResultadoAplicar({ tipo: "aplicado", hora: relacao.dataAtualizacao ?? relacao.dataCriacao });
+                setEtapa(5);
+                setResultadoVoltar(null);
+                setResultadoAtivacao(null);
+                mostrarGravada(resultado.consulta);
+            } else {
+                setResultadoAplicar({
+                    tipo:
+                        resultado.tipo === "previa_vencida"
+                            ? "previa_vencida"
+                            : resultado.tipo === "relacao_mudou"
+                              ? "mudou"
+                              : "erro",
+                    mensagem: resultado.mensagem,
+                });
+            }
+        } catch (error) {
+            console.error("Erro ao aplicar a relação:", error);
+            setResultadoAplicar({ tipo: "erro", mensagem: mensagemDeErro(error) });
+        } finally {
+            setAplicando(false);
+        }
+    }
+
+    // MUDA A DETECÇÃO: volta à versão anterior (voltar de novo desfaz).
+    async function voltar() {
+        if (!consulta || !gravarRelacaoPermitido) return;
+        const id = consulta.relacao.id;
+
+        setProcessandoResumo("voltar");
+        setResultadoVoltar(null);
+        setResultadoAtivacao(null);
+
+        try {
+            const resultado = await restaurarRelacaoAnterior(clienteId, id, consulta.carimbo);
+            if (resultado.tipo === "gravado") {
+                mostrarGravada(resultado.consulta);
+                setResultadoVoltar({
+                    tipo: "voltou",
+                    hora: resultado.consulta.versaoAnterior?.dataVersao ?? textoLocal(new Date()),
+                });
+                invalidarPreviaDa(id);
+            } else {
+                setResultadoVoltar({
+                    tipo:
+                        resultado.tipo === "relacao_mudou"
+                            ? "mudou"
+                            : resultado.tipo === "sem_versao_anterior"
+                              ? "sem_anterior"
+                              : "erro",
+                    mensagem: resultado.mensagem,
+                });
+            }
+        } catch (error) {
+            console.error("Erro ao voltar à versão anterior da relação:", error);
+            setResultadoVoltar({ tipo: "erro", mensagem: mensagemDeErro(error) });
+        } finally {
+            setProcessandoResumo(null);
+        }
+    }
+
+    // MUDA A DETECÇÃO: ativar ou desativar (desativar é o rollback de uma relação nova).
+    async function mudarAtivacao(ativar: boolean) {
+        if (!consulta || !gravarRelacaoPermitido) return;
+        const id = consulta.relacao.id;
+        const acao = ativar ? "ativar" : "desativar";
+
+        setProcessandoResumo("ativacao");
+        setResultadoVoltar(null);
+        setResultadoAtivacao(null);
+
+        try {
+            const resultado = await mudarAtivacaoRelacao(clienteId, id, ativar, consulta.carimbo);
+            if (resultado.tipo === "gravado") {
+                mostrarGravada(resultado.consulta);
+                setResultadoAtivacao({
+                    tipo: "feito",
+                    ativar,
+                    alterado: resultado.alterado,
+                    hora: textoLocal(new Date()),
+                });
+                if (resultado.alterado) invalidarPreviaDa(id);
+            } else if (resultado.tipo === "relacao_mudou") {
+                setResultadoAtivacao({ tipo: "mudou", mensagem: resultado.mensagem });
+            } else {
+                setResultadoAtivacao({ tipo: "erro", mensagem: `${acao}: ${resultado.mensagem}` });
+            }
+        } catch (error) {
+            console.error(`Erro ao ${acao} a relação:`, error);
+            setResultadoAtivacao({ tipo: "erro", mensagem: `${acao}: ${mensagemDeErro(error)}` });
+        } finally {
+            setProcessandoResumo(null);
+        }
     }
 
     async function gerarPrevia() {
@@ -210,6 +422,7 @@ function RelacoesTags() {
 
         setSimulando(true);
         limparSimulacao();
+        setResultadoAplicar(null);
         setEtapa(2);
 
         try {
@@ -235,7 +448,7 @@ function RelacoesTags() {
         }
     }
 
-    const ocupado = simulando;
+    const ocupado = simulando || aplicando || processandoResumo !== null;
     const relacaoDoModo = modo && modo.tipo !== "nova" ? modo.relacao : null;
     const tituloColuna =
         modo?.tipo === "recalibrar"
@@ -249,7 +462,14 @@ function RelacoesTags() {
             ? { ...simulacao, candidato: simulacao.candidato }
             : null;
     const restanteMs = validaAteMs === null ? null : validaAteMs - agora;
-    const unidade = tagsBridge.find((tag) => tag.fullName.toUpperCase() === prevista.trim().toUpperCase())?.unidade;
+
+    const consultaAtual =
+        consultaLida && consultaLida.id === selecionada && consultaLida.versao === versaoConsulta ? consultaLida : null;
+    // undefined = lendo.
+    const consulta = consultaAtual ? consultaAtual.consulta : undefined;
+    const unidadeDe = (tag: string | undefined) =>
+        tag ? tagsBridge.find((item) => item.fullName.toUpperCase() === tag.trim().toUpperCase())?.unidade : undefined;
+    const unidade = unidadeDe(prevista);
 
     const resumoCondicao = condicao.length
         ? condicaoEmTexto(condicao.map((item) => `${item.tag}=${item.valor}`).join(";"))
@@ -292,7 +512,7 @@ function RelacoesTags() {
                         <Ajuda texto={AJUDA.relacao} />
                     </Box>
 
-                    <Tooltip title={ocupado ? "Aguarde a prévia terminar." : ""} arrow>
+                    <Tooltip title={ocupado ? "Aguarde a ação em andamento terminar." : ""} arrow>
                         <span>
                             <Button
                                 variant="contained"
@@ -330,13 +550,35 @@ function RelacoesTags() {
                 {!erroLista && relacoes !== null && relacoes.length > 0 && (
                     <ListaRelacoes
                         relacoes={relacoes}
-                        selecionada={relacaoDoModo?.id ?? null}
-                        motivoAcoesDesabilitadas={ocupado ? "Aguarde a prévia terminar." : null}
+                        selecionada={selecionada ?? relacaoDoModo?.id ?? null}
+                        motivoAcoesDesabilitadas={ocupado ? "Aguarde a ação em andamento terminar." : null}
+                        aoSelecionar={(relacao) => !ocupado && selecionar(relacao.id)}
                         aoRecalibrar={(relacao) => abrir({ tipo: "recalibrar", relacao })}
                         aoDuplicar={(relacao) => abrir({ tipo: "duplicar", relacao })}
                     />
                 )}
             </Box>
+
+            {selecionada !== null && (
+                <ResumoRelacao
+                    consulta={consulta}
+                    erro={consultaAtual?.erro ?? null}
+                    unidade={unidadeDe(consulta?.relacao.tagName)}
+                    permitido={gravarRelacaoPermitido}
+                    desabilitado={simulando || aplicando}
+                    processando={processandoResumo}
+                    resultadoVoltar={resultadoVoltar}
+                    resultadoAtivacao={resultadoAtivacao}
+                    aoVoltar={voltar}
+                    aoMudarAtivacao={mudarAtivacao}
+                    aoRecarregar={recarregar}
+                    aoFechar={() => {
+                        setSelecionada(null);
+                        setResultadoVoltar(null);
+                        setResultadoAtivacao(null);
+                    }}
+                />
+            )}
 
             {modo && (
                 <Box component="section" aria-label={tituloColuna}>
@@ -536,7 +778,32 @@ function RelacoesTags() {
                         </PassoGuiado>
 
                         {/* ④ Prévia */}
-                        <PassoGuiado numero={4} titulo="Prévia" ajuda={AJUDA.previa} estado={estado(3)}>
+                        <PassoGuiado
+                            numero={4}
+                            titulo="Prévia"
+                            ajuda={AJUDA.previa}
+                            estado={estado(3)}
+                            resumo={
+                                previa &&
+                                `tolerância ± ${numeroSimples(previa.candidato.toleranciaDesvio)} · R² ` +
+                                    `${r2EmTexto(previa.candidato.r2)} · ` +
+                                    (previa.avisos.length === 0
+                                        ? "nenhum ponto de atenção"
+                                        : `${previa.avisos.length} ponto(s) de atenção`)
+                            }
+                            acoes={
+                                etapa < 5 && (
+                                    <Button
+                                        size="small"
+                                        color="inherit"
+                                        disabled={ocupado}
+                                        onClick={() => setEtapa(3)}
+                                    >
+                                        Ver de novo
+                                    </Button>
+                                )
+                            }
+                        >
                             {previa && (
                                 <PreviaRelacao
                                     previa={previa}
@@ -546,6 +813,68 @@ function RelacoesTags() {
                                     desabilitado={ocupado}
                                     aoGerarDeNovo={() => void gerarPrevia()}
                                     aoEscolherOutroPeriodo={() => setEtapa(2)}
+                                    aoContinuar={() => setEtapa(4)}
+                                />
+                            )}
+                        </PassoGuiado>
+
+                        {/* ⑤ Aplicar */}
+                        <PassoGuiado
+                            numero={5}
+                            titulo="Aplicar"
+                            ajuda={AJUDA_GRAVACAO.aplicar}
+                            estado={estado(4)}
+                            resumo={
+                                resultadoAplicar?.tipo === "aplicado" && (
+                                    <>
+                                        <Box component="span" sx={{ color: "success.main", fontWeight: 600 }}>
+                                            Aplicada em {formatarDataHora(resultadoAplicar.hora)}
+                                        </Box>{" "}
+                                        · a relação está ativa (veja "Relação escolhida", acima)
+                                    </>
+                                )
+                            }
+                        >
+                            {previa && (
+                                <PassoAplicar
+                                    resumo={
+                                        <>
+                                            Ao aplicar, a relação <b>{nome}</b> passa a valer para a tag{" "}
+                                            <b>{previa.candidato.tagPrevista}</b> com tolerância{" "}
+                                            <b>± {numeroSimples(previa.candidato.toleranciaDesvio)}</b>
+                                            {previa.atual
+                                                ? ` (hoje: ± ${numeroSimples(previa.atual.toleranciaDesvio)})`
+                                                : ""}
+                                            . <b>{FRASE_APLICAR_LIGA}</b>
+                                        </>
+                                    }
+                                    resumoConfirmacao={
+                                        <>
+                                            A relação <b>{nome}</b> passará a valer para a tag{" "}
+                                            <b>{previa.candidato.tagPrevista}</b>, com tolerância ±{" "}
+                                            {numeroSimples(previa.candidato.toleranciaDesvio)} e R²{" "}
+                                            {r2EmTexto(previa.candidato.r2)}. <b>{FRASE_APLICAR_LIGA}</b> Se a
+                                            detecção por relação estiver ligada para este cliente, ela passa a
+                                            avisar a partir da próxima avaliação.
+                                        </>
+                                    }
+                                    textoDesfazer={previa.atual ? TEXTO_DESFAZER_RECALIBRAR : TEXTO_DESFAZER_NOVA}
+                                    avisos={previa.avisos}
+                                    informacoes={previa.informacoes}
+                                    contextoAvisos="relacao"
+                                    validaAte={previa.validaAte}
+                                    textos={TEXTOS_APLICAR_RELACAO}
+                                    restanteMs={restanteMs}
+                                    permitido={gravarRelacaoPermitido}
+                                    textoTrava={TEXTO_TRAVA_RELACAO}
+                                    processando={aplicando}
+                                    resultado={resultadoAplicar}
+                                    aoAplicar={aplicar}
+                                    aoGerarOutra={() => void gerarPrevia()}
+                                    aoRecarregarEGerar={() => {
+                                        recarregar();
+                                        void gerarPrevia();
+                                    }}
                                 />
                             )}
                         </PassoGuiado>
