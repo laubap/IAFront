@@ -7,6 +7,7 @@
 //
 // Cenários (nomes montados com o cliente da tela, ex.: PK2.TAG25):
 //   lista       3 relações da TAG25 ← TAG33, TAG24 (uma por estado das bombas TAG42/TAG43);
+//   estados     TAG42/TAG43 (bombas) e TAG45 (válvula) com os rótulos do PK2; TAG44 (regime) sem rótulos;
 //               a "só B-01" tem versão anterior guardada; a "as duas" está inativa
 //   cliente VAZIO  lista vazia (VITE_CLIENTE_ID=VAZIO)
 //   prévia, pela tag prevista:
@@ -134,9 +135,10 @@ function relacoesDo(clienteId: string): Map<number, EstadoRelacao> {
     if (clienteId.toUpperCase() === "VAZIO") return mapa;
 
     const t = (s: string) => nomeTag(clienteId, s);
-    const so1 = relacaoBase(clienteId, 1, "TAG25 · só B-01", `${t("TAG42")}=1;${t("TAG43")}=0`, true);
-    const so2 = relacaoBase(clienteId, 2, "TAG25 · só B-02", `${t("TAG42")}=0;${t("TAG43")}=1`, true);
-    const duas = relacaoBase(clienteId, 3, "TAG25 · as duas", `${t("TAG42")}=1;${t("TAG43")}=1`, false);
+    // Bombas: 2 = Operando, 0 = Parada (rótulos do PK2).
+    const so1 = relacaoBase(clienteId, 1, "TAG25 · só B-01", `${t("TAG42")}=2;${t("TAG43")}=0`, true);
+    const so2 = relacaoBase(clienteId, 2, "TAG25 · só B-02", `${t("TAG42")}=0;${t("TAG43")}=2`, true);
+    const duas = relacaoBase(clienteId, 3, "TAG25 · as duas", `${t("TAG42")}=2;${t("TAG43")}=2`, false);
     so2.toleranciaDesvio = 0.91;
     so2.r2 = 0.948;
     duas.r2 = 0.931;
@@ -230,19 +232,43 @@ function bloqueiosDoPeriodo(inicio: Date, fim: Date): AvisoTreinoPerfil[] {
     return bloqueios;
 }
 
+// Valor de cada tag de estado nas 3 combinações: só B-01, só B-02, as duas bombas.
+const VALORES_POR_TAG: Record<string, number[]> = {
+    TAG42: [2, 0, 2], // Bomba B-01: Operando, Parada, Operando
+    TAG43: [0, 2, 2], // Bomba B-02: Parada, Operando, Operando
+    TAG44: [0, 1, 1], // regime, sem rótulos
+    TAG45: [2, 2, 0], // Válvula V-01: Aberta, Aberta, Fechada
+};
+
 function estadosNoPeriodo(tags: string[], minutos: number, trocaMuito: boolean): EstadoObservado[] {
     if (tags.length === 0) return [];
-    // Combinações das 2 primeiras tags de estado (as outras seguem a 1ª).
     const fatias = trocaMuito ? [0.4, 0.35, 0.25] : [0.55, 0.3, 0.15];
-    const valores = [
-        [1, 0],
-        [0, 1],
-        [1, 1],
-    ];
     return fatias.map((fatia, i) => ({
-        valores: tags.map((tag, j) => ({ tag, valor: valores[i][Math.min(j, 1)] })),
+        valores: tags.map((tag) => ({ tag, valor: (VALORES_POR_TAG[sufixo(tag)] ?? [1, 0, 1])[i] })),
         minutos: Math.round(minutos * fatia),
         percentual: Math.round(fatia * 1000) / 10,
+    }));
+}
+
+// Rótulos do PK2 (dicionário do CLP): bombas e válvula.
+const ROTULOS_BOMBA = ["Parada", "Partindo", "Operando", "Parando", "Falha", "Manutenção"].map((rotulo, valor) => ({
+    valor,
+    rotulo,
+}));
+const ROTULOS_VALVULA = ["Fechada", "Abrindo", "Aberta", "Fechando", "Falha"].map((rotulo, valor) => ({ valor, rotulo }));
+
+// Rota estados: cada valor com o rótulo do cadastro (null sem rótulo), como na API.
+function comRotulos(clienteId: string, combinacoes: EstadoObservado[]) {
+    const cadastro = tagsEstado(clienteId);
+    return combinacoes.map((c) => ({
+        ...c,
+        valores: c.valores.map((v) => ({
+            ...v,
+            rotulo:
+                cadastro
+                    .find((e) => e.tag.toUpperCase() === v.tag.toUpperCase())
+                    ?.rotulosEstados?.find((r) => Math.abs(r.valor - v.valor) <= 0.001)?.rotulo ?? null,
+        })),
     }));
 }
 
@@ -266,7 +292,7 @@ function responderEstados(clienteId: string, url: URL): Resposta<unknown> {
         fim: textoLocal(fim),
         minutosPeriodo: bloqueios.length ? null : minutos,
         minutosSemLeitura: bloqueios.length ? null : Math.round(minutos * 0.01),
-        combinacoes: bloqueios.length ? [] : estadosNoPeriodo(tags, minutos, false),
+        combinacoes: bloqueios.length ? [] : comRotulos(clienteId, estadosNoPeriodo(tags, minutos, false)),
         bloqueios,
         detalheBridge: bloqueios.some((b) => b.codigo === "bridge_sem_pontos") ? "Bridge: 0 pontos (simulado)." : null,
     };
@@ -276,10 +302,29 @@ function responderEstados(clienteId: string, url: URL): Resposta<unknown> {
 function tagsEstado(clienteId: string): TagEstadoCadastrada[] {
     if (clienteId.toUpperCase() === "VAZIO") return [];
     const t = (s: string) => nomeTag(clienteId, s);
+    const equipamento = (tag: string, id: number, nome: string, rotulos: { valor: number; rotulo: string }[]) => ({
+        tag: t(tag),
+        estadoEquipamento: true,
+        estadoEquipamentoAtivo: true,
+        equipamentoIaId: id,
+        equipamento: nome,
+        rotulosEstados: rotulos,
+    });
     return [
-        { tag: t("TAG42"), estadoEquipamento: true, estadoEquipamentoAtivo: true, equipamentoIaId: 7, equipamento: "Bomba B-01", regime: true, tagsDosRegimes: [t("TAG25"), t("TAG33")] },
-        { tag: t("TAG43"), estadoEquipamento: true, estadoEquipamentoAtivo: true, equipamentoIaId: 8, equipamento: "Bomba B-02", regime: true, tagsDosRegimes: [t("TAG25")] },
-        { tag: t("TAG44"), estadoEquipamento: false, estadoEquipamentoAtivo: null, equipamentoIaId: null, equipamento: null, regime: true, tagsDosRegimes: [t("TAG27")] },
+        { ...equipamento("TAG42", 7, "Bomba B-01", ROTULOS_BOMBA), regime: true, tagsDosRegimes: [t("TAG25"), t("TAG33")] },
+        { ...equipamento("TAG43", 8, "Bomba B-02", ROTULOS_BOMBA), regime: true, tagsDosRegimes: [t("TAG25")] },
+        // Só de regime: sem equipamento e sem rótulos (a tela mostra o número).
+        {
+            tag: t("TAG44"),
+            estadoEquipamento: false,
+            estadoEquipamentoAtivo: null,
+            equipamentoIaId: null,
+            equipamento: null,
+            rotulosEstados: null,
+            regime: true,
+            tagsDosRegimes: [t("TAG27")],
+        },
+        { ...equipamento("TAG45", 9, "Válvula V-01", ROTULOS_VALVULA), regime: false, tagsDosRegimes: [] },
     ];
 }
 

@@ -12,14 +12,17 @@ import {
     Typography,
 } from "@mui/material";
 
-import type { RelacaoTagResumo } from "../../../services/relacoesTags";
+import type { RelacaoTagResumo, TagEstadoCadastrada } from "../../../services/relacoesTags";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
-import { condicaoEmTexto, lerPares, r2EmTexto, tagsDasEntradas } from "./formatarRelacao";
+import { lerPares, r2EmTexto, tagsDasEntradas } from "./formatarRelacao";
+import { estadoEmTexto } from "./rotulosEstado";
 import { AJUDA } from "./textosAjuda";
 
 interface ListaRelacoesProps {
     relacoes: RelacaoTagResumo[];
+    // Para os rótulos dos estados na condição (null = ainda lendo: mostra o número).
+    tagsEstado: TagEstadoCadastrada[] | null;
     // Relação em recalibração ou duplicação (linha destacada).
     selecionada: number | null;
     // Motivo para as ações desabilitadas; null = habilitadas.
@@ -80,6 +83,7 @@ function Acao({
 // Recalibrar e Duplicar abrem os passos.
 function ListaRelacoes({
     relacoes,
+    tagsEstado,
     selecionada,
     motivoAcoesDesabilitadas,
     aoSelecionar,
@@ -125,10 +129,10 @@ function ListaRelacoes({
                             <TableCell sx={{ color: relacao.condicaoEstado ? "text.primary" : "text.secondary" }}>
                                 {/* Um par por linha, sem quebrar no meio ("TAG42 = 1"). */}
                                 {lerPares(relacao.condicaoEstado).length === 0
-                                    ? condicaoEmTexto(relacao.condicaoEstado)
+                                    ? "qualquer estado"
                                     : lerPares(relacao.condicaoEstado).map((par) => (
                                           <Box key={par.tag} sx={{ whiteSpace: "nowrap" }}>
-                                              {condicaoEmTexto(`${par.tag}=${par.numero}`)}
+                                              {estadoEmTexto(par.tag, par.numero, tagsEstado)}
                                           </Box>
                                       ))}
                             </TableCell>

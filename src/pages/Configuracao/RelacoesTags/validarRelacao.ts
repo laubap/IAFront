@@ -1,4 +1,5 @@
 import type { TagEstadoCadastrada, ValorEstado } from "../../../services/relacoesTags";
+import { estadoEmTexto, nomeDoEstado } from "./rotulosEstado";
 
 // Regras checadas já na tela, antes de chamar a API (a API confere de novo e bloqueia).
 // Limite igual ao da IAApi (RelacaoTags:Calibracao:EntradasMaximas, decisão 2 da T45).
@@ -76,7 +77,8 @@ export function rotuloTagEstado(tag: string, tagsEstado: TagEstadoCadastrada[]):
     return cadastrada?.equipamento ? `${tagCurta(tag)} (${cadastrada.equipamento})` : tagCurta(tag);
 }
 
-// Nome sugerido: "TAG25 ← TAG33, TAG24 · Bomba B-01 = 1, Bomba B-02 = 0".
+// Nome sugerido: "TAG25 ← TAG33, TAG24 · Bomba B-01 = Operando, Bomba B-02 = Parada"
+// (com o rótulo do estado quando houver; senão o número).
 export function sugerirNome(
     prevista: string,
     entradas: string[],
@@ -91,8 +93,10 @@ export function sugerirNome(
     const partes = condicao
         .filter((item) => item.valor.trim() !== "")
         .map((item) => {
-            const cadastrada = tagsEstado.find((estado) => igual(estado.tag, item.tag));
-            return `${cadastrada?.equipamento ?? tagCurta(item.tag)} = ${item.valor.trim()}`;
+            const numero = lerValor(item.valor);
+            return numero === null
+                ? `${nomeDoEstado(item.tag, tagsEstado)} = ${item.valor.trim()}`
+                : estadoEmTexto(item.tag, numero, tagsEstado);
         });
     if (partes.length) nome += ` · ${partes.join(", ")}`;
 

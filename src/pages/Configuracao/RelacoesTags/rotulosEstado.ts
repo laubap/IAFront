@@ -1,0 +1,80 @@
+import type { RotuloEstado, TagEstadoCadastrada } from "../../../services/relacoesTags";
+import { lerPares } from "./formatarRelacao";
+
+// Rótulos dos estados (BACKLOG 45.5 da IAApi): "Bomba B-01 = Operando" em vez de "TAG42 = 2".
+// Sem rótulo cadastrado, mostra o número. tagsEstado null (ainda lendo) também cai no número.
+
+// Folga para casar a leitura com o valor do rótulo (a mesma da condição na detecção).
+const TOLERANCIA_VALOR = 0.001;
+
+const igual = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
+
+function tagCurta(tag: string): string {
+    const partes = tag.trim().split(".");
+    return partes[partes.length - 1];
+}
+
+export function tagEstadoDe(
+    tag: string,
+    tagsEstado: TagEstadoCadastrada[] | null | undefined
+): TagEstadoCadastrada | undefined {
+    return (tagsEstado ?? []).find((item) => igual(item.tag, tag));
+}
+
+// Rótulos da tag (vazio quando não há).
+export function rotulosDe(tag: string, tagsEstado: TagEstadoCadastrada[] | null | undefined): RotuloEstado[] {
+    return tagEstadoDe(tag, tagsEstado)?.rotulosEstados ?? [];
+}
+
+export function rotuloDoValor(
+    tag: string,
+    valor: number,
+    tagsEstado: TagEstadoCadastrada[] | null | undefined
+): string | null {
+    if (!Number.isFinite(valor)) return null;
+    return rotulosDe(tag, tagsEstado).find((r) => Math.abs(r.valor - valor) <= TOLERANCIA_VALOR)?.rotulo ?? null;
+}
+
+// Nome curto do estado: o equipamento, quando cadastrado; senão a tag sem o prefixo do cliente.
+export function nomeDoEstado(tag: string, tagsEstado: TagEstadoCadastrada[] | null | undefined): string {
+    return tagEstadoDe(tag, tagsEstado)?.equipamento ?? tagCurta(tag);
+}
+
+// "Operando" (rótulo) ou "2" (número), conforme o cadastro.
+export function valorEstadoEmTexto(
+    tag: string,
+    valor: number,
+    tagsEstado: TagEstadoCadastrada[] | null | undefined,
+    rotuloDaApi?: string | null
+): string {
+    const rotulo = rotuloDaApi ?? rotuloDoValor(tag, valor, tagsEstado);
+    if (rotulo) return rotulo;
+    return Number.isFinite(valor) ? valor.toLocaleString("pt-BR", { maximumFractionDigits: 3 }) : "?";
+}
+
+// "Bomba B-01 = Operando".
+export function estadoEmTexto(
+    tag: string,
+    valor: number,
+    tagsEstado: TagEstadoCadastrada[] | null | undefined,
+    rotuloDaApi?: string | null
+): string {
+    return `${nomeDoEstado(tag, tagsEstado)} = ${valorEstadoEmTexto(tag, valor, tagsEstado, rotuloDaApi)}`;
+}
+
+// Cada par de uma condição em texto ("tag=valor;..." já lido); lista vazia = qualquer estado.
+export function condicaoRotulada(
+    pares: { tag: string; numero: number }[],
+    tagsEstado: TagEstadoCadastrada[] | null | undefined
+): string[] {
+    return pares.map((par) => estadoEmTexto(par.tag, par.numero, tagsEstado));
+}
+
+// Condição gravada ("tag=valor;...") em texto: "Bomba B-01 = Operando · Bomba B-02 = Parada".
+export function condicaoEmTextoRotulada(
+    condicao: string | null | undefined,
+    tagsEstado: TagEstadoCadastrada[] | null | undefined
+): string {
+    const pares = lerPares(condicao);
+    return pares.length ? condicaoRotulada(pares, tagsEstado).join(" · ") : "qualquer estado";
+}

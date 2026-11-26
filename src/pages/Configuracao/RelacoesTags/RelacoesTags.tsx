@@ -463,6 +463,7 @@ function RelacoesTags() {
             <BlocoRelacoes
                 clienteId={clienteId}
                 relacoes={relacoes}
+                tagsEstado={tagsEstado}
                 erro={erroLista}
                 selecionada={selecionada ?? relacaoDoModo?.id ?? null}
                 ocupado={ocupado}
@@ -476,6 +477,7 @@ function RelacoesTags() {
                 <ResumoRelacao
                     consulta={consulta}
                     erro={consultaAtual?.erro ?? null}
+                    tagsEstado={tagsEstado}
                     unidade={unidadeDe(consulta?.relacao.tagName)}
                     permitido={gravarRelacaoPermitido}
                     desabilitado={simulando || aplicando}

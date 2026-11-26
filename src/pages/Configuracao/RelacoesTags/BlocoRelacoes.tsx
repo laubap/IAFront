@@ -2,7 +2,7 @@ import { Alert, Box, Button, CircularProgress, Tooltip, Typography } from "@mui/
 
 import AddIcon from "@mui/icons-material/AddOutlined";
 
-import type { RelacaoTagResumo } from "../../../services/relacoesTags";
+import type { RelacaoTagResumo, TagEstadoCadastrada } from "../../../services/relacoesTags";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import { COR, RAIO } from "../TreinoPerfil/estilo";
 import ListaRelacoes from "./ListaRelacoes";
@@ -14,6 +14,7 @@ interface BlocoRelacoesProps {
     clienteId: string;
     // null = lendo.
     relacoes: RelacaoTagResumo[] | null;
+    tagsEstado: TagEstadoCadastrada[] | null;
     erro: string | null;
     selecionada: number | null;
     ocupado: boolean;
@@ -27,6 +28,7 @@ interface BlocoRelacoesProps {
 function BlocoRelacoes({
     clienteId,
     relacoes,
+    tagsEstado,
     erro,
     selecionada,
     ocupado,
@@ -86,6 +88,7 @@ function BlocoRelacoes({
             {!erro && relacoes !== null && relacoes.length > 0 && (
                 <ListaRelacoes
                     relacoes={relacoes}
+                    tagsEstado={tagsEstado}
                     selecionada={selecionada}
                     motivoAcoesDesabilitadas={ocupado ? TEXTO_OCUPADO : null}
                     aoSelecionar={(relacao) => !ocupado && aoSelecionar(relacao)}

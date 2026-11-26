@@ -12,7 +12,7 @@ import { formatarDataHora, formatarNumero, formatarPercentual } from "../TreinoP
 import ComparacaoRelacoes from "./ComparacaoRelacoes";
 import { contaEmTexto, r2EmTexto } from "./formatarRelacao";
 import { AJUDA, ajudaGraficoDesvio } from "./textosAjuda";
-import { rotuloTagEstado } from "./validarRelacao";
+import { estadoEmTexto } from "./rotulosEstado";
 
 // Cor da 2ª linha (valor estimado): lilás tracejado, por cima do medido (azul aparece entre os traços);
 // sem significado de ok/atenção/erro.
@@ -254,10 +254,7 @@ function PreviaRelacao({
                                 <TableRow key={indice}>
                                     <TableCell>
                                         {estado.valores
-                                            .map(
-                                                (v) =>
-                                                    `${rotuloTagEstado(v.tag, tagsEstado)} = ${formatarNumero(v.valor)}`
-                                            )
+                                            .map((v) => estadoEmTexto(v.tag, v.valor, tagsEstado))
                                             .join(" · ")}
                                     </TableCell>
                                     <TableCell align="right">{estado.minutos.toLocaleString("pt-BR")}</TableCell>
@@ -272,7 +269,12 @@ function PreviaRelacao({
             {previa.atual && (
                 <Box>
                     <Subtitulo texto="Hoje × com este período" ajuda={AJUDA.comparacao} />
-                    <ComparacaoRelacoes atual={previa.atual} candidato={candidato} unidade={unidade} />
+                    <ComparacaoRelacoes
+                        atual={previa.atual}
+                        candidato={candidato}
+                        tagsEstado={tagsEstado}
+                        unidade={unidade}
+                    />
                 </Box>
             )}
 

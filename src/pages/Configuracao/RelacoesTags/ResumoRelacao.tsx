@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Alert, AlertTitle, Box, Button, Chip, CircularProgress, Tooltip, Typography } from "@mui/material";
 
-import type { RelacaoTag, RelacaoTagConsulta } from "../../../services/relacoesTags";
+import type { RelacaoTag, RelacaoTagConsulta, TagEstadoCadastrada } from "../../../services/relacoesTags";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import ConfirmarAlteracaoDialog from "../TreinoPerfil/ConfirmarAlteracaoDialog";
 import { COR, RAIO } from "../TreinoPerfil/estilo";
@@ -10,7 +10,8 @@ import { numeroSimples } from "../TreinoPerfil/faixaNormal";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
 import type { ResultadoVoltar } from "../TreinoPerfil/VoltarAnterior";
 import VoltarAnteriorDialog, { AvisoResultadoVoltar, BotaoVoltar } from "../TreinoPerfil/VoltarAnterior";
-import { condicaoEmTexto, contaEmTexto, lerPares, r2EmTexto } from "./formatarRelacao";
+import { contaEmTexto, lerPares, r2EmTexto } from "./formatarRelacao";
+import { condicaoEmTextoRotulada } from "./rotulosEstado";
 import { AJUDA_GRAVACAO, origemEmTexto, TEXTO_TRAVA_RELACAO, TEXTOS_VOLTAR_RELACAO } from "./textosGravacao";
 
 export type ResultadoAtivacao =
@@ -21,6 +22,8 @@ interface ResumoRelacaoProps {
     // undefined = lendo; null = não encontrada.
     consulta: RelacaoTagConsulta | null | undefined;
     erro: string | null;
+    // Para os rótulos dos estados na condição.
+    tagsEstado: TagEstadoCadastrada[] | null;
     unidade?: string;
     permitido: boolean;
     // Outra gravação ou prévia em andamento.
@@ -111,6 +114,7 @@ function BotaoGravar({
 function ResumoRelacao({
     consulta,
     erro,
+    tagsEstado,
     unidade,
     permitido,
     desabilitado,
@@ -190,7 +194,9 @@ function ResumoRelacao({
                                 {contaEmTexto(relacao.tagName, relacao.intercepto, lerPares(relacao.entradas))}
                             </Box>
                         </Linha>
-                        <Linha rotulo="Condição">{condicaoEmTexto(relacao.condicaoEstado)}</Linha>
+                        <Linha rotulo="Condição">
+                            {condicaoEmTextoRotulada(relacao.condicaoEstado, tagsEstado)}
+                        </Linha>
                         <Linha rotulo="Hoje">{descricao(relacao, unidade)}</Linha>
                         <Linha rotulo="Versão anterior">
                             {anterior

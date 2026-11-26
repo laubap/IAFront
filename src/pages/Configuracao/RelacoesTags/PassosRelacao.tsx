@@ -7,7 +7,8 @@ import { formatarDataHora } from "../TreinoPerfil/formatar";
 import type { ResultadoAplicar } from "../TreinoPerfil/PassoAplicar";
 import type { EstadoPasso } from "../TreinoPerfil/PassoGuiado";
 import PassoGuiado from "../TreinoPerfil/PassoGuiado";
-import { condicaoEmTexto, r2EmTexto } from "./formatarRelacao";
+import { r2EmTexto } from "./formatarRelacao";
+import { condicaoRotulada } from "./rotulosEstado";
 import PassoAplicarRelacao from "./PassoAplicarRelacao";
 import PassoEntradasCondicao from "./PassoEntradasCondicao";
 import PassoPeriodoRelacao from "./PassoPeriodoRelacao";
@@ -17,7 +18,7 @@ import { AJUDA } from "./textosAjuda";
 import { AJUDA_GRAVACAO } from "./textosGravacao";
 import type { Etapa, Modo, PreviaPronta } from "./tipos";
 import type { ItemCondicao } from "./validarRelacao";
-import { tagCurta } from "./validarRelacao";
+import { lerValor, tagCurta } from "./validarRelacao";
 
 export interface PassosRelacaoProps {
     clienteId: string;
@@ -91,7 +92,10 @@ function PassosRelacao(props: PassosRelacaoProps) {
     );
 
     const resumoCondicao = props.condicao.length
-        ? condicaoEmTexto(props.condicao.map((item) => `${item.tag}=${item.valor}`).join(";"))
+        ? condicaoRotulada(
+              props.condicao.map((item) => ({ tag: item.tag, numero: lerValor(item.valor) ?? Number.NaN })),
+              props.tagsEstado
+          ).join(" · ")
         : "qualquer estado";
 
     return (

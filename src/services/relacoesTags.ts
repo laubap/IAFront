@@ -169,6 +169,17 @@ export interface SimulacaoRelacao {
     informacoes: AvisoTreinoPerfil[];
 }
 
+// Rota estados: cada valor vem com o rótulo do cadastro (RotulosEstados); null sem rótulo.
+export interface ValorEstadoRotulado extends ValorEstado {
+    rotulo: string | null;
+}
+
+export interface EstadoObservadoRotulado {
+    valores: ValorEstadoRotulado[];
+    minutos: number;
+    percentual: number;
+}
+
 export interface EstadosObservados {
     clienteId: string;
     tags: string[];
@@ -176,9 +187,15 @@ export interface EstadosObservados {
     fim: string;
     minutosPeriodo: number | null;
     minutosSemLeitura: number | null;
-    combinacoes: EstadoObservado[];
+    combinacoes: EstadoObservadoRotulado[];
     bloqueios: AvisoTreinoPerfil[];
     detalheBridge: string | null;
+}
+
+// Um valor do estado e o seu rótulo no cadastro (ex.: 2 = "Operando").
+export interface RotuloEstado {
+    valor: number;
+    rotulo: string;
 }
 
 // GET relacoes-tags/{clienteId}/tags-estado (só o banco; o Bridge não é chamado).
@@ -188,6 +205,8 @@ export interface TagEstadoCadastrada {
     estadoEquipamentoAtivo: boolean | null;
     equipamentoIaId: number | null;
     equipamento: string | null;
+    // Rótulos de todos os valores, na ordem cadastrada; null sem rótulos (ou tag só de regime).
+    rotulosEstados: RotuloEstado[] | null;
     // Usada como tag de estado em algum regime operacional.
     regime: boolean;
     tagsDosRegimes: string[];

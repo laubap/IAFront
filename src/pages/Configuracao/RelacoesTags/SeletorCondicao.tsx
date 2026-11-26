@@ -6,6 +6,7 @@ import {
     Checkbox,
     CircularProgress,
     FormControlLabel,
+    MenuItem,
     Table,
     TableBody,
     TableCell,
@@ -15,7 +16,7 @@ import {
     Typography,
 } from "@mui/material";
 
-import type { EstadosObservados, TagEstadoCadastrada } from "../../../services/relacoesTags";
+import type { EstadosObservados, RotuloEstado, TagEstadoCadastrada } from "../../../services/relacoesTags";
 import { consultarEstados } from "../../../services/relacoesTags";
 import { mensagemDeErro } from "../../../services/treinoPerfil";
 import Ajuda from "../TreinoPerfil/Ajuda";
@@ -23,6 +24,7 @@ import { formatarDataHora, formatarPercentual } from "../TreinoPerfil/formatar";
 import type { Periodo } from "../TreinoPerfil/formatar";
 import { AJUDA } from "./textosAjuda";
 import type { ItemCondicao } from "./validarRelacao";
+import { valorEstadoEmTexto } from "./rotulosEstado";
 import { lerValor, rotuloTagEstado } from "./validarRelacao";
 
 // A rota de estados aceita poucas tags por vez (bloqueio tags_demais na API).
@@ -49,8 +51,63 @@ interface ResultadoEstados {
 
 const igual = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
 
-function numeroEmTexto(valor: number): string {
-    return valor.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+// Valor da condição: lista com os rótulos quando a tag tem (ex.: "Operando (2)"); senão, o número.
+function CampoValor({
+    tag,
+    valor,
+    rotulos,
+    invalido,
+    desabilitado,
+    aoMudar,
+}: {
+    tag: string;
+    valor: string;
+    rotulos: RotuloEstado[];
+    invalido: boolean;
+    desabilitado: boolean;
+    aoMudar: (valor: string) => void;
+}) {
+    if (rotulos.length === 0) {
+        return (
+            <TextField
+                size="small"
+                label="Valor"
+                value={valor}
+                disabled={desabilitado}
+                error={invalido}
+                onChange={(evento) => aoMudar(evento.target.value)}
+                sx={{ width: 120 }}
+                slotProps={{ htmlInput: { inputMode: "decimal", "aria-label": `Valor de ${tag}` } }}
+            />
+        );
+    }
+
+    // Valor que não está entre os rótulos (ex.: gravado antes do cadastro): continua na lista, como número.
+    const numero = lerValor(valor);
+    const casado = rotulos.find((r) => numero !== null && Math.abs(r.valor - numero) <= 0.001);
+    const atual = casado ? String(casado.valor) : valor;
+    const foraDaLista = valor.trim() !== "" && !casado;
+
+    return (
+        <TextField
+            select
+            size="small"
+            label="Valor"
+            value={atual}
+            disabled={desabilitado}
+            error={invalido}
+            onChange={(evento) => aoMudar(evento.target.value)}
+            sx={{ minWidth: 180 }}
+            slotProps={{ htmlInput: { "aria-label": `Valor de ${tag}` } }}
+        >
+            {foraDaLista && <MenuItem value={valor}>{valor} (sem rótulo)</MenuItem>}
+            {rotulos.map((r) => (
+                <MenuItem key={r.valor} value={String(r.valor)}>
+                    {r.rotulo} ({r.valor.toLocaleString("pt-BR")})
+                </MenuItem>
+            ))}
+        </TextField>
+    );
 }
 
 // Condição de estado opcional: tags vindas de tags-estado (com o equipamento), o valor de cada
@@ -171,20 +228,13 @@ function SeletorCondicao({
                                     />
 
                                     {escolhido && (
-                                        <TextField
-                                            size="small"
-                                            label="Valor"
-                                            value={escolhido.valor}
-                                            disabled={desabilitado}
-                                            error={valorInvalido}
-                                            onChange={(evento) => mudarValor(item.tag, evento.target.value)}
-                                            sx={{ width: 120 }}
-                                            slotProps={{
-                                                htmlInput: {
-                                                    inputMode: "decimal",
-                                                    "aria-label": `Valor de ${item.tag}`,
-                                                },
-                                            }}
+                                        <CampoValor
+                                            tag={item.tag}
+                                            valor={escolhido.valor}
+                                            rotulos={item.rotulosEstados ?? []}
+                                            invalido={valorInvalido}
+                                            desabilitado={desabilitado}
+                                            aoMudar={(valor) => mudarValor(item.tag, valor)}
                                         />
                                     )}
                                 </Box>
@@ -271,7 +321,14 @@ function SeletorCondicao({
                                                 const valor = combinacao.valores.find((v) => igual(v.tag, tag));
                                                 return (
                                                     <TableCell key={tag}>
-                                                        {valor ? numeroEmTexto(valor.valor) : "—"}
+                                                        {valor
+                                                            ? valorEstadoEmTexto(
+                                                                  tag,
+                                                                  valor.valor,
+                                                                  tagsEstado,
+                                                                  valor.rotulo
+                                                              )
+                                                            : "—"}
                                                     </TableCell>
                                                 );
                                             })}

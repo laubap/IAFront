@@ -1,15 +1,17 @@
 import { Box, Table, TableBody, TableCell, TableHead, TableRow } from "@mui/material";
 
-import type { CandidatoRelacao, RelacaoTag } from "../../../services/relacoesTags";
+import type { CandidatoRelacao, RelacaoTag, TagEstadoCadastrada } from "../../../services/relacoesTags";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import { numeroSimples } from "../TreinoPerfil/faixaNormal";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
-import { condicaoEmTexto, contaEmTexto, lerPares, r2EmTexto } from "./formatarRelacao";
+import { contaEmTexto, lerPares, r2EmTexto } from "./formatarRelacao";
+import { condicaoEmTextoRotulada } from "./rotulosEstado";
 import { AJUDA } from "./textosAjuda";
 
 interface ComparacaoRelacoesProps {
     atual: RelacaoTag;
     candidato: CandidatoRelacao;
+    tagsEstado: TagEstadoCadastrada[];
     unidade?: string;
 }
 
@@ -34,7 +36,7 @@ function minutos(valor: number | null | undefined): string {
 
 // Recalibrar: a relação gravada hoje ao lado da que o período escolhido daria. Linhas que mudam
 // ficam em negrito.
-function ComparacaoRelacoes({ atual, candidato, unidade }: ComparacaoRelacoesProps) {
+function ComparacaoRelacoes({ atual, candidato, tagsEstado, unidade }: ComparacaoRelacoesProps) {
     const linhas: Linha[] = [
         {
             rotulo: "Conta",
@@ -62,8 +64,8 @@ function ComparacaoRelacoes({ atual, candidato, unidade }: ComparacaoRelacoesPro
         {
             rotulo: "Condição",
             ajuda: AJUDA.condicao,
-            hoje: condicaoEmTexto(atual.condicaoEstado),
-            nova: condicaoEmTexto(candidato.condicaoEstado),
+            hoje: condicaoEmTextoRotulada(atual.condicaoEstado, tagsEstado),
+            nova: condicaoEmTextoRotulada(candidato.condicaoEstado, tagsEstado),
         },
         {
             rotulo: "Janela / persistência",
