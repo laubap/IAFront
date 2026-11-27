@@ -1,0 +1,80 @@
+// Episódios da lista de Anomalias: leituras anômalas seguidas da mesma tag (mesmo cliente) viram uma
+// linha só. Mais de N minutos entre uma leitura anômala e a próxima da mesma tag começa outro episódio
+// (N = VITE_EPISODIO_INTERVALO_MIN; padrão 5). Só na tela: a IAApi continua gravando uma linha por leitura.
+
+export const INTERVALO_EPISODIO_PADRAO_MIN = 5;
+
+function lerIntervalo(texto: string | undefined): number {
+    const numero = Number(texto?.trim().replace(",", "."));
+    return Number.isFinite(numero) && numero > 0 ? numero : INTERVALO_EPISODIO_PADRAO_MIN;
+}
+
+export const INTERVALO_EPISODIO_MIN = lerIntervalo(import.meta.env.VITE_EPISODIO_INTERVALO_MIN);
+
+interface LeituraBase {
+    id: number;
+    clienteId: string;
+    tagName: string;
+    dataDeteccao: string;
+}
+
+export interface EpisodioAnomalia<T extends LeituraBase> {
+    // Estável enquanto o episódio cresce (cliente + tag + id da 1ª leitura): o diagnóstico aberto continua
+    // aberto quando a lista se atualiza.
+    chave: string;
+    inicio: string;
+    fim: string;
+    // Da mais recente para a mais antiga.
+    leituras: T[];
+    maisRecente: T;
+}
+
+const instante = (leitura: LeituraBase) => new Date(leitura.dataDeteccao).getTime();
+
+export function agruparEpisodios<T extends LeituraBase>(
+    leituras: T[],
+    intervaloMin: number = INTERVALO_EPISODIO_MIN
+): EpisodioAnomalia<T>[] {
+    const limiteMs = intervaloMin * 60_000;
+    const porTag = new Map<string, T[]>();
+
+    for (const leitura of leituras) {
+        const grupo = `${leitura.clienteId.toUpperCase()}|${leitura.tagName.toUpperCase()}`;
+        const lista = porTag.get(grupo);
+        if (lista) lista.push(leitura);
+        else porTag.set(grupo, [leitura]);
+    }
+
+    const episodios: EpisodioAnomalia<T>[] = [];
+
+    for (const [grupo, lista] of porTag) {
+        const ordenadas = [...lista].sort((a, b) => instante(a) - instante(b) || a.id - b.id);
+        let atual: T[] = [];
+
+        const fechar = () => {
+            if (atual.length === 0) return;
+            const primeira = atual[0];
+            const ultima = atual[atual.length - 1];
+            episodios.push({
+                chave: `${grupo}|${primeira.id}`,
+                inicio: primeira.dataDeteccao,
+                fim: ultima.dataDeteccao,
+                leituras: [...atual].reverse(),
+                maisRecente: ultima,
+            });
+            atual = [];
+        };
+
+        for (const leitura of ordenadas) {
+            const anterior = atual[atual.length - 1];
+            if (anterior && instante(leitura) - instante(anterior) > limiteMs) fechar();
+            atual.push(leitura);
+        }
+        fechar();
+    }
+
+    // O mais recente primeiro (pelo fim; empate, pelo início).
+    return episodios.sort(
+        (a, b) => new Date(b.fim).getTime() - new Date(a.fim).getTime() || new Date(b.inicio).getTime() - new Date(a.inicio).getTime()
+    );
+}

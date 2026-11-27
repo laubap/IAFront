@@ -12,6 +12,8 @@ interface Props {
     tipoTag: string;
     // Quando a leitura foi detectada (DataDeteccao).
     data: string;
+    // Episódio (lista de Anomalias): mostra início, fim e leituras no lugar de "Detectada em".
+    episodio?: { inicio: string; fim: string; leituras: number };
 }
 
 function AnaliseInteligenteCard({
@@ -20,6 +22,7 @@ function AnaliseInteligenteCard({
     classificacao,
     tipoTag,
     data,
+    episodio,
 }: Props) {
 
     function corStatus(status: string | null) {
@@ -118,25 +121,29 @@ function AnaliseInteligenteCard({
 
                 </Box>
 
-                <Box>
-
-                    <Typography
-                        color="text.secondary"
-                        sx={{ fontSize: 13 }}
-                    >
-                        Detectada em
-                    </Typography>
-
-                    <Typography
-                        sx={{ fontWeight: 700 }}
-                    >
-                        {new Date(data).toLocaleString("pt-BR")}
-                    </Typography>
-
-                </Box>
+                {episodio ? (
+                    <>
+                        <Dado rotulo="Início do episódio" valor={new Date(episodio.inicio).toLocaleString("pt-BR")} />
+                        <Dado rotulo="Última leitura anômala" valor={new Date(episodio.fim).toLocaleString("pt-BR")} />
+                        <Dado rotulo="Leituras" valor={episodio.leituras.toLocaleString("pt-BR")} />
+                    </>
+                ) : (
+                    <Dado rotulo="Detectada em" valor={new Date(data).toLocaleString("pt-BR")} />
+                )}
 
             </Box>
 
+        </Box>
+    );
+}
+
+function Dado({ rotulo, valor }: { rotulo: string; valor: string }) {
+    return (
+        <Box>
+            <Typography color="text.secondary" sx={{ fontSize: 13 }}>
+                {rotulo}
+            </Typography>
+            <Typography sx={{ fontWeight: 700 }}>{valor}</Typography>
         </Box>
     );
 }

@@ -25,6 +25,9 @@ import NomeTag from "../../components/NomeTag/NomeTag";
 import { useCliente } from "../../contexts/ClienteContext";
 import { listarAnomalias } from "../../services/anomalias";
 import type { AnomaliaRegistrada } from "../../services/anomalias";
+import { agruparEpisodios, INTERVALO_EPISODIO_MIN } from "../../utils/episodiosAnomalia";
+import { separarMensagem } from "../../utils/mensagemIA";
+import { textoComTagsCurtas } from "../../utils/nomeTag";
 
 // Sem status (Pendente/Confirmada/Descartada) nem "Mostrar descartadas": a rota GET /api/anomalias não
 // devolve o Status, então o chip ficava sempre "Pendente" e a chave não fazia nada. Voltam quando a
@@ -36,7 +39,8 @@ const ATUALIZAR_A_CADA_MS = 30_000;
 
 function Anomalias() {
     const [anomalias, setAnomalias] = useState<Anomalia[]>([]);
-    const [diagnosticoAberto, setDiagnosticoAberto] = useState<number | null>(
+    // Chave do episódio com o diagnóstico aberto.
+    const [diagnosticoAberto, setDiagnosticoAberto] = useState<string | null>(
         null
     );
     const [dialogFeedback, setDialogFeedback] = useState(false);
@@ -85,8 +89,33 @@ function Anomalias() {
         );
     });
 
-    function formatarData(data: string) {
-        return new Date(data).toLocaleString("pt-BR");
+    // Leituras seguidas da mesma tag viram um episódio (utils/episodiosAnomalia).
+    const episodios = agruparEpisodios(problematicas);
+
+    // Referência de "agora": o horário da última leitura da lista (atualiza a cada 30 s).
+    const referencia = atualizadaEm?.getTime() ?? null;
+
+    function formatarHora(data: string) {
+        const quando = new Date(data);
+        const mesmoDia = atualizadaEm !== null && quando.toDateString() === atualizadaEm.toDateString();
+        return mesmoDia
+            ? quando.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+            : quando.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function duracaoEmTexto(inicio: string, fim: string) {
+        const minutos = Math.round((new Date(fim).getTime() - new Date(inicio).getTime()) / 60_000);
+        return minutos < 1 ? "menos de 1 min" : `${minutos} min`;
+    }
+
+    // Ainda acontecendo: a última leitura anômala está dentro do intervalo do episódio.
+    function emAndamento(fim: string) {
+        return referencia !== null && referencia - new Date(fim).getTime() <= INTERVALO_EPISODIO_MIN * 60_000;
+    }
+
+    // Texto da mensagem mais recente, sem as ações (que ficam no diagnóstico), com nomes de tag curtos.
+    function resumoMensagem(anomalia: Anomalia) {
+        return separarMensagem(textoComTagsCurtas(anomalia.mensagem ?? "", anomalia.clienteId));
     }
 
     function corRisco(risco: string | null) {
@@ -111,9 +140,9 @@ function Anomalias() {
         return "success";
     }
 
-    function alternarDiagnostico(id: number) {
+    function alternarDiagnostico(chave: string) {
         setDiagnosticoAberto((atual) =>
-            atual === id ? null : id
+            atual === chave ? null : chave
         );
     }
 
@@ -140,7 +169,7 @@ function Anomalias() {
             <Box
                 sx={{
                     display: "flex",
-                    justifyContent: "flex-end",
+                    justifyContent: "space-between",
                     alignItems: "center",
                     flexWrap: "wrap",
                     gap: 2,
@@ -148,20 +177,27 @@ function Anomalias() {
                 }}
             >
                 <Typography color="text.secondary" sx={{ fontSize: 13 }}>
-                    {atualizadaEm
-                        ? `Atualizada às ${atualizadaEm.toLocaleTimeString("pt-BR")} · atualiza sozinha a cada 30 s`
-                        : "Lendo as anomalias…"}
+                    Leituras anômalas seguidas da mesma tag formam um episódio; mais de{" "}
+                    {INTERVALO_EPISODIO_MIN.toLocaleString("pt-BR")} min sem anomalia começa outro.
                 </Typography>
 
-                <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<RefreshIcon />}
-                    disabled={atualizando}
-                    onClick={atualizarAgora}
-                >
-                    Atualizar
-                </Button>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+                    <Typography color="text.secondary" sx={{ fontSize: 13 }}>
+                        {atualizadaEm
+                            ? `Atualizada às ${atualizadaEm.toLocaleTimeString("pt-BR")} · atualiza sozinha a cada 30 s`
+                            : "Lendo as anomalias…"}
+                    </Typography>
+
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<RefreshIcon />}
+                        disabled={atualizando}
+                        onClick={atualizarAgora}
+                    >
+                        Atualizar
+                    </Button>
+                </Box>
             </Box>
 
             <Card
@@ -175,11 +211,11 @@ function Anomalias() {
                         <TableHead>
                             <TableRow>
                                 <TableCell>Tag</TableCell>
-                                <TableCell>Valor</TableCell>
-                                <TableCell>Score</TableCell>
+                                <TableCell>Início</TableCell>
+                                <TableCell>Fim</TableCell>
+                                <TableCell>Leituras</TableCell>
+                                <TableCell>Mensagem (mais recente)</TableCell>
                                 <TableCell>Risco</TableCell>
-                                <TableCell>Tendência</TableCell>
-                                <TableCell>Data</TableCell>
                                 <TableCell align="right">
                                     Ação
                                 </TableCell>
@@ -187,104 +223,136 @@ function Anomalias() {
                         </TableHead>
 
                         <TableBody>
-                            {problematicas.map((anomalia) => (
-                                <Fragment key={anomalia.id}>
-                                    <TableRow hover>
-                                        <TableCell>
-                                            <Typography
-                                                sx={{
-                                                    fontWeight: 700,
-                                                }}
-                                            >
-                                                <NomeTag tag={anomalia.tagName} />
-                                            </Typography>
-                                        </TableCell>
+                            {episodios.map((episodio) => {
+                                const anomalia = episodio.maisRecente;
+                                const { texto, acoes } = resumoMensagem(anomalia);
+                                const andamento = emAndamento(episodio.fim);
 
-                                        <TableCell>
-                                            {anomalia.valor}
-                                        </TableCell>
+                                return (
+                                    <Fragment key={episodio.chave}>
+                                        <TableRow hover>
+                                            <TableCell sx={{ whiteSpace: "nowrap" }}>
+                                                <Typography sx={{ fontWeight: 700 }}>
+                                                    <NomeTag tag={anomalia.tagName} />
+                                                </Typography>
+                                            </TableCell>
 
-                                        <TableCell>
-                                            {anomalia.score.toFixed(2)}
-                                        </TableCell>
+                                            <TableCell sx={{ whiteSpace: "nowrap" }}>
+                                                {formatarHora(episodio.inicio)}
+                                            </TableCell>
 
-                                        <TableCell>
-                                            <Chip
-                                                label={
-                                                    anomalia.classificacaoRisco ??
-                                                    "sem risco"
-                                                }
-                                                color={corRisco(
-                                                    anomalia.classificacaoRisco
+                                            <TableCell sx={{ whiteSpace: "nowrap" }}>
+                                                {formatarHora(episodio.fim)}
+                                                {andamento && (
+                                                    <Box>
+                                                        <Chip
+                                                            label="em andamento"
+                                                            color="error"
+                                                            variant="outlined"
+                                                            size="small"
+                                                            sx={{ mt: 0.5 }}
+                                                        />
+                                                    </Box>
                                                 )}
-                                                size="small"
-                                            />
-                                        </TableCell>
+                                            </TableCell>
 
-                                        <TableCell>
-                                            {anomalia.tendenciaValor ??
-                                                "-"}
-                                        </TableCell>
+                                            <TableCell sx={{ whiteSpace: "nowrap" }}>
+                                                {episodio.leituras.length}
+                                                <Typography color="text.secondary" sx={{ fontSize: 13 }}>
+                                                    {duracaoEmTexto(episodio.inicio, episodio.fim)}
+                                                </Typography>
+                                            </TableCell>
 
-                                        <TableCell>
-                                            {formatarData(
-                                                anomalia.dataDeteccao
-                                            )}
-                                        </TableCell>
+                                            <TableCell sx={{ minWidth: 280 }}>
+                                                <Typography
+                                                    color="text.secondary"
+                                                    sx={{ fontSize: 14, overflowWrap: "anywhere" }}
+                                                >
+                                                    {texto}
+                                                </Typography>
+                                                {acoes.length > 0 && (
+                                                    <Typography sx={{ fontSize: 13, color: "warning.main", mt: 0.5 }}>
+                                                        {acoes.length === 1
+                                                            ? "1 ação recomendada no diagnóstico"
+                                                            : `${acoes.length} ações recomendadas no diagnóstico`}
+                                                    </Typography>
+                                                )}
+                                            </TableCell>
 
-                                        <TableCell align="right">
-                                            <Button
-                                                size="small"
-                                                variant="outlined"
-                                                startIcon={
-                                                    <VisibilityIcon />
-                                                }
-                                                onClick={() =>
-                                                    alternarDiagnostico(
-                                                        anomalia.id
-                                                    )
-                                                }
-                                            >
-                                                Ver diagnóstico
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-
-                                    <TableRow>
-                                        <TableCell
-                                            colSpan={7}
-                                            sx={{
-                                                py: 0,
-                                                borderBottom: 0,
-                                            }}
-                                        >
-                                            <Collapse
-                                                in={
-                                                    diagnosticoAberto ===
-                                                    anomalia.id
-                                                }
-                                                timeout="auto"
-                                                unmountOnExit
-                                            >
-                                                <AnomaliaDiagnosticCard
-                                                    anomalia={
-                                                        anomalia
+                                            <TableCell>
+                                                <Chip
+                                                    label={
+                                                        anomalia.classificacaoRisco ??
+                                                        "sem risco"
                                                     }
-                                                    onRegistrarCausa={() =>
-                                                        abrirFeedback(
-                                                            anomalia
+                                                    color={corRisco(
+                                                        anomalia.classificacaoRisco
+                                                    )}
+                                                    size="small"
+                                                />
+                                            </TableCell>
+
+                                            <TableCell align="right">
+                                                <Button
+                                                    size="small"
+                                                    variant="outlined"
+                                                    startIcon={
+                                                        <VisibilityIcon />
+                                                    }
+                                                    onClick={() =>
+                                                        alternarDiagnostico(
+                                                            episodio.chave
                                                         )
                                                     }
-                                                />
-                                            </Collapse>
-                                        </TableCell>
-                                    </TableRow>
-                                </Fragment>
-                            ))}
+                                                    sx={{ whiteSpace: "nowrap" }}
+                                                >
+                                                    Ver diagnóstico
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+
+                                        <TableRow>
+                                            <TableCell
+                                                colSpan={7}
+                                                sx={{
+                                                    py: 0,
+                                                    borderBottom: 0,
+                                                }}
+                                            >
+                                                <Collapse
+                                                    in={
+                                                        diagnosticoAberto ===
+                                                        episodio.chave
+                                                    }
+                                                    timeout="auto"
+                                                    unmountOnExit
+                                                >
+                                                    {/* Um diagnóstico por episódio, da leitura mais recente. */}
+                                                    <AnomaliaDiagnosticCard
+                                                        anomalia={
+                                                            anomalia
+                                                        }
+                                                        episodio={{
+                                                            inicio: episodio.inicio,
+                                                            fim: episodio.fim,
+                                                            leituras: episodio.leituras.length,
+                                                        }}
+                                                        onRegistrarCausa={() =>
+                                                            abrirFeedback(
+                                                                anomalia
+                                                            )
+                                                        }
+                                                    />
+                                                </Collapse>
+                                            </TableCell>
+                                        </TableRow>
+                                    </Fragment>
+                                );
+                            })}
                         </TableBody>
                     </Table>
 
-                    {problematicas.length === 0 && (
+                    {episodios.length === 0 && (
                         <Typography
                             color="text.secondary"
                             sx={{ mt: 3 }}

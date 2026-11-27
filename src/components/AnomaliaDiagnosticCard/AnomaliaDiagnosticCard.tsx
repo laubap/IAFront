@@ -29,12 +29,20 @@ export interface AnomaliaDiagnostic {
     dataDeteccao: string;
 }
 
+// Episódio da lista (leituras seguidas da mesma tag); sem ele, o diagnóstico é de uma leitura só.
+export interface EpisodioDiagnostic {
+    inicio: string;
+    fim: string;
+    leituras: number;
+}
+
 interface Props {
     anomalia: AnomaliaDiagnostic;
+    episodio?: EpisodioDiagnostic;
     onRegistrarCausa: (anomalia: AnomaliaDiagnostic) => void;
 }
 
-function AnomaliaDiagnosticCard({ anomalia, onRegistrarCausa }: Props) {
+function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props) {
     return (
         <Box
             sx={{
@@ -49,6 +57,7 @@ function AnomaliaDiagnosticCard({ anomalia, onRegistrarCausa }: Props) {
                 classificacao={anomalia.classificacaoRisco}
                 tipoTag={anomalia.tipoTag}
                 data={anomalia.dataDeteccao}
+                episodio={episodio}
             />
 
             <IndicadoresIaCard
