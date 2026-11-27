@@ -65,7 +65,28 @@ export interface RegrasDaTag {
     relacoes: RelacaoDaTag[];
 }
 
-// VITE_REGRAS_TAGS_FAKE=1: respostas montadas no navegador, sem nenhuma chamada à API.
+// Uma linha da lista de Tags: GET /api/tags/visao-cliente (IAApi, PerfilTagController).
+// mensagemIA = campo Mensagem da última análise; com regra confirmada vem em português (BACKLOG 43.G1).
+export interface TagVisaoCliente {
+    id: number;
+    clienteId: string;
+    tagName: string;
+    descricao: string | null;
+    criticidade: string | null;
+    equipamento: string | null;
+    processo: string | null;
+    status: string;
+    ultimoValor: number | null;
+    mensagemIA: string;
+    ultimaAnalise: string | null;
+    perfilTreinado: boolean;
+    monitoramentoIa: boolean;
+    impactos: string[] | string | null;
+    acoesRecomendadas: string[] | string | null;
+}
+
+// VITE_REGRAS_TAGS_FAKE=1: respostas montadas no navegador, sem nenhuma chamada à API, para as regras
+// e para a lista de Tags (as mesmas tags nas duas, com uma mensagem de exemplo por regra).
 // O módulo falso só é carregado (e só entra no build) com a variável ligada.
 export const regrasTagsModoFake = import.meta.env.VITE_REGRAS_TAGS_FAKE === "1";
 
@@ -84,6 +105,16 @@ export async function listarRegrasTags(clienteId: string): Promise<RegrasDaTag[]
     );
 
     // A rota sempre responde 200 com a lista (vazia sem regras): qualquer outro status é erro.
+    if (resposta.status === 200) return resposta.data;
+
+    const corpo = resposta.data as { erro?: string } | null;
+    throw new Error(corpo?.erro || `A API respondeu ${resposta.status}.`);
+}
+
+// GET /api/tags/visao-cliente (todos os clientes; quem chama filtra pelo da tela). Só lê.
+export async function listarTagsVisaoCliente(clienteId: string): Promise<TagVisaoCliente[]> {
+    const resposta = await requisitar<TagVisaoCliente[]>(clienteId, "get", "/tags/visao-cliente", undefined, fakeRegras);
+
     if (resposta.status === 200) return resposta.data;
 
     const corpo = resposta.data as { erro?: string } | null;

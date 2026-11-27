@@ -38,8 +38,9 @@ import TagTrendChart from "../../components/TagTrendChart/TagTrendChart";
 import { api } from "../../services/api";
 import { useCliente } from "../../contexts/ClienteContext";
 import RegrasTag from "../../components/RegrasTag/RegrasTag";
-import { listarRegrasTags } from "../../services/regrasTags";
-import type { RegrasDaTag } from "../../services/regrasTags";
+import { listarRegrasTags, listarTagsVisaoCliente } from "../../services/regrasTags";
+import type { RegrasDaTag, TagVisaoCliente } from "../../services/regrasTags";
+import MensagemIA from "../../components/MensagemIA/MensagemIA";
 import { mensagemDeErro } from "../../services/treinoPerfil";
 import Ajuda from "../Configuracao/TreinoPerfil/Ajuda";
 
@@ -47,23 +48,6 @@ const AJUDA_REGRAS =
     "Regras cadastradas para esta tag, só para consulta. \"Cadastrada, desligada\": a regra existe, " +
     "mas está desligada para o cliente e não gera alerta.";
 
-interface TagCliente {
-    id: number;
-    clienteId: string;
-    tagName: string;
-    descricao: string | null;
-    criticidade: string | null;
-    equipamento: string | null;
-    processo: string | null;
-    status: string;
-    ultimoValor: number | null;
-    mensagemIA: string;
-    ultimaAnalise: string | null;
-    perfilTreinado: boolean;
-    monitoramentoIa: boolean;
-    impactos: string[] | string | null;
-    acoesRecomendadas: string[] | string | null;
-}
 
 interface TendenciaTag {
     tagName: string;
@@ -82,15 +66,15 @@ interface TendenciaTag {
 }
 
 // Tendências guardadas por cliente + tag (o mesmo nome pode existir em dois clientes).
-function chaveTag(tag: TagCliente) {
+function chaveTag(tag: TagVisaoCliente) {
     return `${tag.clienteId}|${tag.tagName}`;
 }
 
 function Tags() {
-    const [tags, setTags] = useState<TagCliente[]>([]);
+    const [tags, setTags] = useState<TagVisaoCliente[]>([]);
     const [tagAberta, setTagAberta] = useState<number | null>(null);
     const [dialogAberto, setDialogAberto] = useState(false);
-    const [tagSelecionada, setTagSelecionada] = useState<TagCliente | null>(null);
+    const [tagSelecionada, setTagSelecionada] = useState<TagVisaoCliente | null>(null);
     const [tendencias, setTendencias] = useState<Record<string, TendenciaTag>>({});
     const [carregandoTendencia, setCarregandoTendencia] = useState<string | null>(null);
     const [versaoLista, setVersaoLista] = useState(0);
@@ -125,10 +109,10 @@ function Tags() {
     }
 
     useEffect(() => {
-        api.get("/tags/visao-cliente")
-            .then((response) => setTags(response.data))
+        listarTagsVisaoCliente(clienteId)
+            .then(setTags)
             .catch((error) => console.error("Erro ao buscar tags:", error));
-    }, [versaoLista]);
+    }, [clienteId, versaoLista]);
 
     // visao-cliente devolve todos os clientes: fica só o do useCliente().
     const tagsDoCliente = tags.filter((tag) => tag.clienteId.toUpperCase() === clienteId.toUpperCase());
@@ -143,7 +127,7 @@ function Tags() {
         return Number(valor).toFixed(2);
     }
 
-    function alternarTag(tag: TagCliente) {
+    function alternarTag(tag: TagVisaoCliente) {
         setTagAberta((atual) => (atual === tag.id ? null : tag.id));
 
         const chave = chaveTag(tag);
@@ -169,7 +153,7 @@ function Tags() {
         }
     }
 
-    function abrirContexto(tag: TagCliente) {
+    function abrirContexto(tag: TagVisaoCliente) {
         setTagSelecionada(tag);
         setDialogAberto(true);
     }
@@ -328,8 +312,8 @@ function Tags() {
                                                             sx={{
                                                                 display: "grid",
                                                                 gridTemplateColumns: {
-                                                                    xs: "1fr",
-                                                                    md: "1fr 1fr",
+                                                                    xs: "minmax(0, 1fr)",
+                                                                    md: "repeat(2, minmax(0, 1fr))",
                                                                 },
                                                                 gap: 2,
                                                             }}
@@ -382,9 +366,7 @@ function Tags() {
                                                                     Diagnóstico da IA
                                                                 </Box>
 
-                                                                <Typography color="text.secondary">
-                                                                    {tag.mensagemIA}
-                                                                </Typography>
+                                                                <MensagemIA mensagem={tag.mensagemIA} />
                                                             </Box>
 
                                                             <Box sx={detailBoxStyle}>
