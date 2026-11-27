@@ -19,6 +19,7 @@ import {
 } from "@mui/material";
 
 import { api } from "../../services/api";
+import NomeTag from "../NomeTag/NomeTag";
 import { mensagemDeErro } from "../../services/treinoPerfil";
 
 interface TagContextoDialogProps {
@@ -232,7 +233,7 @@ function FormularioContexto({ clienteId, tagName, onClose, onSuccess }: Formular
 
             <DialogContent>
                 <Typography color="text.secondary" sx={{ mb: 3 }}>
-                    {tagName}
+                    <NomeTag tag={tagName} />
                 </Typography>
 
                 {carga === "carregando" && (

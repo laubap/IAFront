@@ -12,6 +12,7 @@ import type { ResultadoVoltar } from "../TreinoPerfil/VoltarAnterior";
 import VoltarAnteriorDialog, { AvisoResultadoVoltar, BotaoVoltar } from "../TreinoPerfil/VoltarAnterior";
 import { contaEmTexto, lerPares, r2EmTexto } from "./formatarRelacao";
 import { condicaoEmTextoRotulada } from "../../../utils/rotulosEstado";
+import { tagCurta } from "../../../utils/nomeTag";
 import { AJUDA_GRAVACAO, origemEmTexto, TEXTO_TRAVA_RELACAO, TEXTOS_VOLTAR_RELACAO } from "./textosGravacao";
 
 export type ResultadoAtivacao =
@@ -46,7 +47,7 @@ function textoDialogoAtivacao(relacao: RelacaoTag, ativar: boolean): string {
         return `A relação ${relacao.nome} já está ${situacao}: confirmar não muda nada.`;
     }
     return ativar
-        ? `A IA volta a usar a relação ${relacao.nome} na tag ${relacao.tagName}.`
+        ? `A IA volta a usar a relação ${relacao.nome} na tag ${tagCurta(relacao.tagName)}.`
         : `A relação ${relacao.nome} fica guardada, mas a IA deixa de usá-la. Dá para ativar de novo depois.`;
 }
 

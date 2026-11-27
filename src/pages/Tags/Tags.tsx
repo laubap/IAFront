@@ -41,6 +41,8 @@ import RegrasTag from "../../components/RegrasTag/RegrasTag";
 import { listarRegrasTags, listarTagsVisaoCliente } from "../../services/regrasTags";
 import type { RegrasDaTag, TagVisaoCliente } from "../../services/regrasTags";
 import MensagemIA from "../../components/MensagemIA/MensagemIA";
+import NomeTag from "../../components/NomeTag/NomeTag";
+import { tagCurta } from "../../utils/nomeTag";
 import { mensagemDeErro } from "../../services/treinoPerfil";
 import Ajuda from "../Configuracao/TreinoPerfil/Ajuda";
 
@@ -273,7 +275,7 @@ function Tags() {
 
                                             <TableCell>
                                                 <Typography sx={{ fontWeight: 700 }}>
-                                                    {tag.tagName}
+                                                    <NomeTag tag={tag.tagName} />
                                                 </Typography>
                                                 <Typography color="text.secondary" sx={{ fontSize: 13 }}>
                                                     {tag.descricao ?? tag.clienteId}
@@ -366,7 +368,7 @@ function Tags() {
                                                                     Diagnóstico da IA
                                                                 </Box>
 
-                                                                <MensagemIA mensagem={tag.mensagemIA} />
+                                                                <MensagemIA mensagem={tag.mensagemIA} clienteId={tag.clienteId} />
                                                             </Box>
 
                                                             <Box sx={detailBoxStyle}>
@@ -523,7 +525,7 @@ function Tags() {
                     tagName={tagSelecionada.tagName}
                     onSuccess={() => {
                         setDialogAberto(false);
-                        setAvisoContexto(`Contexto da tag ${tagSelecionada.tagName} salvo.`);
+                        setAvisoContexto(`Contexto da tag ${tagCurta(tagSelecionada.tagName)} salvo.`);
                         setVersaoLista((versao) => versao + 1);
                     }}
                 />

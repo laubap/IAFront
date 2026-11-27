@@ -1,6 +1,7 @@
 import { numeroSimples } from "../TreinoPerfil/faixaNormal";
 import type { ResultadoAplicar } from "../TreinoPerfil/PassoAplicar";
 import PassoAplicar from "../TreinoPerfil/PassoAplicar";
+import NomeTag from "../../../components/NomeTag/NomeTag";
 import { r2EmTexto } from "./formatarRelacao";
 import { FRASE_APLICAR_LIGA, TEXTO_TRAVA_RELACAO, TEXTOS_APLICAR_RELACAO } from "./textosGravacao";
 import type { PreviaPronta } from "./tipos";
@@ -39,7 +40,11 @@ function PassoAplicarRelacao({
         <PassoAplicar
             resumo={
                 <>
-                    Ao aplicar, a relação <b>{nome}</b> passa a valer para a tag <b>{candidato.tagPrevista}</b> com
+                    Ao aplicar, a relação <b>{nome}</b> passa a valer para a tag{" "}
+                    <b>
+                        <NomeTag tag={candidato.tagPrevista} />
+                    </b>{" "}
+                    com
                     tolerância <b>± {tolerancia}</b>
                     {previa.atual ? ` (hoje: ± ${numeroSimples(previa.atual.toleranciaDesvio)})` : ""}.{" "}
                     <b>{FRASE_APLICAR_LIGA}</b>
@@ -47,7 +52,11 @@ function PassoAplicarRelacao({
             }
             resumoConfirmacao={
                 <>
-                    A relação <b>{nome}</b> passará a valer para a tag <b>{candidato.tagPrevista}</b>, com
+                    A relação <b>{nome}</b> passará a valer para a tag{" "}
+                    <b>
+                        <NomeTag tag={candidato.tagPrevista} />
+                    </b>
+                    , com
                     tolerância ± {tolerancia} e R² {r2EmTexto(candidato.r2)}. <b>{FRASE_APLICAR_LIGA}</b> Se a
                     detecção por relação estiver ligada para este cliente, ela passa a avisar a partir da próxima
                     avaliação.

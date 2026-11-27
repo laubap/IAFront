@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import { Alert, Box, Button, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
 
+import NomeTag from "../../../components/NomeTag/NomeTag";
 import TagTrendChart from "../../../components/TagTrendChart/TagTrendChart";
+import { tagCurta } from "../../../utils/nomeTag";
 import type { CandidatoRelacao, SimulacaoRelacao, TagEstadoCadastrada } from "../../../services/relacoesTags";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import { AvisosSimulacao, AvisosTecnicos } from "../TreinoPerfil/AvisosSimulacao";
@@ -149,7 +151,7 @@ function PreviaRelacao({
                 <Typography sx={{ fontFamily: "monospace", fontSize: 17, color: "text.primary" }}>{conta}</Typography>
                 <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
                     Se a diferença média entre o medido e o estimado passar de <b>{textoTolerancia}</b> por{" "}
-                    {candidato.persistenciaMinutos} minutos seguidos, a IA avisa na tag {candidato.tagPrevista}.
+                    {candidato.persistenciaMinutos} minutos seguidos, a IA avisa na tag <NomeTag tag={candidato.tagPrevista} />.
                 </Typography>
             </Box>
 
@@ -199,7 +201,7 @@ function PreviaRelacao({
                     altura={300}
                     mostrarData={variosDias}
                     unidade={unidade}
-                    rotuloLinha={`Medido (${candidato.tagPrevista})`}
+                    rotuloLinha={`Medido (${tagCurta(candidato.tagPrevista)})`}
                     segundaLinha={{ rotulo: "Estimado pela conta", cor: COR_PREVISTO, tracejada: true }}
                     dominioY={["auto", "auto"]}
                 />
@@ -282,7 +284,7 @@ function PreviaRelacao({
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                     <Typography variant="body2">
                         Intercepto {formatarNumero(candidato.intercepto)}; coeficientes{" "}
-                        {candidato.coeficientes.map((c) => `${c.tag} = ${formatarNumero(c.coeficiente)}`).join(", ")}.
+                        {candidato.coeficientes.map((c) => `${tagCurta(c.tag)} = ${formatarNumero(c.coeficiente)}`).join(", ")}.
                         σ de 1 minuto {formatarNumero(candidato.sigma1Minuto)}; σ da janela{" "}
                         {formatarNumero(candidato.sigmaJanela)}; tolerância ={" "}
                         {formatarNumero(candidato.multiplicador)} × σ da janela = {formatarNumero(tolerancia)}.

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Box, Button, Typography } from "@mui/material";
 
 import type { SimulacaoRelacao, TagEstadoCadastrada } from "../../../services/relacoesTags";
@@ -18,7 +19,8 @@ import { AJUDA } from "./textosAjuda";
 import { AJUDA_GRAVACAO } from "./textosGravacao";
 import type { Etapa, Modo, PreviaPronta } from "./tipos";
 import type { ItemCondicao } from "./validarRelacao";
-import { lerValor, tagCurta } from "./validarRelacao";
+import { lerValor } from "./validarRelacao";
+import NomeTag from "../../../components/NomeTag/NomeTag";
 
 export interface PassosRelacaoProps {
     clienteId: string;
@@ -125,7 +127,7 @@ function PassosRelacao(props: PassosRelacaoProps) {
                     resumo={
                         <>
                             <Box component="span" sx={{ color: "text.primary", fontWeight: 600 }}>
-                                {props.prevista}
+                                <NomeTag tag={props.prevista} />
                             </Box>{" "}
                             · nome: {props.nome}
                         </>
@@ -156,7 +158,14 @@ function PassosRelacao(props: PassosRelacaoProps) {
                         <>
                             entradas:{" "}
                             <Box component="span" sx={{ color: "text.primary" }}>
-                                {props.entradas.map(tagCurta).join(", ") || "—"}
+                                {props.entradas.length === 0
+                                    ? "—"
+                                    : props.entradas.map((tag, indice) => (
+                                          <Fragment key={tag}>
+                                              {indice > 0 && ", "}
+                                              <NomeTag tag={tag} />
+                                          </Fragment>
+                                      ))}
                             </Box>{" "}
                             · condição: {resumoCondicao}
                         </>

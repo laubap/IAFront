@@ -13,6 +13,7 @@ import {
     TableHead,
     TableRow,
     TextField,
+    Tooltip,
     Typography,
 } from "@mui/material";
 
@@ -212,7 +213,9 @@ function SeletorCondicao({
                                         }
                                         label={
                                             <span>
-                                                {rotuloTagEstado(item.tag, tagsEstado)}
+                                                <Tooltip title={item.tag}>
+                                                    <span>{rotuloTagEstado(item.tag, tagsEstado)}</span>
+                                                </Tooltip>
                                                 {!item.equipamento && item.regime && (
                                                     <Typography
                                                         component="span"
@@ -289,7 +292,9 @@ function SeletorCondicao({
                                     <TableRow>
                                         {estados.tags.map((tag) => (
                                             <TableCell key={tag} sx={{ color: "text.secondary" }}>
-                                                {rotuloTagEstado(tag, tagsEstado)}
+                                                <Tooltip title={tag}>
+                                                    <span>{rotuloTagEstado(tag, tagsEstado)}</span>
+                                                </Tooltip>
                                             </TableCell>
                                         ))}
                                         <TableCell align="right" sx={{ color: "text.secondary" }}>

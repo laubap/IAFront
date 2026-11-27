@@ -1,4 +1,5 @@
 import type { TagEstadoCadastrada, ValorEstado } from "../../../services/relacoesTags";
+import { tagCurta } from "../../../utils/nomeTag";
 import { estadoEmTexto, nomeDoEstado } from "../../../utils/rotulosEstado";
 
 // Regras checadas já na tela, antes de chamar a API (a API confere de novo e bloqueia).
@@ -12,12 +13,6 @@ export interface ItemCondicao {
 }
 
 const igual = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
-
-// "PK2.TAG25" → "TAG25" (só para nomes e textos curtos).
-export function tagCurta(tag: string): string {
-    const partes = tag.trim().split(".");
-    return partes[partes.length - 1];
-}
 
 // Aceita vírgula decimal. null = inválido.
 export function lerValor(texto: string): number | null {
@@ -49,23 +44,23 @@ export function problemasDoPasso2(prevista: string, entradas: string[], condicao
         problemas.push(`Use no máximo ${ENTRADAS_MAXIMAS} entradas (hoje são ${entradas.length}).`);
     }
     if (entradas.some((tag) => igual(tag, prevista))) {
-        problemas.push(`A tag prevista (${prevista}) não pode ser entrada.`);
+        problemas.push(`A tag prevista (${tagCurta(prevista)}) não pode ser entrada.`);
     }
     if (condicao.some((item) => igual(item.tag, prevista))) {
-        problemas.push(`A tag prevista (${prevista}) não pode fazer parte da condição.`);
+        problemas.push(`A tag prevista (${tagCurta(prevista)}) não pode fazer parte da condição.`);
     }
 
     const vistas = new Set<string>();
     for (const tag of [...entradas, ...condicao.map((item) => item.tag)]) {
         const chave = tag.trim().toUpperCase();
         if (vistas.has(chave)) {
-            problemas.push(`${tag} aparece mais de uma vez (nas entradas ou na condição).`);
+            problemas.push(`${tagCurta(tag)} aparece mais de uma vez (nas entradas ou na condição).`);
         }
         vistas.add(chave);
     }
 
     for (const item of condicao) {
-        if (lerValor(item.valor) === null) problemas.push(`Informe um número para ${item.tag} na condição.`);
+        if (lerValor(item.valor) === null) problemas.push(`Informe um número para ${tagCurta(item.tag)} na condição.`);
     }
 
     return [...new Set(problemas)];

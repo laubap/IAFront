@@ -1,5 +1,7 @@
 import { Alert, Autocomplete, Box, Button, TextField, Typography } from "@mui/material";
 
+import NomeTag from "../../../components/NomeTag/NomeTag";
+
 interface PassoTagPrevistaProps {
     prevista: string;
     // Ao recalibrar, a tag prevista não muda (a API bloqueia relacao_de_outra_tag).
@@ -38,7 +40,9 @@ function PassoTagPrevista({
                     <Typography variant="body2" sx={{ color: "text.secondary" }}>
                         Tag prevista
                     </Typography>
-                    <Typography sx={{ fontWeight: 600 }}>{prevista}</Typography>
+                    <Typography sx={{ fontWeight: 600 }}>
+                        <NomeTag tag={prevista} />
+                    </Typography>
                     <Typography variant="caption" sx={{ color: "text.secondary" }}>
                         Fixa ao recalibrar. Para outra tag, crie uma relação nova.
                     </Typography>

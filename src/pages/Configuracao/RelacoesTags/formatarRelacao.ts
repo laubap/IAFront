@@ -1,6 +1,7 @@
 // Leitura das colunas de texto da relação para a tela. Formatos da IAApi:
 // Entradas "tag=coeficiente;..." e CondicaoEstado "tag=valor;..." (nula = qualquer estado).
 // lerPares fica em utils (também serve ao balanço de massa); reexportado aqui para a tela.
+import { tagCurta } from "../../../utils/nomeTag";
 import { lerPares } from "../../../utils/paresTagNumero";
 import type { ParTagNumero } from "../../../utils/paresTagNumero";
 
@@ -18,7 +19,7 @@ export function condicaoEmTexto(condicao: string | null | undefined): string {
     if (pares.length === 0) return "qualquer estado";
 
     return pares
-        .map(({ tag, numero }) => `${tag} = ${Number.isFinite(numero) ? numero.toLocaleString("pt-BR") : "?"}`)
+        .map(({ tag, numero }) => `${tagCurta(tag)} = ${Number.isFinite(numero) ? numero.toLocaleString("pt-BR") : "?"}`)
         .join(" · ");
 }
 
@@ -34,10 +35,9 @@ function numeroCurto(valor: number): string {
 
 // "TAG25 ≈ 4,1 + 0,82 × TAG33 − 0,37 × TAG24" (tags sem o prefixo do cliente).
 export function contaEmTexto(prevista: string, intercepto: number, coeficientes: ParTagNumero[]): string {
-    const curta = (tag: string) => tag.split(".").pop() ?? tag;
-    let texto = `${curta(prevista)} ≈ ${numeroCurto(intercepto)}`;
+    let texto = `${tagCurta(prevista)} ≈ ${numeroCurto(intercepto)}`;
     for (const { tag, numero } of coeficientes) {
-        texto += ` ${numero < 0 ? "−" : "+"} ${numeroCurto(Math.abs(numero))} × ${curta(tag)}`;
+        texto += ` ${numero < 0 ? "−" : "+"} ${numeroCurto(Math.abs(numero))} × ${tagCurta(tag)}`;
     }
     return texto;
 }

@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 
 import type { RelacaoTagResumo, TagEstadoCadastrada } from "../../../services/relacoesTags";
+import NomeTag, { ChipNomeTag } from "../../../components/NomeTag/NomeTag";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
 import { lerPares, r2EmTexto, tagsDasEntradas } from "./formatarRelacao";
@@ -119,11 +120,13 @@ function ListaRelacoes({
                             <TableCell sx={{ minWidth: 150 }}>
                                 <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{relacao.nome}</Typography>
                             </TableCell>
-                            <TableCell sx={{ whiteSpace: "nowrap" }}>{relacao.tagPrevista}</TableCell>
+                            <TableCell sx={{ whiteSpace: "nowrap" }}>
+                                <NomeTag tag={relacao.tagPrevista} />
+                            </TableCell>
                             <TableCell>
                                 <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
                                     {tagsDasEntradas(relacao.entradas).map((tag) => (
-                                        <Chip key={tag} size="small" variant="outlined" label={tag} />
+                                        <ChipNomeTag key={tag} tag={tag} size="small" variant="outlined" />
                                     ))}
                                 </Box>
                             </TableCell>

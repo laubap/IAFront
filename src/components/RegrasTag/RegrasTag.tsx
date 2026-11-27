@@ -1,7 +1,9 @@
+import { Fragment } from "react";
 import type { ReactNode } from "react";
 import { Box, Chip, Typography } from "@mui/material";
 
 import Ajuda from "../../pages/Configuracao/TreinoPerfil/Ajuda";
+import NomeTag from "../NomeTag/NomeTag";
 import type { RegrasDaTag } from "../../services/regrasTags";
 import { lerPares } from "../../utils/paresTagNumero";
 import { numeroDoEstado, rotuloNaLista } from "../../utils/rotulosEstado";
@@ -29,7 +31,6 @@ const AJUDA = {
 };
 
 const numero = (valor: number) => valor.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
-const tagCurta = (tag: string) => tag.trim().split(".").pop() ?? tag;
 
 // "Falha (4)"; sem rótulo, só o número.
 function estadoComNumero(valor: number, rotulo: string | null): string {
@@ -193,18 +194,38 @@ function BalancoEmTexto({
     tagNivel: string | null;
 }) {
     const pares = lerPares(fluxos);
-    const entram = pares.filter((par) => par.numero > 0).map((par) => tagCurta(par.tag));
-    const saem = pares.filter((par) => par.numero < 0).map((par) => tagCurta(par.tag));
+    const entram = pares.filter((par) => par.numero > 0).map((par) => par.tag);
+    const saem = pares.filter((par) => par.numero < 0).map((par) => par.tag);
 
     return (
         <>
             <Typography variant="body2">
                 {papel === "nivel" ? "Esta tag é o nível do reservatório." : "Esta tag é uma das vazões do balanço."}
             </Typography>
-            {papel === "vazao" && tagNivel && <Typography variant="body2">Balanço de nível: {tagNivel}</Typography>}
+            {papel === "vazao" && tagNivel && (
+                <Typography variant="body2">
+                    Balanço de nível: <NomeTag tag={tagNivel} />
+                </Typography>
+            )}
             <Typography variant="body2">
-                Entra: {entram.length ? entram.join(", ") : "—"} · Sai: {saem.length ? saem.join(", ") : "—"}
+                Entra: <ListaTags tags={entram} /> · Sai: <ListaTags tags={saem} />
             </Typography>
+        </>
+    );
+}
+
+// "TAG26, TAG27" (cada uma com o nome completo na dica); vazia: "—".
+function ListaTags({ tags }: { tags: string[] }) {
+    if (tags.length === 0) return <>—</>;
+
+    return (
+        <>
+            {tags.map((tag, indice) => (
+                <Fragment key={tag}>
+                    {indice > 0 && ", "}
+                    <NomeTag tag={tag} />
+                </Fragment>
+            ))}
         </>
     );
 }

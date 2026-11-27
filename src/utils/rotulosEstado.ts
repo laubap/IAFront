@@ -1,4 +1,5 @@
 import type { RotuloEstado, TagEstadoCadastrada } from "../services/relacoesTags";
+import { tagCurta } from "./nomeTag";
 import { lerPares } from "./paresTagNumero";
 
 // Rótulos dos estados (BACKLOG 45.5 da IAApi): "Bomba B-01 = Operando" em vez de "TAG42 = 2".
@@ -20,11 +21,6 @@ export function numeroDoEstado(valor: number): string {
 }
 
 const igual = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
-
-function tagCurta(tag: string): string {
-    const partes = tag.trim().split(".");
-    return partes[partes.length - 1];
-}
 
 export function tagEstadoDe(
     tag: string,

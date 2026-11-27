@@ -1,4 +1,6 @@
-import { Autocomplete, Chip, TextField } from "@mui/material";
+import { Autocomplete, TextField } from "@mui/material";
+
+import { ChipNomeTag } from "../../../components/NomeTag/NomeTag";
 
 import { ENTRADAS_MAXIMAS } from "./validarRelacao";
 
@@ -30,13 +32,13 @@ function SeletorEntradas({ entradas, opcoes, prevista, desabilitado, aoMudar }: 
                     const { key, ...props } = getItemProps({ index: indice });
                     const problema = tag.trim().toUpperCase() === prevista.trim().toUpperCase();
                     return (
-                        <Chip
+                        <ChipNomeTag
                             key={key}
                             {...props}
+                            tag={tag}
                             size="small"
                             variant="outlined"
                             color={problema ? "error" : "default"}
-                            label={tag}
                         />
                     );
                 })
