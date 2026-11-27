@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import {
     Box,
     Button,
@@ -22,6 +22,8 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import FeedbackAnomaliaDialog from "../../components/FeedbackAnomaliaDialog/FeedbackAnomaliaDialog";
 import AnomaliaDiagnosticCard from "../../components/AnomaliaDiagnosticCard/AnomaliaDiagnosticCard";
+import NomeTag from "../../components/NomeTag/NomeTag";
+import { useCliente } from "../../contexts/ClienteContext";
 import { listarAnomalias } from "../../services/anomalias";
 import type { AnomaliaRegistrada } from "../../services/anomalias";
 
@@ -37,18 +39,25 @@ function Anomalias() {
     const [anomaliaSelecionada, setAnomaliaSelecionada] =
         useState<Anomalia | null>(null);
     const [mostrarDescartadas, setMostrarDescartadas] = useState(false);
+    const { clienteId } = useCliente();
 
-    useEffect(() => {
-        carregarAnomalias();
-    }, []);
-
-    function carregarAnomalias() {
-        listarAnomalias()
-            .then(setAnomalias)
+    // Só o cliente da tela: a API filtra por ?clienteId= e a tela confere de novo
+    // (sem diferença de maiúsculas; PK29 não entra no PK2).
+    const carregarAnomalias = useCallback(() => {
+        listarAnomalias(clienteId)
+            .then((lista) =>
+                setAnomalias(
+                    lista.filter((anomalia) => anomalia.clienteId.toUpperCase() === clienteId.toUpperCase())
+                )
+            )
             .catch((error) =>
                 console.error("Erro ao buscar anomalias:", error)
             );
-    }
+    }, [clienteId]);
+
+    useEffect(() => {
+        carregarAnomalias();
+    }, [carregarAnomalias]);
 
     const problematicas = anomalias.filter((anomalia) => {
         const risco = anomalia.classificacaoRisco?.toLowerCase();
@@ -190,14 +199,7 @@ function Anomalias() {
                                                     fontWeight: 700,
                                                 }}
                                             >
-                                                {anomalia.tagName}
-                                            </Typography>
-
-                                            <Typography
-                                                color="text.secondary"
-                                                sx={{ fontSize: 13 }}
-                                            >
-                                                {anomalia.clienteId}
+                                                <NomeTag tag={anomalia.tagName} />
                                             </Typography>
                                         </TableCell>
 
