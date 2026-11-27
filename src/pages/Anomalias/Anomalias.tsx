@@ -18,6 +18,7 @@ import {
 
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import VisibilityIcon from "@mui/icons-material/Visibility";
+import RefreshIcon from "@mui/icons-material/Refresh";
 
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import FeedbackAnomaliaDialog from "../../components/FeedbackAnomaliaDialog/FeedbackAnomaliaDialog";
@@ -30,6 +31,9 @@ import type { AnomaliaRegistrada } from "../../services/anomalias";
 // status: a rota GET /api/anomalias não devolve (fica sempre vazio).
 type Anomalia = AnomaliaRegistrada & { status?: number };
 
+// Atualização automática da lista (o sino do topo também consulta a cada 30 s).
+const ATUALIZAR_A_CADA_MS = 30_000;
+
 function Anomalias() {
     const [anomalias, setAnomalias] = useState<Anomalia[]>([]);
     const [diagnosticoAberto, setDiagnosticoAberto] = useState<number | null>(
@@ -40,24 +44,35 @@ function Anomalias() {
         useState<Anomalia | null>(null);
     const [mostrarDescartadas, setMostrarDescartadas] = useState(false);
     const { clienteId } = useCliente();
+    const [atualizadaEm, setAtualizadaEm] = useState<Date | null>(null);
+    const [atualizando, setAtualizando] = useState(false);
 
     // Só o cliente da tela: a API filtra por ?clienteId= e a tela confere de novo
     // (sem diferença de maiúsculas; PK29 não entra no PK2).
     const carregarAnomalias = useCallback(() => {
-        listarAnomalias(clienteId)
-            .then((lista) =>
+        return listarAnomalias(clienteId)
+            .then((lista) => {
                 setAnomalias(
                     lista.filter((anomalia) => anomalia.clienteId.toUpperCase() === clienteId.toUpperCase())
-                )
-            )
+                );
+                setAtualizadaEm(new Date());
+            })
             .catch((error) =>
                 console.error("Erro ao buscar anomalias:", error)
             );
     }, [clienteId]);
 
+    // Ao abrir e a cada 30 s: uma anomalia nova aparece sem recarregar a página.
     useEffect(() => {
         carregarAnomalias();
+        const intervalo = setInterval(carregarAnomalias, ATUALIZAR_A_CADA_MS);
+        return () => clearInterval(intervalo);
     }, [carregarAnomalias]);
+
+    function atualizarAgora() {
+        setAtualizando(true);
+        carregarAnomalias().finally(() => setAtualizando(false));
+    }
 
     const problematicas = anomalias.filter((anomalia) => {
         const risco = anomalia.classificacaoRisco?.toLowerCase();
@@ -148,9 +163,28 @@ function Anomalias() {
                 sx={{
                     display: "flex",
                     justifyContent: "flex-end",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 2,
                     mb: 2,
                 }}
             >
+                <Typography color="text.secondary" sx={{ fontSize: 13 }}>
+                    {atualizadaEm
+                        ? `Atualizada às ${atualizadaEm.toLocaleTimeString("pt-BR")} · atualiza sozinha a cada 30 s`
+                        : "Lendo as anomalias…"}
+                </Typography>
+
+                <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<RefreshIcon />}
+                    disabled={atualizando}
+                    onClick={atualizarAgora}
+                >
+                    Atualizar
+                </Button>
+
                 <FormControlLabel
                     control={
                         <Switch
