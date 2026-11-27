@@ -1,5 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import {
+    Alert,
     Box,
     Button,
     Card,
@@ -27,9 +29,9 @@ import NomeTag from "../../components/NomeTag/NomeTag";
 import { useCliente } from "../../contexts/ClienteContext";
 import { listarAnomalias } from "../../services/anomalias";
 import type { AnomaliaRegistrada } from "../../services/anomalias";
-import { agruparEpisodios, INTERVALO_EPISODIO_MIN } from "../../utils/episodiosAnomalia";
+import { agruparEpisodios, episodioDoAviso, INTERVALO_EPISODIO_MIN, lerAviso } from "../../utils/episodiosAnomalia";
 import { separarMensagem } from "../../utils/mensagemIA";
-import { textoComTagsCurtas } from "../../utils/nomeTag";
+import { tagCurta, textoComTagsCurtas } from "../../utils/nomeTag";
 
 // Sem status (Pendente/Confirmada/Descartada) nem "Mostrar descartadas": a rota GET /api/anomalias não
 // devolve o Status, então o chip ficava sempre "Pendente" e a chave não fazia nada. Voltam quando a
@@ -60,6 +62,16 @@ function periodoEmTexto(horas: number) {
     return curto.endsWith("dias") ? `últimos ${curto}` : `últimas ${curto}`;
 }
 
+// Aviso do sino fora do período selecionado: o menor período do seletor que inclui a leitura avisada
+// (1 min de folga). Dentro do período, ou mais antigo que todos, o período não muda.
+function periodoQueInclui(instante: number, atual: number): number {
+    const horasAtras = (Date.now() - instante) / 3_600_000 + 1 / 60;
+    if (horasAtras <= atual) return atual;
+    return PERIODOS_HORAS.find((opcao) => opcao >= horasAtras) ?? atual;
+}
+
+const idLinhaEpisodio = (chave: string) => `episodio-${chave}`;
+
 function Anomalias() {
     const [anomalias, setAnomalias] = useState<Anomalia[]>([]);
     // Chave do episódio com o diagnóstico aberto.
@@ -74,6 +86,20 @@ function Anomalias() {
     const [atualizando, setAtualizando] = useState(false);
     const [horas, setHoras] = useState(HORAS_PADRAO);
 
+    // Aviso do sino na URL (?tag=&leitura=, utils/episodiosAnomalia). Cada clique no sino é uma navegação
+    // nova (location.key), mesmo com a mesma URL: o episódio volta a ser procurado.
+    const location = useLocation();
+    const [parametros, setParametros] = useSearchParams();
+    const aviso = lerAviso(parametros);
+    // Navegação cujo aviso já ajustou o período / já foi procurado na lista.
+    const [avisoComPeriodo, setAvisoComPeriodo] = useState<string | null>(null);
+    const [avisoProcurado, setAvisoProcurado] = useState<string | null>(null);
+    const [episodioDestacado, setEpisodioDestacado] = useState<string | null>(null);
+    const [avisoAusente, setAvisoAusente] = useState(false);
+    // Para qual cliente, período e navegação a lista atual foi lida.
+    const [listaLidaPara, setListaLidaPara] = useState<string | null>(null);
+    const leituraAtual = `${clienteId}|${horas}|${location.key}`;
+
     // Só o cliente da tela: a API filtra por ?clienteId= e a tela confere de novo
     // (sem diferença de maiúsculas; PK29 não entra no PK2).
     const carregarAnomalias = useCallback(() => {
@@ -83,13 +109,29 @@ function Anomalias() {
                     lista.filter((anomalia) => anomalia.clienteId.toUpperCase() === clienteId.toUpperCase())
                 );
                 setAtualizadaEm(new Date());
+                setListaLidaPara(leituraAtual);
             })
             .catch((error) =>
                 console.error("Erro ao buscar anomalias:", error)
             );
-    }, [clienteId, horas]);
+    }, [clienteId, horas, leituraAtual]);
 
-    // Ao abrir e a cada 30 s: uma anomalia nova aparece sem recarregar a página.
+    // Aviso novo do sino: troca o período, se a leitura avisada estiver fora dele (antes da leitura da lista).
+    if (aviso && avisoComPeriodo !== location.key) {
+        setAvisoComPeriodo(location.key);
+        setHoras(periodoQueInclui(aviso.instante, horas));
+        setEpisodioDestacado(null);
+        setAvisoAusente(false);
+    }
+
+    // Sem aviso na URL (menu, ou o aviso de ausente fechado): nada destacado.
+    if (!aviso && (episodioDestacado !== null || avisoAusente)) {
+        setEpisodioDestacado(null);
+        setAvisoAusente(false);
+    }
+
+    // Ao abrir, a cada 30 s e a cada aviso do sino (leituraAtual inclui a navegação): uma anomalia nova
+    // aparece sem recarregar a página.
     useEffect(() => {
         carregarAnomalias();
         const intervalo = setInterval(carregarAnomalias, ATUALIZAR_A_CADA_MS);
@@ -115,6 +157,35 @@ function Anomalias() {
 
     // Leituras seguidas da mesma tag viram um episódio (utils/episodiosAnomalia).
     const episodios = agruparEpisodios(problematicas);
+
+    // Lista lida já com o período do aviso: abre e destaca o episódio dele, ou avisa que sumiu.
+    if (aviso && avisoComPeriodo === location.key && avisoProcurado !== location.key && listaLidaPara === leituraAtual) {
+        setAvisoProcurado(location.key);
+        const episodio = episodioDoAviso(episodios, aviso);
+        if (episodio) {
+            setDiagnosticoAberto(episodio.chave);
+            setEpisodioDestacado(episodio.chave);
+        } else {
+            // A lista normal, sem diagnóstico aberto de um aviso anterior.
+            setDiagnosticoAberto(null);
+            setAvisoAusente(true);
+        }
+    }
+
+    // Leva o episódio destacado para a vista (a barra do topo é fixa: scrollMarginTop na linha). De novo
+    // depois que os diagnósticos terminam de abrir/fechar: um que fecha acima empurraria a linha para cima.
+    useEffect(() => {
+        if (!episodioDestacado) return;
+        const rolar = () =>
+            document.getElementById(idLinhaEpisodio(episodioDestacado))?.scrollIntoView({ behavior: "smooth", block: "start" });
+        rolar();
+        const depoisDaAnimacao = setTimeout(rolar, 700);
+        return () => clearTimeout(depoisDaAnimacao);
+    }, [episodioDestacado]);
+
+    function fecharAvisoAusente() {
+        setParametros({}, { replace: true });
+    }
 
     // Referência de "agora": o horário da última leitura da lista (atualiza a cada 30 s).
     const referencia = atualizadaEm?.getTime() ?? null;
@@ -241,6 +312,15 @@ function Anomalias() {
                 </Box>
             </Box>
 
+            {avisoAusente && aviso && (
+                <Alert severity="info" variant="outlined" onClose={fecharAvisoAusente} sx={{ mb: 2 }}>
+                    Este alerta não está mais na lista.
+                    <Typography component="span" color="text.secondary" sx={{ fontSize: 13, ml: 1 }}>
+                        ({tagCurta(aviso.tag)}, leitura de {formatarHora(aviso.leitura)})
+                    </Typography>
+                </Alert>
+            )}
+
             <Card
                 sx={{
                     backgroundColor: "#1F2937",
@@ -268,10 +348,21 @@ function Anomalias() {
                                 const anomalia = episodio.maisRecente;
                                 const { texto, acoes } = resumoMensagem(anomalia);
                                 const andamento = emAndamento(episodio.fim);
+                                const destacado = episodio.chave === episodioDestacado;
 
                                 return (
                                     <Fragment key={episodio.chave}>
-                                        <TableRow hover>
+                                        <TableRow
+                                            hover
+                                            id={idLinhaEpisodio(episodio.chave)}
+                                            sx={{
+                                                scrollMarginTop: 96,
+                                                ...(destacado && {
+                                                    backgroundColor: "rgba(37, 99, 235, 0.16)",
+                                                    boxShadow: "inset 4px 0 0 #60A5FA",
+                                                }),
+                                            }}
+                                        >
                                             <TableCell sx={{ whiteSpace: "nowrap" }}>
                                                 <Typography sx={{ fontWeight: 700 }}>
                                                     <NomeTag tag={anomalia.tagName} />

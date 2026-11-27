@@ -17,9 +17,13 @@
 // Outros clientes (só aparecem sem ?clienteId=): PK7.TAG7 anômala há 25–10 min; PK29.TAG1 há 8–6 min
 // (PK29 começa com "PK2": não pode entrar no PK2).
 // Feedback: nenhum registrado. ?desde= (hora local, sem fuso) filtra como a IAApi (>=).
+// GET /api/notificacoes (sino): o mesmo contrato da IAApi (todos os clientes, até 10, o mais recente
+// primeiro), mas com um aviso por episódio (a leitura mais recente de cada um) em vez das 10 últimas
+// leituras, para o sino ter avisos antigos também (TAG30 de 8 h atrás, TAG42 de 26 h atrás).
 
 import type { Metodo, Resposta } from "./treinoPerfil";
-import type { AnomaliaRegistrada, PontoHistorico } from "./anomalias";
+import type { AnomaliaRegistrada, NotificacaoAnomalia, PontoHistorico } from "./anomalias";
+import { agruparEpisodios } from "../utils/episodiosAnomalia";
 
 const ATRASO_MS = 400;
 const MINUTO = 60_000;
@@ -196,6 +200,27 @@ function anomalias(clienteDaTela: string, clienteFiltro: string | null, desde: s
         .sort((a, b) => b.dataDeteccao.localeCompare(a.dataDeteccao) || b.id - a.id);
 }
 
+// Mesmo filtro da IAApi (anomalia ou risco alto/crítico); uma por episódio, até 10.
+function notificacoes(clienteDaTela: string): NotificacaoAnomalia[] {
+    const avisaveis = anomalias(clienteDaTela, null, null).filter((a) => {
+        const risco = a.classificacaoRisco?.toLowerCase();
+        return a.ehAnomalia || risco === "alto" || risco === "critico" || risco === "crítico";
+    });
+
+    return agruparEpisodios(avisaveis)
+        .slice(0, 10)
+        .map(({ maisRecente: a }) => ({
+            id: a.id,
+            titulo: a.ehAnomalia ? "Anomalia detectada" : "Risco elevado",
+            mensagem: a.mensagem,
+            tagName: a.tagName,
+            valor: a.valor,
+            score: a.score,
+            risco: a.classificacaoRisco,
+            data: a.dataDeteccao,
+        }));
+}
+
 // Um ponto por minuto nas últimas `horas` (no máximo 6), coerente com as leituras acima.
 function historico(tagName: string, horas: number): PontoHistorico[] {
     const agora = agoraNoMinuto();
@@ -232,6 +257,10 @@ export async function responderFake(
     if (metodo === "get" && partes.length === 1 && partes[0] === "anomalias") {
         const { searchParams } = endereco;
         return { status: 200, data: anomalias(cliente, searchParams.get("clienteId"), searchParams.get("desde")) };
+    }
+
+    if (metodo === "get" && partes.length === 1 && partes[0] === "notificacoes") {
+        return { status: 200, data: notificacoes(cliente) };
     }
 
     if (metodo === "get" && partes.length === 3 && partes[0] === "anomalias" && partes[2] === "feedback") {

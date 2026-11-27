@@ -5,6 +5,7 @@ import { requisitar } from "./treinoPerfil";
 //   GET /api/anomalias                         (AnomaliaController.Listar; aceita ?clienteId=)
 //   GET /api/anomalias/{id}/feedback           (FeedbackAnomaliaController)
 //   GET /api/tags/historico/{clienteId}/{tag}  (TagHistoricoController; ?horas= a partir de agora)
+//   GET /api/notificacoes                      (NotificacoesController; o sino do topo)
 // Registrar feedback (FeedbackAnomaliaDialog) GRAVA e continua indo direto à API.
 
 export interface FeedbackSemelhante {
@@ -45,12 +46,25 @@ export interface FeedbackAnomalia {
     dataRegistro: string;
 }
 
+// Aviso do sino (NotificacoesController: as 10 leituras mais recentes com anomalia ou risco alto/crítico,
+// de todos os clientes). id = id da leitura; data = DataDeteccao.
+export interface NotificacaoAnomalia {
+    id: number;
+    titulo: string;
+    mensagem: string;
+    tagName: string;
+    valor: number;
+    score: number;
+    risco: string | null;
+    data: string;
+}
+
 export interface PontoHistorico {
     dataHora: string;
     valor: number;
 }
 
-// VITE_ANOMALIAS_FAKE=1: respostas montadas no navegador, sem nenhuma chamada à API, para essas três
+// VITE_ANOMALIAS_FAKE=1: respostas montadas no navegador, sem nenhuma chamada à API, para essas quatro
 // leituras. O módulo falso só é carregado (e só entra no build) com a variável ligada.
 export const anomaliasModoFake = import.meta.env.VITE_ANOMALIAS_FAKE === "1";
 
@@ -82,6 +96,11 @@ export async function listarAnomalias(clienteId?: string, desde?: Date): Promise
     const consulta = parametros.toString();
     const url = consulta ? `/anomalias?${consulta}` : "/anomalias";
     return dadosOuErro(await requisitar<AnomaliaRegistrada[]>(clienteId ?? "", "get", url, undefined, fakeAnomalias));
+}
+
+// GET /api/notificacoes (o sino do topo).
+export async function listarNotificacoes(): Promise<NotificacaoAnomalia[]> {
+    return dadosOuErro(await requisitar<NotificacaoAnomalia[]>("", "get", "/notificacoes", undefined, fakeAnomalias));
 }
 
 export async function listarFeedbacksAnomalia(anomaliaId: number): Promise<FeedbackAnomalia[]> {

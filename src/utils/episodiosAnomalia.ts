@@ -78,3 +78,45 @@ export function agruparEpisodios<T extends LeituraBase>(
         (a, b) => new Date(b.fim).getTime() - new Date(a.fim).getTime() || new Date(b.inicio).getTime() - new Date(a.inicio).getTime()
     );
 }
+
+// Link do sino para o episódio de um aviso: /anomalias?tag=<tag>&leitura=<DataDeteccao>&id=<id da leitura>.
+// O aviso (GET /api/notificacoes) é uma leitura, sem o início do episódio; a tela procura o episódio
+// que tem essa leitura (pelo id; sem ele, o da mesma tag que contém o horário). O horário também escolhe
+// o período. Na URL, para valer também ao recarregar a página.
+export interface AvisoAnomalia {
+    tag: string;
+    leitura: string;
+    instante: number;
+    id: number | null;
+}
+
+export function enderecoDoAviso(tag: string, leitura: string, id: number): string {
+    return `/anomalias?${new URLSearchParams({ tag, leitura, id: String(id) })}`;
+}
+
+export function lerAviso(parametros: URLSearchParams): AvisoAnomalia | null {
+    const tag = parametros.get("tag")?.trim();
+    const leitura = parametros.get("leitura")?.trim();
+    if (!tag || !leitura) return null;
+
+    const instante = new Date(leitura).getTime();
+    const id = Number(parametros.get("id"));
+    return Number.isNaN(instante) ? null : { tag, leitura, instante, id: Number.isInteger(id) && id > 0 ? id : null };
+}
+
+export function episodioDoAviso<T extends LeituraBase>(
+    episodios: EpisodioAnomalia<T>[],
+    aviso: AvisoAnomalia
+): EpisodioAnomalia<T> | undefined {
+    const tag = aviso.tag.toUpperCase();
+    const daTag = episodios.filter((episodio) => episodio.maisRecente.tagName.toUpperCase() === tag);
+
+    return (
+        (aviso.id !== null ? daTag.find((episodio) => episodio.leituras.some((l) => l.id === aviso.id)) : undefined) ??
+        daTag.find(
+            (episodio) =>
+                new Date(episodio.inicio).getTime() <= aviso.instante &&
+                aviso.instante <= new Date(episodio.fim).getTime()
+        )
+    );
+}

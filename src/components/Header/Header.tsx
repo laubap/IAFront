@@ -20,19 +20,12 @@ import SmartToyIcon from "@mui/icons-material/SmartToy";
 import CircleIcon from "@mui/icons-material/Circle";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 
-import { api } from "../../services/api";
 import { useCliente } from "../../contexts/ClienteContext";
+import { listarNotificacoes } from "../../services/anomalias";
+import type { NotificacaoAnomalia } from "../../services/anomalias";
+import { enderecoDoAviso } from "../../utils/episodiosAnomalia";
 
-interface Notificacao {
-    id: number;
-    titulo: string;
-    mensagem: string;
-    tagName: string;
-    valor: number;
-    score: number;
-    risco: string | null;
-    data: string;
-}
+type Notificacao = NotificacaoAnomalia;
 
 function Header() {
     const [dataHora, setDataHora] = useState(new Date());
@@ -65,9 +58,9 @@ function Header() {
     }, []);
 
     function buscarNotificacoes() {
-        api.get("/notificacoes")
-            .then((response) => {
-                const novasNotificacoes: Notificacao[] = response.data;
+        // GET /api/notificacoes (services/anomalias; modo falso VITE_ANOMALIAS_FAKE).
+        listarNotificacoes()
+            .then((novasNotificacoes) => {
 
                 const nova = novasNotificacoes.find(
                     (notificacao) =>
@@ -201,7 +194,8 @@ function Header() {
                                         key={notificacao.id}
                                         onClick={() => {
                                             setAnchorEl(null);
-                                            navigate("/anomalias");
+                                            // Abre a lista com o episódio deste aviso aberto e destacado.
+                                            navigate(enderecoDoAviso(notificacao.tagName, notificacao.data, notificacao.id));
                                         }}
                                         sx={{
                                             display: "block",
