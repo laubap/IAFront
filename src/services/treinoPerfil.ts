@@ -176,7 +176,7 @@ export async function requisitar<T>(
     return { status: response.status, data: response.data };
 }
 
-function erroDaResposta(resposta: Resposta<unknown>): Error {
+export function erroDaResposta(resposta: Resposta<unknown>): Error {
     const corpo = resposta.data as { erro?: string } | null;
     return new Error(corpo?.erro || `A API respondeu ${resposta.status}.`);
 }

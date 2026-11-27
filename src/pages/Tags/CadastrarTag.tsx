@@ -15,19 +15,16 @@ import {
 
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
-import { api } from "../../services/api";
+import { cadastroTagModoFake, configurarTag, listarTagsCadastradas } from "../../services/cadastroTag";
 import { mensagemDeErro } from "../../services/treinoPerfil";
 import { useCliente } from "../../contexts/ClienteContext";
 import type { BridgeTag } from "../../contexts/ClienteContext";
 
-interface TagIaConfig {
-    clienteId: string;
-    tagName: string;
-}
-
 // VITE_PERMITIR_GRAVAR_CADASTRO=1: libera "Cadastrar tag", que grava a configuração na IAApi.
-// Desligada por padrão, para não gravar por engano durante testes.
-const gravarCadastroPermitido = import.meta.env.VITE_PERMITIR_GRAVAR_CADASTRO === "1";
+// Desligada por padrão, para não gravar por engano durante testes. No modo de dados falsos
+// (VITE_CADASTRO_TAG_FAKE=1) fica liberado: nada vai para a API.
+const gravarCadastroPermitido =
+    cadastroTagModoFake || import.meta.env.VITE_PERMITIR_GRAVAR_CADASTRO === "1";
 const TEXTO_TRAVA_CADASTRO =
     "Travado neste computador: cadastrar coloca a tag em monitoramento. " +
     "Ligue VITE_PERMITIR_GRAVAR_CADASTRO=1 para liberar.";
@@ -39,26 +36,20 @@ function rotuloTag(tag: BridgeTag) {
     return tag.descricao ? `${tag.fullName} — ${tag.descricao}` : tag.fullName;
 }
 
-// Cadastrar a tag só a configura (POST /api/tags/configurar). O treino vem depois, na tela
+// Cadastrar a tag só a configura (POST /api/tags/configurar, services/cadastroTag.ts). O treino vem depois, na tela
 // Treino do perfil, escolhendo o período: ao terminar, a tela leva para lá com a tag escolhida.
 function CadastrarTag() {
     const { clienteId, tags, carregandoTags } = useCliente();
     const navigate = useNavigate();
 
-    // Tags já configuradas para este cliente (GET /api/tags). null = ainda não se sabe.
+    // Tags já configuradas para este cliente (GET /api/tags), em maiúsculas. null = ainda não se sabe.
     const [cadastradas, setCadastradas] = useState<Set<string> | null>(null);
     const [erroCadastradas, setErroCadastradas] = useState(false);
 
     useEffect(() => {
-        api.get<TagIaConfig[]>("/tags")
-            .then((response) => {
-                setCadastradas(
-                    new Set(
-                        response.data
-                            .filter((config) => config.clienteId === clienteId)
-                            .map((config) => config.tagName.toUpperCase())
-                    )
-                );
+        listarTagsCadastradas(clienteId)
+            .then((nomes) => {
+                setCadastradas(nomes);
                 setErroCadastradas(false);
             })
             .catch((error) => {
@@ -88,11 +79,7 @@ function CadastrarTag() {
         setErro("");
 
         try {
-            await api.post("/tags/configurar", {
-                clienteId,
-                tagName,
-                iaAtiva: true,
-            });
+            await configurarTag(clienteId, tagName);
 
             navigate(`/configuracao/treino-perfil?tag=${encodeURIComponent(tagName)}`, {
                 state: { tagCadastrada: tagName },
@@ -114,6 +101,12 @@ function CadastrarTag() {
 
             <Card sx={{ backgroundColor: "#1F2937", borderRadius: 3, maxWidth: 700 }}>
                 <CardContent>
+                    {cadastroTagModoFake && (
+                        <Alert variant="outlined" severity="warning" sx={{ mb: 3, color: "text.primary" }}>
+                            Modo de dados falsos: esta tela não chama a API; cadastrar só muda a memória desta aba.
+                        </Alert>
+                    )}
+
                     <TextField fullWidth label="Cliente" value={clienteId} disabled sx={{ mb: 3 }} />
 
                     {erroCadastradas && (

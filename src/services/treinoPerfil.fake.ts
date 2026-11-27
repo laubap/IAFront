@@ -15,6 +15,12 @@
 //   TAG30  configurada e sem perfil (GET 404 sem_perfil_atual); gravar cria o 1º, sem versão
 //   TAG31  com perfil, sem configuração em GET /api/tags
 //   TAG33  o Bridge não devolve pontos (bloqueio com detalheBridge)
+// Demais tags do catálogo falso do Bridge (tagsBridge.fake.ts): sem perfil; a prévia usa a média e o
+// desvio típicos do catálogo.
+//
+// Também responde pelo cadastro de tag (VITE_CADASTRO_TAG_FAKE=1, services/cadastroTag.ts):
+// GET /api/tags/bridge/{clienteId} devolve o catálogo falso e POST /api/tags/configurar põe a tag em
+// GET /api/tags, na memória desta aba. Assim a tag recém-cadastrada aparece no treino.
 // Regras de período iguais às da API: fim > início, fim não futuro, até 7 dias, 720 pontos
 // (1 ponto por minuto); período < 24 h dá o aviso de período curto. Prévia vale 15 min.
 
@@ -29,6 +35,8 @@ import type {
     VersaoPerfilResumo,
 } from "./treinoPerfil";
 import { textoLocal } from "./treinoPerfil";
+import { CATALOGO_BRIDGE, listarTagsBridgeFake, tagBridgeFake } from "./tagsBridge.fake";
+import type { TagBridgeFake } from "./tagsBridge.fake";
 
 interface Estatisticas {
     media: number;
@@ -180,6 +188,46 @@ const estados = new Map<string, EstadoTag>();
 const previas = new Map<string, PreviaGuardada>();
 let ultimoIdVersao = 100;
 
+// Tags cadastradas nesta aba (POST /api/tags/configurar), por "CLIENTE|TAG" em maiúsculas.
+const configuradasNaAba = new Map<string, string>();
+
+function chaveTag(clienteId: string, tagName: string) {
+    return `${clienteId}|${tagName.toUpperCase()}`;
+}
+
+// Tag do catálogo do Bridge sem cenário próprio: sem perfil, prévia com a média e o desvio típicos.
+function cenarioDoCatalogo(tag: TagBridgeFake): CenarioTag {
+    return {
+        sufixo: tag.sufixo,
+        configurada: false,
+        atual: null,
+        candidato: {
+            media: tag.media,
+            desvio: tag.desvio,
+            zeros: 0,
+            deadband: Number((tag.desvio / 10).toPrecision(2)),
+            confianca: 88,
+            removidosPercentual: 0.5,
+        },
+    };
+}
+
+// Cenário da tag e um número fixo para o id do perfil; null = tag desconhecida.
+function cenarioDe(clienteId: string, tagName: string): { cenario: CenarioTag; numero: number } | null {
+    const indice = CENARIOS.findIndex(
+        (c) => `${clienteId}.${c.sufixo}`.toUpperCase() === tagName.toUpperCase()
+    );
+    if (indice >= 0) return { cenario: CENARIOS[indice], numero: indice + 1 };
+
+    const doCatalogo = tagBridgeFake(clienteId, tagName);
+    if (!doCatalogo) return null;
+
+    return {
+        cenario: cenarioDoCatalogo(doCatalogo),
+        numero: CENARIOS.length + CATALOGO_BRIDGE.indexOf(doCatalogo) + 1,
+    };
+}
+
 function esperar(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -221,23 +269,21 @@ function perfilDe(clienteId: string, tagName: string, id: number, e: Estatistica
 }
 
 function estadoDe(clienteId: string, tagName: string): EstadoTag | null {
-    const indice = CENARIOS.findIndex(
-        (c) => `${clienteId}.${c.sufixo}`.toUpperCase() === tagName.toUpperCase()
-    );
-    if (indice < 0) return null;
+    const encontrado = cenarioDe(clienteId, tagName);
+    if (!encontrado) return null;
 
-    const chave = `${clienteId}|${tagName.toUpperCase()}`;
+    const chave = chaveTag(clienteId, tagName);
     const existente = estados.get(chave);
     if (existente) return existente;
 
-    const cenario = CENARIOS[indice];
+    const { cenario, numero } = encontrado;
     const nome = `${clienteId}.${cenario.sufixo}`;
     const inicial = cenario.versaoAnterior;
 
     const estado: EstadoTag = {
         cenario,
         tagName: nome,
-        atual: cenario.atual ? perfilDe(clienteId, nome, indice + 1, cenario.atual) : null,
+        atual: cenario.atual ? perfilDe(clienteId, nome, numero, cenario.atual) : null,
         versoes: inicial
             ? [
                   {
@@ -247,7 +293,7 @@ function estadoDe(clienteId: string, tagName: string): EstadoTag | null {
                       periodoInicio: inicial.periodoInicio,
                       periodoFim: inicial.periodoFim,
                       simulacaoId: inicial.simulacaoId,
-                      perfil: perfilDe(clienteId, nome, indice + 1, inicial.estatisticas),
+                      perfil: perfilDe(clienteId, nome, numero, inicial.estatisticas),
                   },
               ]
             : [],
@@ -319,19 +365,56 @@ function guardarVersao(estado: EstadoTag, perfil: PerfilTag, origem: string, pre
 
 // ---------- rotas ----------
 
+// Tags cadastradas nesta aba, deste cliente (nomes como foram cadastrados).
+function cadastradasNaAba(clienteId: string): string[] {
+    const prefixo = `${clienteId}|`;
+    return [...configuradasNaAba].filter(([chave]) => chave.startsWith(prefixo)).map(([, nome]) => nome);
+}
+
 function listarConfigs(clienteId: string): TagIaConfig[] {
-    return CENARIOS.filter((c) => c.configurada).map((c, indice) => ({
+    const iniciais = CENARIOS.filter((c) => c.configurada).map((c) => ({
+        tagName: `${clienteId}.${c.sufixo}`,
+        dataConfiguracao: "2026-10-30T14:00:00",
+    }));
+    const jaListadas = new Set(iniciais.map((c) => c.tagName.toUpperCase()));
+    const daAba = cadastradasNaAba(clienteId)
+        .filter((nome) => !jaListadas.has(nome.toUpperCase()))
+        .map((nome) => ({ tagName: nome, dataConfiguracao: textoLocal(new Date()) }));
+
+    return [...iniciais, ...daAba].map((c, indice) => ({
         id: indice + 1,
         clienteId,
-        tagName: `${clienteId}.${c.sufixo}`,
+        tagName: c.tagName,
         iaAtiva: true,
-        dataConfiguracao: "2026-10-30T14:00:00",
+        dataConfiguracao: c.dataConfiguracao,
     }));
 }
 
+// POST /api/tags/configurar: cria ou atualiza (como TagConfigController), só na memória da aba.
+function configurar(corpo: { clienteId?: string; tagName?: string } | undefined) {
+    const clienteId = corpo?.clienteId?.trim();
+    const tagName = corpo?.tagName?.trim();
+    if (!clienteId || !tagName) {
+        return { status: 400, data: { erro: "Informe o cliente e a tag." } };
+    }
+
+    const jaConfigurada = listarConfigs(clienteId).some((c) => c.tagName.toUpperCase() === tagName.toUpperCase());
+    configuradasNaAba.set(chaveTag(clienteId, tagName), tagName);
+
+    return {
+        status: 200,
+        data: { mensagem: jaConfigurada ? "Configuração atualizada com sucesso." : "Configuração criada com sucesso." },
+    };
+}
+
 function listarPerfis(clienteId: string): PerfilListado[] {
-    return CENARIOS.flatMap((c) => {
-        const p = estadoDe(clienteId, `${clienteId}.${c.sufixo}`)?.atual;
+    const nomes = [
+        ...CENARIOS.map((c) => `${clienteId}.${c.sufixo}`),
+        ...cadastradasNaAba(clienteId).filter((nome) => !CENARIOS.some((c) => `${clienteId}.${c.sufixo}`.toUpperCase() === nome.toUpperCase())),
+    ];
+
+    return nomes.flatMap((nome) => {
+        const p = estadoDe(clienteId, nome)?.atual;
         if (!p) return [];
 
         // Como na API: a lista não traz os campos de deadband.
@@ -617,10 +700,9 @@ function gravar(corpo: { clienteId: string; tagName: string; simulacaoId?: strin
     // Primeiro perfil da tag: não há versão para guardar (como na API).
     if (estado.atual) guardarVersao(estado, estado.atual, "gravacao", previa, id);
 
-    const indice = CENARIOS.indexOf(estado.cenario) + 1;
     estado.atual = {
         ...previa.candidato,
-        id: estado.atual?.id ?? indice,
+        id: estado.atual?.id ?? cenarioDe(corpo.clienteId, estado.tagName)?.numero ?? 0,
         dataTreinamento: textoLocal(new Date()),
     };
 
@@ -705,6 +787,14 @@ export async function responderFake(
 
     if (metodo === "get" && url === "/tags/perfis") {
         return { status: 200, data: listarPerfis(clienteDaTela) };
+    }
+
+    if (metodo === "get" && partes.length === 3 && partes[0] === "tags" && partes[1] === "bridge") {
+        return { status: 200, data: listarTagsBridgeFake(partes[2]) };
+    }
+
+    if (metodo === "post" && url === "/tags/configurar") {
+        return configurar(corpo as { clienteId?: string; tagName?: string } | undefined);
     }
 
     if (metodo === "get" && partes.length === 4 && partes[0] === "tags" && partes[1] === "perfis") {

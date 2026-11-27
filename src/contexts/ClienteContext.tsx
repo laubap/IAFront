@@ -7,7 +7,7 @@ import {
 
 import type { ReactNode } from "react";
 
-import { api } from "../services/api";
+import { listarTagsBridge } from "../services/cadastroTag";
 
 export interface BridgeTag {
     fullName: string;
@@ -43,14 +43,14 @@ async function atualizarTags() {
     try {
         setCarregandoTags(true);
 
-        const response = await api.get<BridgeTag[]>(`/tags/bridge/${CLIENTE_ID}`);
+        const lista = await listarTagsBridge(CLIENTE_ID);
 
         // O Bridge filtra pelo começo do nome: cliente=PK2 devolve também PK29.*.
         // Fica só o que é deste cliente (BACKLOG da IAApi).
         const prefixo = `${CLIENTE_ID}.`.toUpperCase();
 
         setTags(
-            response.data.filter((tag) =>
+            lista.filter((tag) =>
                 tag.fullName?.toUpperCase().startsWith(prefixo)
             )
         );
