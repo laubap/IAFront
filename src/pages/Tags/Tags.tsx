@@ -42,6 +42,7 @@ import { listarRegrasTags, listarTagsVisaoCliente } from "../../services/regrasT
 import type { RegrasDaTag, TagVisaoCliente } from "../../services/regrasTags";
 import MensagemIA from "../../components/MensagemIA/MensagemIA";
 import NomeTag from "../../components/NomeTag/NomeTag";
+import { separarMensagem } from "../../utils/mensagemIA";
 import { tagCurta } from "../../utils/nomeTag";
 import { mensagemDeErro } from "../../services/treinoPerfil";
 import Ajuda from "../Configuracao/TreinoPerfil/Ajuda";
@@ -255,6 +256,9 @@ function Tags() {
                             {tagsDoCliente.map((tag) => {
                                 const impactos = transformarEmLista(tag.impactos);
                                 const acoes = transformarEmLista(tag.acoesRecomendadas);
+                                // Mensagem com "Ações recomendadas" (regra confirmada): as ações já aparecem
+                                // no Diagnóstico da IA, então a caixa de ações do contexto some nesta linha.
+                                const acoesNaMensagem = separarMensagem(tag.mensagemIA ?? "").acoes.length > 0;
                                 const tendencia = tendencias[chaveTag(tag)];
 
                                 return (
@@ -435,26 +439,28 @@ function Tags() {
                                                                 )}
                                                             </Box>
 
-                                                            <Box sx={detailBoxStyle}>
-                                                                <Box sx={detailTitleStyle}>
-                                                                    <BuildIcon fontSize="small" />
-                                                                    Ações recomendadas
-                                                                </Box>
-
-                                                                {acoes.length === 0 ? (
-                                                                    <Typography color="text.secondary">
-                                                                        Nenhuma ação recomendada cadastrada.
-                                                                    </Typography>
-                                                                ) : (
-                                                                    <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                                                                        {acoes.map((acao) => (
-                                                                            <Typography key={acao} color="text.secondary">
-                                                                                • {acao}
-                                                                            </Typography>
-                                                                        ))}
+                                                            {!acoesNaMensagem && (
+                                                                <Box sx={detailBoxStyle}>
+                                                                    <Box sx={detailTitleStyle}>
+                                                                        <BuildIcon fontSize="small" />
+                                                                        Ações recomendadas
                                                                     </Box>
-                                                                )}
-                                                            </Box>
+
+                                                                    {acoes.length === 0 ? (
+                                                                        <Typography color="text.secondary">
+                                                                            Nenhuma ação recomendada cadastrada.
+                                                                        </Typography>
+                                                                    ) : (
+                                                                        <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                                                                            {acoes.map((acao) => (
+                                                                                <Typography key={acao} color="text.secondary">
+                                                                                    • {acao}
+                                                                                </Typography>
+                                                                            ))}
+                                                                        </Box>
+                                                                    )}
+                                                                </Box>
+                                                            )}
 
                                                             <Box sx={detailBoxStyle}>
                                                                 <Box sx={detailTitleStyle}>

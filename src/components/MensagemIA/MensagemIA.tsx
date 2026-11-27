@@ -1,6 +1,7 @@
 import { Box, Typography } from "@mui/material";
 import BuildIcon from "@mui/icons-material/Build";
 
+import { separarMensagem } from "../../utils/mensagemIA";
 import { textoComTagsCurtas } from "../../utils/nomeTag";
 
 // Mensagem da IA (campo Mensagem da IAApi), inteira e com quebra de linha.
@@ -8,24 +9,6 @@ import { textoComTagsCurtas } from "../../utils/nomeTag";
 // "{descrição da tag}: {frase da regra} Ações recomendadas: a; b." — as ações vão num bloco
 // separado, uma por linha. Sem "Ações recomendadas:", mostra o texto como veio.
 // Nomes de tag do cliente aparecem curtos ("PK2.TAG25" → "TAG25"), como no resto da tela.
-
-const MARCA = "Ações recomendadas:";
-
-function separarMensagem(mensagem: string): { texto: string; acoes: string[] } {
-    const posicao = mensagem.lastIndexOf(MARCA);
-    if (posicao < 0) return { texto: mensagem.trim(), acoes: [] };
-
-    const acoes = mensagem
-        .slice(posicao + MARCA.length)
-        .trim()
-        .replace(/\.$/, "")
-        .split(";")
-        .map((acao) => acao.trim())
-        .filter(Boolean);
-
-    if (acoes.length === 0) return { texto: mensagem.trim(), acoes: [] };
-    return { texto: mensagem.slice(0, posicao).trim(), acoes };
-}
 
 // Texto longo (nomes de tag, números) quebra em qualquer ponto em vez de sair da caixa.
 const quebrar = { whiteSpace: "pre-line", overflowWrap: "anywhere" } as const;
