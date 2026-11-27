@@ -17,13 +17,11 @@
 // Outros clientes (só aparecem sem ?clienteId=): PK7.TAG7 anômala há 25–10 min; PK29.TAG1 há 8–6 min
 // (PK29 começa com "PK2": não pode entrar no PK2).
 // Feedback: nenhum registrado. ?desde= (hora local, sem fuso) filtra como a IAApi (>=).
-// GET /api/notificacoes (sino): o mesmo contrato da IAApi (todos os clientes, até 10, o mais recente
-// primeiro), mas com um aviso por episódio (a leitura mais recente de cada um) em vez das 10 últimas
-// leituras, para o sino ter avisos antigos também (TAG30 de 8 h atrás, TAG42 de 26 h atrás).
+// O sino do topo lê a mesma GET /api/anomalias (services/anomalias, listarNotificacoes).
+// Histórico: como a IAApi, a partir de agora e no máximo 24 h (Bridge:HorasHistorico, padrão 24).
 
 import type { Metodo, Resposta } from "./treinoPerfil";
-import type { AnomaliaRegistrada, NotificacaoAnomalia, PontoHistorico } from "./anomalias";
-import { agruparEpisodios } from "../utils/episodiosAnomalia";
+import type { AnomaliaRegistrada, PontoHistorico } from "./anomalias";
 
 const ATRASO_MS = 400;
 const MINUTO = 60_000;
@@ -200,32 +198,14 @@ function anomalias(clienteDaTela: string, clienteFiltro: string | null, desde: s
         .sort((a, b) => b.dataDeteccao.localeCompare(a.dataDeteccao) || b.id - a.id);
 }
 
-// Mesmo filtro da IAApi (anomalia ou risco alto/crítico); uma por episódio, até 10.
-function notificacoes(clienteDaTela: string): NotificacaoAnomalia[] {
-    const avisaveis = anomalias(clienteDaTela, null, null).filter((a) => {
-        const risco = a.classificacaoRisco?.toLowerCase();
-        return a.ehAnomalia || risco === "alto" || risco === "critico" || risco === "crítico";
-    });
+// Como a IAApi, a janela não passa do histórico que ela busca no Bridge (Bridge:HorasHistorico, padrão 24).
+const HORAS_HISTORICO_BRIDGE = 24;
 
-    return agruparEpisodios(avisaveis)
-        .slice(0, 10)
-        .map(({ maisRecente: a }) => ({
-            id: a.id,
-            titulo: a.ehAnomalia ? "Anomalia detectada" : "Risco elevado",
-            mensagem: a.mensagem,
-            tagName: a.tagName,
-            valor: a.valor,
-            score: a.score,
-            risco: a.classificacaoRisco,
-            data: a.dataDeteccao,
-        }));
-}
-
-// Um ponto por minuto nas últimas `horas` (no máximo 6), coerente com as leituras acima.
+// Um ponto por minuto nas últimas `horas` (no máximo 24), coerente com as leituras acima.
 function historico(tagName: string, horas: number): PontoHistorico[] {
     const agora = agoraNoMinuto();
     const sufixo = tagName.split(".").pop()?.toUpperCase();
-    const minutos = Math.min(Math.max(horas, 1), 6) * 60;
+    const minutos = Math.round(Math.min(Math.max(horas, 1), HORAS_HISTORICO_BRIDGE) * 60);
     const pontos: PontoHistorico[] = [];
 
     for (let m = minutos; m >= 0; m--) {
@@ -233,7 +213,7 @@ function historico(tagName: string, horas: number): PontoHistorico[] {
         let valor: number;
         if (sufixo === "TAG42") valor = entre(m, 150, 147) || entre(m, 35, 15) ? 4 : 2;
         else if (sufixo === "TAG25") valor = entre(m, 12, 9) || entre(m, 5, 3) ? 21.9 - (12 - m) * 0.05 + onda * 0.3 : 25.4 + onda;
-        else if (sufixo === "TAG30") valor = m === 40 ? 87.2 : 62 + onda * 3;
+        else if (sufixo === "TAG30") valor = m === 40 || m === 480 ? 87.2 : 62 + onda * 3;
         else valor = 50 + onda * 4;
         pontos.push({ dataHora: dataLocal(agora - m * MINUTO), valor: Number(valor.toFixed(2)) });
     }
@@ -257,10 +237,6 @@ export async function responderFake(
     if (metodo === "get" && partes.length === 1 && partes[0] === "anomalias") {
         const { searchParams } = endereco;
         return { status: 200, data: anomalias(cliente, searchParams.get("clienteId"), searchParams.get("desde")) };
-    }
-
-    if (metodo === "get" && partes.length === 1 && partes[0] === "notificacoes") {
-        return { status: 200, data: notificacoes(cliente) };
     }
 
     if (metodo === "get" && partes.length === 3 && partes[0] === "anomalias" && partes[2] === "feedback") {

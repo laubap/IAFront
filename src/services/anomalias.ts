@@ -1,12 +1,22 @@
 import type { CarregarFake, Resposta } from "./treinoPerfil";
 import { requisitar } from "./treinoPerfil";
+import { agruparEpisodios } from "../utils/episodiosAnomalia";
 
-// Leituras das Anomalias e do diagnóstico, só leitura:
-//   GET /api/anomalias                         (AnomaliaController.Listar; aceita ?clienteId=)
+// Leituras das Anomalias, do sino do topo e do diagnóstico, só leitura:
+//   GET /api/anomalias                         (AnomaliaController.Listar; aceita ?clienteId= e ?desde=)
 //   GET /api/anomalias/{id}/feedback           (FeedbackAnomaliaController)
 //   GET /api/tags/historico/{clienteId}/{tag}  (TagHistoricoController; ?horas= a partir de agora)
-//   GET /api/notificacoes                      (NotificacoesController; o sino do topo)
+// O sino não usa GET /api/notificacoes: ela não filtra por cliente e corta em 10 leituras de todos os
+// clientes antes de qualquer agrupamento.
 // Registrar feedback (FeedbackAnomaliaDialog) GRAVA e continua indo direto à API.
+
+// Período das Anomalias e do sino (?desde=): VITE_ANOMALIAS_HORAS, padrão 24.
+function lerHoras(texto: string | undefined): number {
+    const numero = Number(texto?.trim().replace(",", "."));
+    return Number.isFinite(numero) && numero > 0 ? numero : 24;
+}
+
+export const HORAS_ANOMALIAS_PADRAO = lerHoras(import.meta.env.VITE_ANOMALIAS_HORAS);
 
 export interface FeedbackSemelhante {
     totalOcorrencias: number;
@@ -46,9 +56,11 @@ export interface FeedbackAnomalia {
     dataRegistro: string;
 }
 
-// Aviso do sino (NotificacoesController: as 10 leituras mais recentes com anomalia ou risco alto/crítico,
-// de todos os clientes). id = id da leitura; data = DataDeteccao.
+// Aviso do sino: um por episódio (utils/episodiosAnomalia), com os dados da leitura mais recente dele.
+// chave = a do episódio (estável enquanto ele cresce); id = id da leitura; data = DataDeteccao.
 export interface NotificacaoAnomalia {
+    chave: string;
+    leituras: number;
     id: number;
     titulo: string;
     mensagem: string;
@@ -64,7 +76,7 @@ export interface PontoHistorico {
     valor: number;
 }
 
-// VITE_ANOMALIAS_FAKE=1: respostas montadas no navegador, sem nenhuma chamada à API, para essas quatro
+// VITE_ANOMALIAS_FAKE=1: respostas montadas no navegador, sem nenhuma chamada à API, para essas três
 // leituras. O módulo falso só é carregado (e só entra no build) com a variável ligada.
 export const anomaliasModoFake = import.meta.env.VITE_ANOMALIAS_FAKE === "1";
 
@@ -98,9 +110,37 @@ export async function listarAnomalias(clienteId?: string, desde?: Date): Promise
     return dadosOuErro(await requisitar<AnomaliaRegistrada[]>(clienteId ?? "", "get", url, undefined, fakeAnomalias));
 }
 
-// GET /api/notificacoes (o sino do topo).
-export async function listarNotificacoes(): Promise<NotificacaoAnomalia[]> {
-    return dadosOuErro(await requisitar<NotificacaoAnomalia[]>("", "get", "/notificacoes", undefined, fakeAnomalias));
+// No máximo 10 avisos no sino, como a NotificacoesController da IAApi.
+const MAXIMO_AVISOS_SINO = 10;
+
+// Mesmo critério da NotificacoesController: anomalia ou risco alto/crítico.
+function ehAvisavel(leitura: AnomaliaRegistrada): boolean {
+    const risco = leitura.classificacaoRisco?.toLowerCase();
+    return leitura.ehAnomalia || risco === "alto" || risco === "critico" || risco === "crítico";
+}
+
+// Sino do topo: só o cliente da tela, no período padrão das Anomalias, um aviso por episódio (o mais
+// recente primeiro). Mesma leitura e mesma função de episódios da tela Anomalias, nos dois modos.
+export async function listarNotificacoes(clienteId: string): Promise<NotificacaoAnomalia[]> {
+    const leituras = await listarAnomalias(clienteId, new Date(Date.now() - HORAS_ANOMALIAS_PADRAO * 3_600_000));
+    const avisaveis = leituras.filter(
+        (leitura) => leitura.clienteId.toUpperCase() === clienteId.toUpperCase() && ehAvisavel(leitura)
+    );
+
+    return agruparEpisodios(avisaveis)
+        .slice(0, MAXIMO_AVISOS_SINO)
+        .map(({ chave, leituras: doEpisodio, maisRecente: a }) => ({
+            chave,
+            leituras: doEpisodio.length,
+            id: a.id,
+            titulo: a.ehAnomalia ? "Anomalia detectada" : "Risco elevado",
+            mensagem: a.mensagem,
+            tagName: a.tagName,
+            valor: a.valor,
+            score: a.score,
+            risco: a.classificacaoRisco,
+            data: a.dataDeteccao,
+        }));
 }
 
 export async function listarFeedbacksAnomalia(anomaliaId: number): Promise<FeedbackAnomalia[]> {

@@ -27,7 +27,7 @@ import FeedbackAnomaliaDialog from "../../components/FeedbackAnomaliaDialog/Feed
 import AnomaliaDiagnosticCard from "../../components/AnomaliaDiagnosticCard/AnomaliaDiagnosticCard";
 import NomeTag from "../../components/NomeTag/NomeTag";
 import { useCliente } from "../../contexts/ClienteContext";
-import { listarAnomalias } from "../../services/anomalias";
+import { HORAS_ANOMALIAS_PADRAO, listarAnomalias } from "../../services/anomalias";
 import type { AnomaliaRegistrada } from "../../services/anomalias";
 import { agruparEpisodios, episodioDoAviso, INTERVALO_EPISODIO_MIN, lerAviso } from "../../utils/episodiosAnomalia";
 import { separarMensagem } from "../../utils/mensagemIA";
@@ -41,14 +41,9 @@ type Anomalia = AnomaliaRegistrada;
 // Atualização automática da lista (o sino do topo também consulta a cada 30 s).
 const ATUALIZAR_A_CADA_MS = 30_000;
 
-// Período pedido à API (?desde=): VITE_ANOMALIAS_HORAS, padrão 24. O seletor oferece 6 h, 24 h e 7 dias
-// (e o valor da variável, se for outro).
-function lerHoras(texto: string | undefined): number {
-    const numero = Number(texto?.trim().replace(",", "."));
-    return Number.isFinite(numero) && numero > 0 ? numero : 24;
-}
-
-const HORAS_PADRAO = lerHoras(import.meta.env.VITE_ANOMALIAS_HORAS);
+// Período pedido à API (?desde=): VITE_ANOMALIAS_HORAS, padrão 24 (o mesmo do sino). O seletor oferece
+// 6 h, 24 h e 7 dias (e o valor da variável, se for outro).
+const HORAS_PADRAO = HORAS_ANOMALIAS_PADRAO;
 const PERIODOS_HORAS = [...new Set([6, 24, 168, HORAS_PADRAO])].sort((a, b) => a - b);
 
 // 6 → "6 h"; 24 → "24 h"; 168 → "7 dias" (dias só a partir de 48 h, inteiros).

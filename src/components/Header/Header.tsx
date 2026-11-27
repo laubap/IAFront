@@ -33,7 +33,8 @@ function Header() {
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
     const [notificacaoPopup, setNotificacaoPopup] = useState<Notificacao | null>(null);
 
-    const idsNotificadosRef = useRef<number[]>([]);
+    // Chaves dos episódios já avisados: uma leitura nova num episódio em andamento não repete o popup.
+    const chavesNotificadasRef = useRef<string[]>([]);
     const primeiraBuscaRef = useRef(true);
 
     const navigate = useNavigate();
@@ -47,37 +48,33 @@ function Header() {
         return () => clearInterval(timer);
     }, []);
 
+    // Ao abrir e a cada 30 s. Avisos só do cliente da tela, um por episódio
+    // (services/anomalias, listarNotificacoes; modo falso VITE_ANOMALIAS_FAKE).
     useEffect(() => {
-        buscarNotificacoes();
+        function buscarNotificacoes() {
+            listarNotificacoes(clienteId)
+                .then((novasNotificacoes) => {
+                    const nova = novasNotificacoes.find(
+                        (notificacao) => !chavesNotificadasRef.current.includes(notificacao.chave)
+                    );
 
-        const timer = setInterval(() => {
-            buscarNotificacoes();
-        }, 30000);
+                    if (nova && !primeiraBuscaRef.current) {
+                        setNotificacaoPopup(nova);
+                    }
+
+                    chavesNotificadasRef.current = novasNotificacoes.map((n) => n.chave);
+                    primeiraBuscaRef.current = false;
+
+                    setNotificacoes(novasNotificacoes);
+                })
+                .catch((error) => console.error("Erro ao buscar notificações:", error));
+        }
+
+        buscarNotificacoes();
+        const timer = setInterval(buscarNotificacoes, 30000);
 
         return () => clearInterval(timer);
-    }, []);
-
-    function buscarNotificacoes() {
-        // GET /api/notificacoes (services/anomalias; modo falso VITE_ANOMALIAS_FAKE).
-        listarNotificacoes()
-            .then((novasNotificacoes) => {
-
-                const nova = novasNotificacoes.find(
-                    (notificacao) =>
-                        !idsNotificadosRef.current.includes(notificacao.id)
-                );
-
-                if (nova && !primeiraBuscaRef.current) {
-                    setNotificacaoPopup(nova);
-                }
-
-                idsNotificadosRef.current = novasNotificacoes.map((n) => n.id);
-                primeiraBuscaRef.current = false;
-
-                setNotificacoes(novasNotificacoes);
-            })
-            .catch((error) => console.error("Erro ao buscar notificações:", error));
-    }
+    }, [clienteId]);
 
     function formatarData(data: string) {
         return new Date(data).toLocaleString("pt-BR");
@@ -178,7 +175,7 @@ function Header() {
                                 </Typography>
 
                                 <Typography color="text.secondary" sx={{ fontSize: 13 }}>
-                                    Anomalias recentes detectadas pela IA
+                                    Anomalias recentes do {clienteId} detectadas pela IA (um aviso por episódio)
                                 </Typography>
                             </Box>
 
@@ -191,7 +188,7 @@ function Header() {
                             ) : (
                                 notificacoes.map((notificacao) => (
                                     <MenuItem
-                                        key={notificacao.id}
+                                        key={notificacao.chave}
                                         onClick={() => {
                                             setAnchorEl(null);
                                             // Abre a lista com o episódio deste aviso aberto e destacado.

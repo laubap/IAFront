@@ -23,8 +23,36 @@ interface Props {
     // Cliente da própria anomalia (a lista pode trazer outros clientes; a API procura o perfil por cliente + tag).
     clienteId: string;
     tagName: string;
+    // Janela mínima, em horas.
     horas?: number;
     dataAnomalia?: string;
+}
+
+// A IAApi conta a janela do histórico a partir de AGORA (?horas=). Com a janela fixa, uma anomalia mais
+// antiga que ela caía fora do histórico e o "ponto mais próximo" virava o primeiro da janela (ex.: leitura
+// das 06:11 vista às 14:11 com 6 h → 08:11). Agora a janela vai até a anomalia, com 1 h antes dela.
+// A IAApi não devolve mais que o histórico que busca no Bridge (Bridge:HorasHistorico): mais antiga que
+// isso, a anomalia fica fora do gráfico e o cartão diz isso, sem marcar ponto errado.
+const HORAS_ANTES_DA_ANOMALIA = 1;
+
+function horasParaAlcancar(dataAnomalia: string | undefined, horasMinimas: number): number {
+    const instante = dataAnomalia ? new Date(dataAnomalia).getTime() : NaN;
+    if (Number.isNaN(instante)) return horasMinimas;
+
+    const horasAtras = (Date.now() - instante) / 3_600_000;
+    return Math.max(horasMinimas, Math.ceil(horasAtras + HORAS_ANTES_DA_ANOMALIA));
+}
+
+// Distância máxima entre a anomalia e o ponto marcado: o dobro do intervalo típico entre leituras
+// (mediana), e pelo menos 1 min.
+function tolerancia(historico: HistoricoItem[]): number {
+    const intervalos = historico
+        .slice(1)
+        .map((item, i) => new Date(item.dataHora).getTime() - new Date(historico[i].dataHora).getTime())
+        .filter((ms) => ms > 0)
+        .sort((a, b) => a - b);
+    const mediana = intervalos.length > 0 ? intervalos[Math.floor(intervalos.length / 2)] : 0;
+    return Math.max(60_000, 2 * mediana);
 }
 
 function TendenciaAnomaliaCard({ clienteId, tagName, horas = 6, dataAnomalia }: Props) {
@@ -38,38 +66,51 @@ function TendenciaAnomaliaCard({ clienteId, tagName, horas = 6, dataAnomalia }: 
         setCarregando(true);
         setErro("");
 
-        lerHistoricoTag(clienteId, tagName, horas)
+        lerHistoricoTag(clienteId, tagName, horasParaAlcancar(dataAnomalia, horas))
             .then(setHistorico)
             .catch((error) => {
                 console.error("Erro ao buscar histórico da tag:", error);
                 setErro("Não foi possível carregar a tendência da tag.");
             })
             .finally(() => setCarregando(false));
-    }, [clienteId, tagName, horas]);
+    }, [clienteId, tagName, horas, dataAnomalia]);
 
-    const pontoAnomalia = encontrarPontoMaisProximo();
+    const pontoAnomalia = encontrarPontoDaAnomalia();
+
+    // Janela de mais de um dia: o eixo mostra o dia também.
+    const variosDias =
+        historico.length > 0 &&
+        new Date(historico[0].dataHora).toDateString() !==
+            new Date(historico[historico.length - 1].dataHora).toDateString();
 
     const dadosGrafico = historico.map((item) => ({
         dataHora: item.dataHora,
-        hora: new Date(item.dataHora).toLocaleTimeString("pt-BR", {
-            hour: "2-digit",
-            minute: "2-digit",
-        }),
         valor: item.valor,
         ehAnomalia: pontoAnomalia?.dataHora === item.dataHora,
     }));
 
-    function encontrarPontoMaisProximo() {
+    function formatarEixo(dataHora: string) {
+        const data = new Date(dataHora);
+        const hora = data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        return variosDias ? `${data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${hora}` : hora;
+    }
+
+    // O ponto do histórico mais próximo da anomalia, só se estiver perto dela (senão, null).
+    function encontrarPontoDaAnomalia() {
         if (!dataAnomalia || historico.length === 0) return null;
 
         const dataAlvo = new Date(dataAnomalia).getTime();
+        if (Number.isNaN(dataAlvo)) return null;
 
-        return historico.reduce((maisProximo, atual) => {
+        const maisProximo = historico.reduce((maisProximo, atual) => {
             const diffAtual = Math.abs(new Date(atual.dataHora).getTime() - dataAlvo);
             const diffMaisProximo = Math.abs(new Date(maisProximo.dataHora).getTime() - dataAlvo);
 
             return diffAtual < diffMaisProximo ? atual : maisProximo;
         });
+
+        const distancia = Math.abs(new Date(maisProximo.dataHora).getTime() - dataAlvo);
+        return distancia <= tolerancia(historico) ? maisProximo : null;
     }
 
     function renderDot(props: any) {
@@ -125,11 +166,12 @@ function TendenciaAnomaliaCard({ clienteId, tagName, horas = 6, dataAnomalia }: 
                         <LineChart data={dadosGrafico}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
 
-                            <XAxis dataKey="hora" stroke="#9CA3AF" />
+                            <XAxis dataKey="dataHora" tickFormatter={formatarEixo} stroke="#9CA3AF" />
 
                             <YAxis stroke="#9CA3AF" />
 
                             <Tooltip
+                                labelFormatter={(rotulo) => new Date(String(rotulo)).toLocaleString("pt-BR")}
                                 contentStyle={{
                                     backgroundColor: "#111827",
                                     border: "1px solid #374151",
@@ -139,10 +181,7 @@ function TendenciaAnomaliaCard({ clienteId, tagName, horas = 6, dataAnomalia }: 
 
                             {pontoAnomalia && (
                                 <ReferenceLine
-                                    x={new Date(pontoAnomalia.dataHora).toLocaleTimeString("pt-BR", {
-                                        hour: "2-digit",
-                                        minute: "2-digit",
-                                    })}
+                                    x={pontoAnomalia.dataHora}
                                     stroke="#EF4444"
                                     strokeDasharray="4 4"
                                     label={{
@@ -164,7 +203,7 @@ function TendenciaAnomaliaCard({ clienteId, tagName, horas = 6, dataAnomalia }: 
                         </LineChart>
                     </ResponsiveContainer>
 
-                    {pontoAnomalia && (
+                    {dataAnomalia && (
                         <Box
                             sx={{
                                 mt: 2,
@@ -178,10 +217,18 @@ function TendenciaAnomaliaCard({ clienteId, tagName, horas = 6, dataAnomalia }: 
                                 Momento da anomalia
                             </Typography>
 
-                            <Typography color="text.secondary">
-                                {new Date(pontoAnomalia.dataHora).toLocaleString("pt-BR")} — valor{" "}
-                                {pontoAnomalia.valor.toFixed(2)}
-                            </Typography>
+                            {pontoAnomalia ? (
+                                <Typography color="text.secondary">
+                                    {new Date(pontoAnomalia.dataHora).toLocaleString("pt-BR")} — valor{" "}
+                                    {pontoAnomalia.valor.toFixed(2)}
+                                </Typography>
+                            ) : (
+                                <Typography color="text.secondary">
+                                    {new Date(dataAnomalia).toLocaleString("pt-BR")}: fora do histórico disponível
+                                    (de {new Date(historico[0].dataHora).toLocaleString("pt-BR")} a{" "}
+                                    {new Date(historico[historico.length - 1].dataHora).toLocaleString("pt-BR")}).
+                                </Typography>
+                            )}
                         </Box>
                     )}
                 </>
