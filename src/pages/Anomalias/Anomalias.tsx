@@ -6,8 +6,6 @@ import {
     CardContent,
     Chip,
     Collapse,
-    FormControlLabel,
-    Switch,
     Table,
     TableBody,
     TableCell,
@@ -28,8 +26,10 @@ import { useCliente } from "../../contexts/ClienteContext";
 import { listarAnomalias } from "../../services/anomalias";
 import type { AnomaliaRegistrada } from "../../services/anomalias";
 
-// status: a rota GET /api/anomalias não devolve (fica sempre vazio).
-type Anomalia = AnomaliaRegistrada & { status?: number };
+// Sem status (Pendente/Confirmada/Descartada) nem "Mostrar descartadas": a rota GET /api/anomalias não
+// devolve o Status, então o chip ficava sempre "Pendente" e a chave não fazia nada. Voltam quando a
+// IAApi devolver o campo.
+type Anomalia = AnomaliaRegistrada;
 
 // Atualização automática da lista (o sino do topo também consulta a cada 30 s).
 const ATUALIZAR_A_CADA_MS = 30_000;
@@ -42,7 +42,6 @@ function Anomalias() {
     const [dialogFeedback, setDialogFeedback] = useState(false);
     const [anomaliaSelecionada, setAnomaliaSelecionada] =
         useState<Anomalia | null>(null);
-    const [mostrarDescartadas, setMostrarDescartadas] = useState(false);
     const { clienteId } = useCliente();
     const [atualizadaEm, setAtualizadaEm] = useState<Date | null>(null);
     const [atualizando, setAtualizando] = useState(false);
@@ -77,18 +76,12 @@ function Anomalias() {
     const problematicas = anomalias.filter((anomalia) => {
         const risco = anomalia.classificacaoRisco?.toLowerCase();
 
-        const ehProblematica =
+        return (
             anomalia.ehAnomalia ||
             risco === "alto" ||
             risco === "critico" ||
             risco === "crítico" ||
-            anomalia.score >= 3;
-
-        const estaDescartada = anomalia.status === 2;
-
-        return (
-            ehProblematica &&
-            (mostrarDescartadas || !estaDescartada)
+            anomalia.score >= 3
         );
     });
 
@@ -118,20 +111,6 @@ function Anomalias() {
         return "success";
     }
 
-    function textoStatus(status: number | undefined) {
-        if (status === 2) return "Descartada";
-        if (status === 1) return "Confirmada";
-
-        return "Pendente";
-    }
-
-    function corStatus(status: number | undefined) {
-        if (status === 2) return "error";
-        if (status === 1) return "success";
-
-        return "warning";
-    }
-
     function alternarDiagnostico(id: number) {
         setDiagnosticoAberto((atual) =>
             atual === id ? null : id
@@ -147,7 +126,6 @@ function Anomalias() {
         setDialogFeedback(false);
         setAnomaliaSelecionada(null);
 
-        // Atualiza os status depois que o feedback foi registrado.
         carregarAnomalias();
     }
 
@@ -184,20 +162,6 @@ function Anomalias() {
                 >
                     Atualizar
                 </Button>
-
-                <FormControlLabel
-                    control={
-                        <Switch
-                            checked={mostrarDescartadas}
-                            onChange={(event) =>
-                                setMostrarDescartadas(
-                                    event.target.checked
-                                )
-                            }
-                        />
-                    }
-                    label="Mostrar descartadas"
-                />
             </Box>
 
             <Card
@@ -215,7 +179,6 @@ function Anomalias() {
                                 <TableCell>Score</TableCell>
                                 <TableCell>Risco</TableCell>
                                 <TableCell>Tendência</TableCell>
-                                <TableCell>Status</TableCell>
                                 <TableCell>Data</TableCell>
                                 <TableCell align="right">
                                     Ação
@@ -264,18 +227,6 @@ function Anomalias() {
                                         </TableCell>
 
                                         <TableCell>
-                                            <Chip
-                                                label={textoStatus(
-                                                    anomalia.status
-                                                )}
-                                                color={corStatus(
-                                                    anomalia.status
-                                                )}
-                                                size="small"
-                                            />
-                                        </TableCell>
-
-                                        <TableCell>
                                             {formatarData(
                                                 anomalia.dataDeteccao
                                             )}
@@ -301,7 +252,7 @@ function Anomalias() {
 
                                     <TableRow>
                                         <TableCell
-                                            colSpan={8}
+                                            colSpan={7}
                                             sx={{
                                                 py: 0,
                                                 borderBottom: 0,
@@ -338,9 +289,7 @@ function Anomalias() {
                             color="text.secondary"
                             sx={{ mt: 3 }}
                         >
-                            {mostrarDescartadas
-                                ? "Nenhuma anomalia encontrada."
-                                : "Nenhuma anomalia pendente ou confirmada encontrada no momento."}
+                            Nenhuma anomalia encontrada no momento.
                         </Typography>
                     )}
                 </CardContent>
