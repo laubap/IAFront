@@ -65,9 +65,22 @@ function dadosOuErro<T>(resposta: Resposta<T>): T {
     throw new Error(corpo?.erro || `A API respondeu ${resposta.status}.`);
 }
 
-// GET /api/anomalias (sem clienteId: todos os clientes).
-export async function listarAnomalias(clienteId?: string): Promise<AnomaliaRegistrada[]> {
-    const url = clienteId ? `/anomalias?clienteId=${encodeURIComponent(clienteId)}` : "/anomalias";
+// "2026-11-27T15:24:00": hora local, sem fuso (convenção de DataDeteccao e de ?desde= na IAApi).
+export function dataLocalSemFuso(data: Date): string {
+    const dois = (n: number) => String(n).padStart(2, "0");
+    return (
+        `${data.getFullYear()}-${dois(data.getMonth() + 1)}-${dois(data.getDate())}` +
+        `T${dois(data.getHours())}:${dois(data.getMinutes())}:${dois(data.getSeconds())}`
+    );
+}
+
+// GET /api/anomalias (sem clienteId: todos os clientes; desde: só DataDeteccao >= desde).
+export async function listarAnomalias(clienteId?: string, desde?: Date): Promise<AnomaliaRegistrada[]> {
+    const parametros = new URLSearchParams();
+    if (clienteId) parametros.set("clienteId", clienteId);
+    if (desde) parametros.set("desde", dataLocalSemFuso(desde));
+    const consulta = parametros.toString();
+    const url = consulta ? `/anomalias?${consulta}` : "/anomalias";
     return dadosOuErro(await requisitar<AnomaliaRegistrada[]>(clienteId ?? "", "get", url, undefined, fakeAnomalias));
 }
 

@@ -11,10 +11,12 @@
 //          normal no resto da última hora
 //   TAG25  relação entre tags fora do normal: há 12–9 min e há 5–3 min (normal entre elas, 3 min), desvio
 //          crescendo de 3.1 a 3.8; normal antes e depois (em andamento para o intervalo padrão de 5 min)
-//   TAG30  uma leitura anômala do perfil (mensagem antiga, sem ações), há 40 min
+//   TAG30  uma leitura anômala do perfil (mensagem antiga, sem ações), há 40 min e outra há 8 h
+//          (some em "6 h")
+//   TAG42  também uma falha de ontem, há 26 h (5 leituras; só aparece em "7 dias")
 // Outros clientes (só aparecem sem ?clienteId=): PK7.TAG7 anômala há 25–10 min; PK29.TAG1 há 8–6 min
 // (PK29 começa com "PK2": não pode entrar no PK2).
-// Feedback: nenhum registrado.
+// Feedback: nenhum registrado. ?desde= (hora local, sem fuso) filtra como a IAApi (>=).
 
 import type { Metodo, Resposta } from "./treinoPerfil";
 import type { AnomaliaRegistrada, PontoHistorico } from "./anomalias";
@@ -104,10 +106,27 @@ function leituras(clienteDaTela: string): Leitura[] {
         });
     }
 
-    // TAG30: anomalia do perfil (sem regra), mensagem de antes do G1.
-    lista.push({
+    // TAG42: falha de ontem (há 26 h).
+    for (let m = 1560; m >= 1556; m--) {
+        lista.push({
+            ...base,
+            minutosAtras: m,
+            clienteId: c,
+            tagName: `${c}.TAG42`,
+            valor: 4,
+            score: 4.2,
+            ehAnomalia: true,
+            mensagem: `Estado da bomba B-01: Bomba B-01 em Falha (estado 4). Ações recomendadas: ${ACOES_BOMBA}.`,
+            riscoProcesso: 8.5,
+            classificacaoRisco: "alto",
+            tendenciaValor: "estável",
+        });
+    }
+
+    // TAG30: anomalia do perfil (sem regra), mensagem de antes do G1; há 8 h e há 40 min.
+    for (const m of [480, 40]) lista.push({
         ...base,
-        minutosAtras: 40,
+        minutosAtras: m,
         clienteId: c,
         tagName: `${c}.TAG30`,
         valor: 87.2,
@@ -158,7 +177,7 @@ function leituras(clienteDaTela: string): Leitura[] {
     return lista;
 }
 
-function anomalias(clienteDaTela: string, clienteFiltro: string | null): AnomaliaRegistrada[] {
+function anomalias(clienteDaTela: string, clienteFiltro: string | null, desde: string | null): AnomaliaRegistrada[] {
     const agora = agoraNoMinuto();
 
     // Ids na ordem em que a IAApi gravaria (a mais antiga primeiro).
@@ -173,6 +192,7 @@ function anomalias(clienteDaTela: string, clienteFiltro: string | null): Anomali
 
     return todas
         .filter((a) => !clienteFiltro || a.clienteId.toUpperCase() === clienteFiltro.toUpperCase())
+        .filter((a) => !desde || new Date(a.dataDeteccao).getTime() >= new Date(desde).getTime())
         .sort((a, b) => b.dataDeteccao.localeCompare(a.dataDeteccao) || b.id - a.id);
 }
 
@@ -210,7 +230,8 @@ export async function responderFake(
     const cliente = clienteDaTela || import.meta.env.VITE_CLIENTE_ID?.trim() || "PK7";
 
     if (metodo === "get" && partes.length === 1 && partes[0] === "anomalias") {
-        return { status: 200, data: anomalias(cliente, endereco.searchParams.get("clienteId")) };
+        const { searchParams } = endereco;
+        return { status: 200, data: anomalias(cliente, searchParams.get("clienteId"), searchParams.get("desde")) };
     }
 
     if (metodo === "get" && partes.length === 3 && partes[0] === "anomalias" && partes[2] === "feedback") {

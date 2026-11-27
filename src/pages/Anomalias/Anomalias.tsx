@@ -11,6 +11,8 @@ import {
     TableCell,
     TableHead,
     TableRow,
+    ToggleButton,
+    ToggleButtonGroup,
     Typography,
 } from "@mui/material";
 
@@ -37,6 +39,27 @@ type Anomalia = AnomaliaRegistrada;
 // Atualização automática da lista (o sino do topo também consulta a cada 30 s).
 const ATUALIZAR_A_CADA_MS = 30_000;
 
+// Período pedido à API (?desde=): VITE_ANOMALIAS_HORAS, padrão 24. O seletor oferece 6 h, 24 h e 7 dias
+// (e o valor da variável, se for outro).
+function lerHoras(texto: string | undefined): number {
+    const numero = Number(texto?.trim().replace(",", "."));
+    return Number.isFinite(numero) && numero > 0 ? numero : 24;
+}
+
+const HORAS_PADRAO = lerHoras(import.meta.env.VITE_ANOMALIAS_HORAS);
+const PERIODOS_HORAS = [...new Set([6, 24, 168, HORAS_PADRAO])].sort((a, b) => a - b);
+
+// 6 → "6 h"; 24 → "24 h"; 168 → "7 dias" (dias só a partir de 48 h, inteiros).
+function periodoCurto(horas: number) {
+    return horas >= 48 && horas % 24 === 0 ? `${horas / 24} dias` : `${horas.toLocaleString("pt-BR")} h`;
+}
+
+// "últimas 24 h" / "últimos 7 dias".
+function periodoEmTexto(horas: number) {
+    const curto = periodoCurto(horas);
+    return curto.endsWith("dias") ? `últimos ${curto}` : `últimas ${curto}`;
+}
+
 function Anomalias() {
     const [anomalias, setAnomalias] = useState<Anomalia[]>([]);
     // Chave do episódio com o diagnóstico aberto.
@@ -49,11 +72,12 @@ function Anomalias() {
     const { clienteId } = useCliente();
     const [atualizadaEm, setAtualizadaEm] = useState<Date | null>(null);
     const [atualizando, setAtualizando] = useState(false);
+    const [horas, setHoras] = useState(HORAS_PADRAO);
 
     // Só o cliente da tela: a API filtra por ?clienteId= e a tela confere de novo
     // (sem diferença de maiúsculas; PK29 não entra no PK2).
     const carregarAnomalias = useCallback(() => {
-        return listarAnomalias(clienteId)
+        return listarAnomalias(clienteId, new Date(Date.now() - horas * 3_600_000))
             .then((lista) => {
                 setAnomalias(
                     lista.filter((anomalia) => anomalia.clienteId.toUpperCase() === clienteId.toUpperCase())
@@ -63,7 +87,7 @@ function Anomalias() {
             .catch((error) =>
                 console.error("Erro ao buscar anomalias:", error)
             );
-    }, [clienteId]);
+    }, [clienteId, horas]);
 
     // Ao abrir e a cada 30 s: uma anomalia nova aparece sem recarregar a página.
     useEffect(() => {
@@ -177,11 +201,28 @@ function Anomalias() {
                 }}
             >
                 <Typography color="text.secondary" sx={{ fontSize: 13 }}>
-                    Leituras anômalas seguidas da mesma tag formam um episódio; mais de{" "}
+                    Período: <b>{periodoEmTexto(horas)}</b>. Leituras anômalas seguidas da mesma tag formam um
+                    episódio; mais de{" "}
                     {INTERVALO_EPISODIO_MIN.toLocaleString("pt-BR")} min sem anomalia começa outro.
                 </Typography>
 
                 <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+                    <ToggleButtonGroup
+                        size="small"
+                        exclusive
+                        value={horas}
+                        onChange={(_evento, valor: number | null) => {
+                            if (valor !== null) setHoras(valor);
+                        }}
+                        aria-label="Período"
+                    >
+                        {PERIODOS_HORAS.map((opcao) => (
+                            <ToggleButton key={opcao} value={opcao} sx={{ px: 1.5, py: 0.25, textTransform: "none" }}>
+                                {periodoCurto(opcao)}
+                            </ToggleButton>
+                        ))}
+                    </ToggleButtonGroup>
+
                     <Typography color="text.secondary" sx={{ fontSize: 13 }}>
                         {atualizadaEm
                             ? `Atualizada às ${atualizadaEm.toLocaleTimeString("pt-BR")} · atualiza sozinha a cada 30 s`
@@ -357,7 +398,7 @@ function Anomalias() {
                             color="text.secondary"
                             sx={{ mt: 3 }}
                         >
-                            Nenhuma anomalia encontrada no momento.
+                            Nenhuma anomalia nas {periodoEmTexto(horas)}.
                         </Typography>
                     )}
                 </CardContent>
