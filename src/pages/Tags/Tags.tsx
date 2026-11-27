@@ -490,7 +490,14 @@ function Tags() {
                                                                 </Button>
                                                             </Box>
 
-                                                            <Box sx={detailBoxStyle}>
+                                                            {/* Sem a caixa de ações, sobram 7 caixas: esta, a última, ocupa
+                                                                as duas colunas para não deixar buraco à direita. */}
+                                                            <Box
+                                                                sx={{
+                                                                    ...detailBoxStyle,
+                                                                    ...(acoesNaMensagem && { gridColumn: { md: "1 / -1" } }),
+                                                                }}
+                                                            >
                                                                 <Box sx={detailTitleStyle}>
                                                                     <RuleIcon fontSize="small" />
                                                                     Regras desta tag
