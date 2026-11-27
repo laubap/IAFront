@@ -1,6 +1,5 @@
 import {
     Box,
-    Button,
     Card,
     CardContent,
     Chip,
@@ -9,7 +8,6 @@ import {
 } from "@mui/material";
 
 import SmartToyIcon from "@mui/icons-material/SmartToy";
-import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 
 interface Prioridade {
     tipo: "equipamento" | "processo" | "tag";
@@ -22,7 +20,9 @@ interface PriorityPanelProps {
     prioridades?: Prioridade[];
 }
 
+// Sem `prioridades`, mostra uma lista fixa de exemplo (ainda não vem da IA): marcada como "Exemplo".
 function PriorityPanel({ prioridades }: PriorityPanelProps) {
+    const exemplo = prioridades === undefined;
     const lista = prioridades ?? [
         {
             tipo: "equipamento",
@@ -59,7 +59,15 @@ function PriorityPanel({ prioridades }: PriorityPanelProps) {
                     <Typography variant="h6">
                         Prioridades da IA
                     </Typography>
+
+                    {exemplo && <Chip label="Exemplo" size="small" variant="outlined" />}
                 </Box>
+
+                {exemplo && (
+                    <Typography color="text.secondary" sx={{ fontSize: 13, mt: -2, mb: 2 }}>
+                        Dados ilustrativos: este painel ainda não vem da IA.
+                    </Typography>
+                )}
 
                 {lista.map((item, index) => (
                     <Box key={`${item.tipo}-${item.titulo}`}>
@@ -84,15 +92,6 @@ function PriorityPanel({ prioridades }: PriorityPanelProps) {
                         {index < lista.length - 1 && <Divider sx={{ my: 2 }} />}
                     </Box>
                 ))}
-
-                <Button
-                    fullWidth
-                    variant="outlined"
-                    endIcon={<ArrowForwardIcon />}
-                    sx={{ mt: 2 }}
-                >
-                    Ver detalhes
-                </Button>
             </CardContent>
         </Card>
     );
