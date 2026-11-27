@@ -1,18 +1,9 @@
 import { useEffect, useState } from "react";
 import { Box, Button, Chip, Typography } from "@mui/material";
 import PsychologyIcon from "@mui/icons-material/Psychology";
-import { api } from "../../../services/api";
+import { listarFeedbacksAnomalia } from "../../../services/anomalias";
+import type { FeedbackAnomalia } from "../../../services/anomalias";
 
-interface FeedbackAnomalia {
-    id: number;
-    anomaliaId: number;
-    tagName: string;
-    categoriaFalha: string | null;
-    tipoFalha: string | null;
-    descricao: string | null;
-    acaoTomada: string | null;
-    dataRegistro: string;
-}
 
 interface Props {
     anomaliaId: number;
@@ -26,8 +17,8 @@ function FeedbackHistoricoCard({ anomaliaId, onRegistrarNovo }: Props) {
     useEffect(() => {
         setCarregando(true);
 
-        api.get(`/anomalias/${anomaliaId}/feedback`)
-            .then((response) => setFeedbacks(response.data))
+        listarFeedbacksAnomalia(anomaliaId)
+            .then(setFeedbacks)
             .catch((error) => console.error("Erro ao buscar feedbacks:", error))
             .finally(() => setCarregando(false));
     }, [anomaliaId]);

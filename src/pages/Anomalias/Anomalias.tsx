@@ -22,33 +22,11 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import FeedbackAnomaliaDialog from "../../components/FeedbackAnomaliaDialog/FeedbackAnomaliaDialog";
 import AnomaliaDiagnosticCard from "../../components/AnomaliaDiagnosticCard/AnomaliaDiagnosticCard";
-import { api } from "../../services/api";
+import { listarAnomalias } from "../../services/anomalias";
+import type { AnomaliaRegistrada } from "../../services/anomalias";
 
-interface FeedbackSemelhante {
-    totalOcorrencias: number;
-    motivoMaisComum: string;
-    percentual: number;
-    mensagem: string;
-}
-
-interface Anomalia {
-    id: number;
-    clienteId: string;
-    tagName: string;
-    tipoTag: string;
-    valor: number;
-    score: number;
-    ehAnomalia: boolean;
-    mensagem: string;
-    criticidade: string | null;
-    riscoProcesso: number;
-    classificacaoRisco: string | null;
-    tendenciaRisco: string | null;
-    tendenciaValor: string | null;
-    dataDeteccao: string;
-    feedbackSemelhante: FeedbackSemelhante | null;
-    status: number;
-}
+// status: a rota GET /api/anomalias não devolve (fica sempre vazio).
+type Anomalia = AnomaliaRegistrada & { status?: number };
 
 function Anomalias() {
     const [anomalias, setAnomalias] = useState<Anomalia[]>([]);
@@ -65,8 +43,8 @@ function Anomalias() {
     }, []);
 
     function carregarAnomalias() {
-        api.get("/anomalias")
-            .then((response) => setAnomalias(response.data))
+        listarAnomalias()
+            .then(setAnomalias)
             .catch((error) =>
                 console.error("Erro ao buscar anomalias:", error)
             );
@@ -116,14 +94,14 @@ function Anomalias() {
         return "success";
     }
 
-    function textoStatus(status: number) {
+    function textoStatus(status: number | undefined) {
         if (status === 2) return "Descartada";
         if (status === 1) return "Confirmada";
 
         return "Pendente";
     }
 
-    function corStatus(status: number) {
+    function corStatus(status: number | undefined) {
         if (status === 2) return "error";
         if (status === 1) return "success";
 

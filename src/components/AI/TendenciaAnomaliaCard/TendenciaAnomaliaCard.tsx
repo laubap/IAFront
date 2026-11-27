@@ -13,17 +13,11 @@ import {
     YAxis,
 } from "recharts";
 
-import { api } from "../../../services/api";
+import { lerHistoricoTag } from "../../../services/anomalias";
+import type { PontoHistorico } from "../../../services/anomalias";
 
-interface HistoricoItem {
-    dataHora: string;
-    valor: number;
-}
-
-// GET /api/tags/historico/{clienteId}/{tagName}: a lista vem dentro de "historico".
-interface HistoricoResposta {
-    historico: HistoricoItem[];
-}
+// GET /api/tags/historico/{clienteId}/{tagName} (services/anomalias; modo falso VITE_ANOMALIAS_FAKE).
+type HistoricoItem = PontoHistorico;
 
 interface Props {
     // Cliente da própria anomalia (a lista pode trazer outros clientes; a API procura o perfil por cliente + tag).
@@ -44,10 +38,8 @@ function TendenciaAnomaliaCard({ clienteId, tagName, horas = 6, dataAnomalia }: 
         setCarregando(true);
         setErro("");
 
-        api.get<HistoricoResposta>(
-            `/tags/historico/${encodeURIComponent(clienteId)}/${encodeURIComponent(tagName)}?horas=${horas}`
-        )
-            .then((response) => setHistorico(response.data.historico ?? []))
+        lerHistoricoTag(clienteId, tagName, horas)
+            .then(setHistorico)
             .catch((error) => {
                 console.error("Erro ao buscar histórico da tag:", error);
                 setErro("Não foi possível carregar a tendência da tag.");
