@@ -28,6 +28,7 @@ import AnomaliaDiagnosticCard from "../../components/AnomaliaDiagnosticCard/Anom
 import NomeTag from "../../components/NomeTag/NomeTag";
 import { useCliente } from "../../contexts/ClienteContext";
 import { HORAS_ANOMALIAS_PADRAO, listarAnomalias } from "../../services/anomalias";
+import { ALTURA_TOPO_PX } from "../../services/modoFake";
 import type { AnomaliaRegistrada } from "../../services/anomalias";
 import { agruparEpisodios, episodioDoAviso, INTERVALO_EPISODIO_MIN, lerAviso } from "../../utils/episodiosAnomalia";
 import { separarMensagem } from "../../utils/mensagemIA";
@@ -351,7 +352,7 @@ function Anomalias() {
                                             hover
                                             id={idLinhaEpisodio(episodio.chave)}
                                             sx={{
-                                                scrollMarginTop: 96,
+                                                scrollMarginTop: `${ALTURA_TOPO_PX + 24}px`,
                                                 ...(destacado && {
                                                     backgroundColor: "rgba(37, 99, 235, 0.16)",
                                                     boxShadow: "inset 4px 0 0 #60A5FA",

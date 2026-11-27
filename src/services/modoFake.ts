@@ -1,0 +1,13 @@
+import { anomaliasModoFake } from "./anomalias";
+import { regrasTagsModoFake } from "./regrasTags";
+import { relacoesTagsModoFake } from "./relacoesTags";
+import { treinoPerfilModoFake } from "./treinoPerfil";
+
+// Algum modo de dados falsos ligado (VITE_TREINO_PERFIL_FAKE, VITE_RELACOES_TAGS_FAKE, VITE_REGRAS_TAGS_FAKE,
+// VITE_ANOMALIAS_FAKE): a faixa "Dados de exemplo" fica fixa no topo de todas as telas (Header).
+export const algumModoFake = treinoPerfilModoFake || relacoesTagsModoFake || regrasTagsModoFake || anomaliasModoFake;
+
+// Altura da barra fixa do topo (Header): a barra de 72 px, mais a faixa quando aparece. O layout e quem rola
+// até um elemento descontam essa altura.
+export const ALTURA_FAIXA_EXEMPLO_PX = 32;
+export const ALTURA_TOPO_PX = 72 + (algumModoFake ? ALTURA_FAIXA_EXEMPLO_PX : 0);

@@ -21,6 +21,9 @@ import CircleIcon from "@mui/icons-material/Circle";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 
 import { useCliente } from "../../contexts/ClienteContext";
+import FaixaDadosExemplo from "../FaixaDadosExemplo/FaixaDadosExemplo";
+import NomeTag from "../NomeTag/NomeTag";
+import { textoComTagsCurtas } from "../../utils/nomeTag";
 import { listarNotificacoes } from "../../services/anomalias";
 import type { NotificacaoAnomalia } from "../../services/anomalias";
 import { enderecoDoAviso } from "../../utils/episodiosAnomalia";
@@ -226,7 +229,7 @@ function Header() {
                                         </Box>
 
                                         <Typography sx={{ fontWeight: 800 }}>
-                                            {notificacao.tagName}
+                                            <NomeTag tag={notificacao.tagName} />
                                         </Typography>
 
                                         <Typography sx={{ fontSize: 14, mb: 1 }}>
@@ -234,7 +237,7 @@ function Header() {
                                         </Typography>
 
                                         <Typography color="text.secondary" sx={{ fontSize: 13 }}>
-                                            {resumoMensagem(notificacao.mensagem)}
+                                            {resumoMensagem(textoComTagsCurtas(notificacao.mensagem ?? "", clienteId))}
                                         </Typography>
 
                                         <Typography
@@ -278,6 +281,9 @@ function Header() {
                         </Box>
                     </Box>
                 </Toolbar>
+
+                {/* Com algum modo de dados falsos ligado (services/modoFake); fixa junto com a barra. */}
+                <FaixaDadosExemplo />
             </AppBar>
 
             <Snackbar
@@ -292,7 +298,7 @@ function Header() {
                     onClose={() => setNotificacaoPopup(null)}
                     sx={{ width: "100%" }}
                 >
-                    Anomalia detectada: {notificacaoPopup?.tagName}
+                    Anomalia detectada: {notificacaoPopup && <NomeTag tag={notificacaoPopup.tagName} />}
                 </Alert>
             </Snackbar>
         </>

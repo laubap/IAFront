@@ -22,6 +22,7 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import CategoryIcon from "@mui/icons-material/Category";
 
 import Header from "../components/Header/Header";
+import { ALTURA_TOPO_PX } from "../services/modoFake";
 import AppBreadcrumbs from "../components/Breadcrumbs/AppBreadcrumbs";
 import PsychologyIcon from "@mui/icons-material/Psychology";
 import AutoStoriesIcon from "@mui/icons-material/AutoStories";
@@ -120,7 +121,7 @@ function MainLayout() {
                     },
                 }}
             >
-                <Toolbar sx={{ minHeight: "72px !important" }} />
+                <Toolbar sx={{ minHeight: `${ALTURA_TOPO_PX}px !important` }} />
 
                 <List sx={{ px: 1 }}>
                     {renderMenu(menuDashboard)}
@@ -160,7 +161,8 @@ function MainLayout() {
                     minHeight: "100vh",
                 }}
             >
-                <Toolbar sx={{ minHeight: "72px !important" }} />
+                {/* Espaço da barra fixa do topo (mais a faixa "Dados de exemplo", se aparecer). */}
+                <Toolbar sx={{ minHeight: `${ALTURA_TOPO_PX}px !important` }} />
 
                 <AppBreadcrumbs />
 
