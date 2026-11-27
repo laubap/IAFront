@@ -2,15 +2,21 @@ import { Box, Chip, Divider, Typography } from "@mui/material";
 
 import PsychologyIcon from "@mui/icons-material/Psychology";
 
+import MensagemIA from "../../MensagemIA/MensagemIA";
+
 interface Props {
     mensagem: string;
+    // Cliente da anomalia: os nomes de tag dele aparecem curtos na mensagem.
+    clienteId: string;
     classificacao: string | null;
     tipoTag: string;
+    // Quando a leitura foi detectada (DataDeteccao).
     data: string;
 }
 
 function AnaliseInteligenteCard({
     mensagem,
+    clienteId,
     classificacao,
     tipoTag,
     data,
@@ -83,14 +89,8 @@ function AnaliseInteligenteCard({
 
             <Divider sx={{ my: 3 }} />
 
-            <Typography
-                sx={{
-                    lineHeight: 1.8,
-                    fontSize: 15,
-                }}
-            >
-                {mensagem}
-            </Typography>
+            {/* Inteira, com as ações recomendadas separadas (mensagem G1 da IAApi). */}
+            <MensagemIA mensagem={mensagem} clienteId={clienteId} />
 
             <Divider sx={{ my: 3 }} />
 
@@ -124,7 +124,7 @@ function AnaliseInteligenteCard({
                         color="text.secondary"
                         sx={{ fontSize: 13 }}
                     >
-                        Última análise
+                        Detectada em
                     </Typography>
 
                     <Typography

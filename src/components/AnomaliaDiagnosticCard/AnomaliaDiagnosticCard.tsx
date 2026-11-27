@@ -45,9 +45,10 @@ function AnomaliaDiagnosticCard({ anomalia, onRegistrarCausa }: Props) {
         >
             <AnaliseInteligenteCard
                 mensagem={anomalia.mensagem}
+                clienteId={anomalia.clienteId}
                 classificacao={anomalia.classificacaoRisco}
                 tipoTag={anomalia.tipoTag}
-                data={new Date().toISOString()}
+                data={anomalia.dataDeteccao}
             />
 
             <IndicadoresIaCard
