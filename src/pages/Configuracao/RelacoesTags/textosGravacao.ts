@@ -1,9 +1,13 @@
-import { textoTrava } from "../TreinoPerfil/textosAjuda";
+import { criarTrava } from "../../../utils/trava";
 
 // Textos de aplicar, voltar, ativar e desativar na tela Relações entre tags.
 
 // Por que as ações que gravam estão desabilitadas sem VITE_PERMITIR_GRAVAR_RELACAO=1.
-export const TEXTO_TRAVA_RELACAO = textoTrava("VITE_PERMITIR_GRAVAR_RELACAO");
+export const TRAVA_RELACAO = criarTrava(
+    "Ajuste das relações",
+    "Muda a detecção de verdade.",
+    "VITE_PERMITIR_GRAVAR_RELACAO"
+);
 
 // Ajuda (?) dos passos e das ações.
 export const AJUDA_GRAVACAO = {

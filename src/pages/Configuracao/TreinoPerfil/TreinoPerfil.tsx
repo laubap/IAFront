@@ -50,7 +50,7 @@ import PassoGuiado from "./PassoGuiado";
 import PerfilAtual from "./PerfilAtual";
 import { ResumoAplicarPerfil, ResumoVoltarPerfil } from "./ResumosPerfil";
 import SeletorPeriodo from "./SeletorPeriodo";
-import { AJUDA, TEXTOS_APLICAR_PERFIL, TEXTOS_VOLTAR_PERFIL, textoTrava } from "./textosAjuda";
+import { AJUDA, TEXTOS_APLICAR_PERFIL, TEXTOS_VOLTAR_PERFIL, TRAVA_PERFIL } from "./textosAjuda";
 import type { ResultadoVoltar } from "./VoltarAnterior";
 import VoltarAnteriorDialog, { AvisoResultadoVoltar, BotaoVoltar } from "./VoltarAnterior";
 
@@ -59,7 +59,6 @@ type Etapa = 0 | 1 | 2 | 3 | 4;
 
 const LARGURA_COLUNA = 960;
 
-const TEXTO_TRAVA_PERFIL = textoTrava("VITE_PERMITIR_GRAVAR_PERFIL");
 
 function Subtitulo({ texto, ajuda }: { texto: string; ajuda?: string }) {
     return (
@@ -364,7 +363,7 @@ function TreinoPerfil() {
                                 temAnterior={Boolean(consulta?.versaoAnterior)}
                                 textoSemAnterior={TEXTOS_VOLTAR_PERFIL.semAnteriorBotao}
                                 permitido={gravarPerfilPermitido}
-                                textoTrava={TEXTO_TRAVA_PERFIL}
+                                trava={TRAVA_PERFIL}
                                 desabilitado={ocupado}
                                 aoClicar={() => setDialogVoltarAberto(true)}
                             />
@@ -616,7 +615,7 @@ function TreinoPerfil() {
                             temAnterior={Boolean(consulta?.versaoAnterior)}
                             textoSemAnterior={TEXTOS_VOLTAR_PERFIL.semAnteriorBotao}
                             permitido={gravarPerfilPermitido}
-                            textoTrava={TEXTO_TRAVA_PERFIL}
+                            trava={TRAVA_PERFIL}
                             desabilitado={ocupado}
                             aoClicar={() => setDialogVoltarAberto(true)}
                         />
@@ -647,7 +646,7 @@ function TreinoPerfil() {
                             textos={TEXTOS_APLICAR_PERFIL}
                             restanteMs={restanteMs}
                             permitido={gravarPerfilPermitido}
-                            textoTrava={TEXTO_TRAVA_PERFIL}
+                            trava={TRAVA_PERFIL}
                             processando={aplicando}
                             resultado={resultadoAplicar}
                             aoAplicar={aplicar}

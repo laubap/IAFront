@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Alert, AlertTitle, Box, Button, Tooltip, Typography } from "@mui/material";
 
+import type { Trava } from "../../../utils/trava";
 import ConfirmarAlteracaoDialog from "./ConfirmarAlteracaoDialog";
 import { formatarDataHora } from "./formatar";
 
@@ -25,8 +26,8 @@ interface BotaoVoltarProps {
     // Motivo mostrado quando não há versão anterior.
     textoSemAnterior: string;
     permitido: boolean;
-    // Motivo mostrado quando a gravação está travada (textoTrava(variavel)).
-    textoTrava: string;
+    // Mostrada quando a gravação está travada (utils/trava).
+    trava: Trava;
     desabilitado: boolean;
     aoClicar: () => void;
 }
@@ -36,11 +37,11 @@ export function BotaoVoltar({
     temAnterior,
     textoSemAnterior,
     permitido,
-    textoTrava,
+    trava,
     desabilitado,
     aoClicar,
 }: BotaoVoltarProps) {
-    const motivo = !temAnterior ? textoSemAnterior : !permitido ? textoTrava : null;
+    const motivo = !temAnterior ? textoSemAnterior : !permitido ? `${trava.texto}. ${trava.dica}` : null;
 
     const botao = (
         <Button size="small" color="inherit" disabled={Boolean(motivo) || desabilitado} onClick={aoClicar}>

@@ -9,11 +9,10 @@ import {
     CardContent,
     Chip,
     TextField,
-    Tooltip,
-    Typography,
 } from "@mui/material";
 
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
+import AvisoTrava from "../../components/AvisoTrava/AvisoTrava";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import { cadastroTagModoFake, configurarTag, listarTagsCadastradas } from "../../services/cadastroTag";
 import { mensagemDeErro } from "../../services/treinoPerfil";
@@ -21,17 +20,18 @@ import { useCliente } from "../../contexts/ClienteContext";
 import type { BridgeTag } from "../../contexts/ClienteContext";
 import { criarFiltroTags } from "../../utils/buscaTag";
 import { descricaoComUnidade, tagComDescricao, tagCurta } from "../../utils/nomeTag";
+import { criarTrava } from "../../utils/trava";
 
 // VITE_PERMITIR_GRAVAR_CADASTRO=1: libera "Cadastrar tag", que grava a configuração na IAApi.
 // Desligada por padrão, para não gravar por engano durante testes. No modo de dados falsos
 // (VITE_CADASTRO_TAG_FAKE=1) fica liberado: nada vai para a API.
 const gravarCadastroPermitido =
     cadastroTagModoFake || import.meta.env.VITE_PERMITIR_GRAVAR_CADASTRO === "1";
-const TEXTO_TRAVA_CADASTRO = "Cadastro desativado neste computador";
-// Só na dica do mouse.
-const DICA_TRAVA_CADASTRO =
-    "Cadastrar coloca a tag em monitoramento. Para liberar, ligue VITE_PERMITIR_GRAVAR_CADASTRO=1 no .env.local " +
-    "e reinicie o IAFront.";
+const TRAVA_CADASTRO = criarTrava(
+    "Cadastro",
+    "Cadastrar coloca a tag em monitoramento.",
+    "VITE_PERMITIR_GRAVAR_CADASTRO"
+);
 
 // A busca olha o código, a descrição, a unidade e o apelido.
 const filtrarTags = criarFiltroTags<BridgeTag>((tag) =>
@@ -178,16 +178,7 @@ function CadastrarTag() {
                         {processando ? "Cadastrando..." : "Cadastrar tag"}
                     </Button>
 
-                    {!gravarCadastroPermitido && (
-                        <Tooltip title={DICA_TRAVA_CADASTRO} arrow placement="bottom-start">
-                            <Typography
-                                variant="caption"
-                                sx={{ display: "table", mt: 1, color: "text.secondary", cursor: "help" }}
-                            >
-                                {TEXTO_TRAVA_CADASTRO}
-                            </Typography>
-                        </Tooltip>
-                    )}
+                    {!gravarCadastroPermitido && <AvisoTrava trava={TRAVA_CADASTRO} />}
 
                     {erro && (
                         <Alert variant="outlined" severity="error" sx={{ mt: 3, color: "text.primary" }}>

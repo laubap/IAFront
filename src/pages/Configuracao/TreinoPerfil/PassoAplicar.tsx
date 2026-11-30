@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Alert, AlertTitle, Box, Button, Typography } from "@mui/material";
 
+import AvisoTrava from "../../../components/AvisoTrava/AvisoTrava";
+import type { Trava } from "../../../utils/trava";
 import type { AvisoTreinoPerfil } from "../../../services/treinoPerfil";
 import { AvisosSimulacao } from "./AvisosSimulacao";
 import ConfirmarAlteracaoDialog from "./ConfirmarAlteracaoDialog";
@@ -37,8 +39,8 @@ interface PassoAplicarProps {
     textos: TextosAplicar;
     restanteMs: number | null;
     permitido: boolean;
-    // Motivo mostrado quando a gravação está travada (textoTrava(variavel)).
-    textoTrava: string;
+    // Mostrada quando a gravação está travada (utils/trava).
+    trava: Trava;
     processando: boolean;
     resultado: ResultadoAplicar | null;
     aoAplicar: () => Promise<void>;
@@ -65,7 +67,7 @@ function PassoAplicar({
     textos,
     restanteMs,
     permitido,
-    textoTrava,
+    trava,
     processando,
     resultado,
     aoAplicar,
@@ -156,11 +158,7 @@ function PassoAplicar({
                 )}
             </Box>
 
-            {!permitido && (
-                <Typography variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>
-                    {textoTrava}
-                </Typography>
-            )}
+            {!permitido && <AvisoTrava trava={trava} />}
 
             <ConfirmarAlteracaoDialog
                 aberto={confirmando}

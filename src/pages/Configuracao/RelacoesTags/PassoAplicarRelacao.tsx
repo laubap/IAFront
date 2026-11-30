@@ -3,7 +3,7 @@ import type { ResultadoAplicar } from "../TreinoPerfil/PassoAplicar";
 import PassoAplicar from "../TreinoPerfil/PassoAplicar";
 import NomeTag from "../../../components/NomeTag/NomeTag";
 import { r2EmTexto } from "./formatarRelacao";
-import { FRASE_APLICAR_LIGA, TEXTO_TRAVA_RELACAO, TEXTOS_APLICAR_RELACAO } from "./textosGravacao";
+import { FRASE_APLICAR_LIGA, TEXTOS_APLICAR_RELACAO, TRAVA_RELACAO } from "./textosGravacao";
 import type { PreviaPronta } from "./tipos";
 
 const TEXTO_DESFAZER_RECALIBRAR = 'Dá para desfazer depois com "Voltar ao anterior".';
@@ -70,7 +70,7 @@ function PassoAplicarRelacao({
             textos={TEXTOS_APLICAR_RELACAO}
             restanteMs={restanteMs}
             permitido={permitido}
-            textoTrava={TEXTO_TRAVA_RELACAO}
+            trava={TRAVA_RELACAO}
             processando={processando}
             resultado={resultado}
             aoAplicar={aoAplicar}

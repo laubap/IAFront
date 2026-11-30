@@ -12,10 +12,11 @@ import type { ResultadoVoltar } from "../TreinoPerfil/VoltarAnterior";
 import VoltarAnteriorDialog, { AvisoResultadoVoltar, BotaoVoltar } from "../TreinoPerfil/VoltarAnterior";
 import { contaEmTexto, lerPares, r2EmTexto, tagsDasEntradas } from "./formatarRelacao";
 import { condicaoEmTextoRotulada } from "../../../utils/rotulosEstado";
+import AvisoTrava from "../../../components/AvisoTrava/AvisoTrava";
 import { LegendaTags } from "../../../components/NomeTag/NomeTag";
 import { useCliente } from "../../../contexts/ClienteContext";
 import { tagComDescricao } from "../../../utils/nomeTag";
-import { AJUDA_GRAVACAO, origemEmTexto, TEXTO_TRAVA_RELACAO, TEXTOS_VOLTAR_RELACAO } from "./textosGravacao";
+import { AJUDA_GRAVACAO, origemEmTexto, TEXTOS_VOLTAR_RELACAO, TRAVA_RELACAO } from "./textosGravacao";
 
 export type ResultadoAtivacao =
     | { tipo: "feito"; ativar: boolean; alterado: boolean; hora: string }
@@ -135,7 +136,7 @@ function ResumoRelacao({
     const relacao = consulta?.relacao ?? null;
     const anterior = consulta?.versaoAnterior ?? null;
     const ocupado = desabilitado || processando !== null;
-    const motivoTrava = permitido ? null : TEXTO_TRAVA_RELACAO;
+    const motivoTrava = permitido ? null : `${TRAVA_RELACAO.texto}. ${TRAVA_RELACAO.dica}`;
 
     async function confirmarAtivacao(ativar: boolean) {
         await aoMudarAtivacao(ativar);
@@ -216,7 +217,7 @@ function ResumoRelacao({
                             temAnterior={Boolean(anterior)}
                             textoSemAnterior={TEXTOS_VOLTAR_RELACAO.semAnteriorBotao}
                             permitido={permitido}
-                            textoTrava={TEXTO_TRAVA_RELACAO}
+                            trava={TRAVA_RELACAO}
                             desabilitado={ocupado}
                             aoClicar={() => setDialogo("voltar")}
                         />
@@ -234,11 +235,7 @@ function ResumoRelacao({
                         <Ajuda texto={AJUDA_GRAVACAO.ativacao} />
                     </Box>
 
-                    {!permitido && (
-                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                            {TEXTO_TRAVA_RELACAO}
-                        </Typography>
-                    )}
+                    {!permitido && <AvisoTrava trava={TRAVA_RELACAO} />}
 
                     {resultadoVoltar && (
                         <AvisoResultadoVoltar

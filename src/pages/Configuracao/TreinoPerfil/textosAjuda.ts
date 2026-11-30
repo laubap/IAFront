@@ -1,12 +1,12 @@
+import { criarTrava } from "../../../utils/trava";
 import { K_DESVIOS } from "./faixaNormal";
 
-// Por que as ações que gravam estão desabilitadas sem a variável de liberação (ex.: VITE_PERMITIR_GRAVAR_PERFIL).
-export function textoTrava(variavel: string): string {
-    return (
-        `Travado neste computador: muda a detecção de verdade. Para liberar, ligue ${variavel}=1 ` +
-        "no .env.local e reinicie o IAFront."
-    );
-}
+// Por que "Aplicar" e "Voltar ao anterior" estão desabilitados sem VITE_PERMITIR_GRAVAR_PERFIL=1.
+export const TRAVA_PERFIL = criarTrava(
+    "Ajuste do perfil",
+    "Muda a detecção de verdade.",
+    "VITE_PERMITIR_GRAVAR_PERFIL"
+);
 
 // Textos do "Aplicar" e do "Voltar ao anterior" na tela Treino do perfil.
 export const TEXTOS_APLICAR_PERFIL = {
