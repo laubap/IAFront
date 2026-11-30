@@ -15,6 +15,7 @@ import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import QuickActions from "../../components/QuickActions/QuickActions";
 import PriorityPanel from "../../components/PriorityPanel/PriorityPanel";
+import NomeTag from "../../components/NomeTag/NomeTag";
 import { api } from "../../services/api";
 import { useCliente } from "../../contexts/ClienteContext";
 
@@ -168,7 +169,7 @@ function Dashboard() {
                                         />
 
                                         <Typography sx={{ fontWeight: 700 }}>
-                                            {anomalia.tagName}
+                                            <NomeTag tag={anomalia.tagName} completo />
                                         </Typography>
                                     </Box>
 

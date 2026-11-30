@@ -76,7 +76,7 @@ function Subtitulo({ texto, ajuda }: { texto: string; ajuda?: string }) {
 // Aplicar e voltar só ficam habilitados com VITE_PERMITIR_GRAVAR_PERFIL=1.
 // ?tag=NOME já abre com a tag escolhida, no passo ② (ex.: vindo de Cadastrar tag).
 function TreinoPerfil() {
-    const { clienteId, tags: tagsBridge } = useCliente();
+    const { clienteId, dadosDaTag } = useCliente();
     const periodoValidado = useMemo(() => periodoValidadoConfigurado(), []);
 
     // Lidos só na abertura da tela.
@@ -112,18 +112,10 @@ function TreinoPerfil() {
     const ocupado = simulando || aplicando || voltando;
 
     // Descrição e unidade vêm do catálogo do Bridge já carregado pelo ClienteContext (sem chamada nova).
-    const descricoes = useMemo(() => {
-        const mapa = new Map<string, DescricaoTag>();
-        for (const tag of tagsBridge) {
-            mapa.set(tag.fullName.toUpperCase(), {
-                descricao: tag.descricao || undefined,
-                unidade: tag.unidade || undefined,
-            });
-        }
-        return mapa;
-    }, [tagsBridge]);
-
-    const descricaoDe = (nome: string): DescricaoTag => descricoes.get(nome.toUpperCase()) ?? {};
+    const descricaoDe = (nome: string): DescricaoTag => {
+        const dados = dadosDaTag(nome);
+        return { descricao: dados?.descricao || undefined, unidade: dados?.unidade || undefined };
+    };
     const { descricao, unidade } = tagName ? descricaoDe(tagName) : ({} as DescricaoTag);
 
     useEffect(() => {

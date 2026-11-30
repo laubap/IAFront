@@ -252,7 +252,7 @@ function ListaTags({ tags, dadosDe }: { tags: string[]; dadosDe: DadosDe }) {
                         {indice > 0 && ", "}
                         {descricao ? (
                             <>
-                                {descricao} (<NomeTag tag={tag} />)
+                                {descricao} (<NomeTag tag={tag} semDescricao />)
                             </>
                         ) : (
                             <NomeTag tag={tag} />

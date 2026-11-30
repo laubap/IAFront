@@ -5,6 +5,7 @@ import ConhecimentoIaCard from "../AI/ConhecimentoIaCard";
 import IndicadoresIaCard from "../AI/IndicadoresIaCard";
 import TendenciaAnomaliaCard from "../AI/TendenciaAnomaliaCard";
 import FeedbackHistoricoCard from "../AI/FeedbackHistoricoCard";
+import { useCliente } from "../../contexts/ClienteContext";
 
 interface FeedbackSemelhante {
     totalOcorrencias: number;
@@ -43,6 +44,9 @@ interface Props {
 }
 
 function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props) {
+    const { dadosDaTag } = useCliente();
+    const unidade = dadosDaTag(anomalia.tagName)?.unidade;
+
     return (
         <Box
             sx={{
@@ -54,6 +58,7 @@ function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props)
             <AnaliseInteligenteCard
                 mensagem={anomalia.mensagem}
                 clienteId={anomalia.clienteId}
+                tagName={anomalia.tagName}
                 classificacao={anomalia.classificacaoRisco}
                 tipoTag={anomalia.tipoTag}
                 data={anomalia.dataDeteccao}
@@ -62,6 +67,7 @@ function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props)
 
             <IndicadoresIaCard
                 valor={anomalia.valor}
+                unidade={unidade}
                 score={anomalia.score}
                 risco={anomalia.riscoProcesso}
                 tendencia={anomalia.tendenciaValor}
@@ -70,6 +76,7 @@ function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props)
                 <TendenciaAnomaliaCard
         clienteId={anomalia.clienteId}
         tagName={anomalia.tagName}
+        unidade={unidade}
         horas={6}
         dataAnomalia={anomalia.dataDeteccao}
     />

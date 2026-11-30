@@ -26,6 +26,7 @@ import {
 } from "recharts";
 
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
+import NomeTag from "../../components/NomeTag/NomeTag";
 import { api } from "../../services/api";
 
 interface ConhecimentoIAResponse {
@@ -249,7 +250,7 @@ function ConhecimentoIA() {
                                 }}
                             >
                                 <Typography>
-                                    {tag.tagName}
+                                    <NomeTag tag={tag.tagName} completo />
                                 </Typography>
 
                                 <Typography sx={{ fontWeight: 700 }}>
@@ -284,7 +285,7 @@ function ConhecimentoIA() {
                                 }}
                             >
                                 <Typography sx={{ fontWeight: 700 }}>
-                                    {feedback.tagName}
+                                    <NomeTag tag={feedback.tagName} completo />
                                 </Typography>
 
                                 <Typography color="text.secondary">

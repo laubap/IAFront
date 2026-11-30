@@ -43,7 +43,7 @@ import type { RegrasDaTag, TagVisaoCliente } from "../../services/regrasTags";
 import MensagemIA from "../../components/MensagemIA/MensagemIA";
 import NomeTag from "../../components/NomeTag/NomeTag";
 import { separarMensagem } from "../../utils/mensagemIA";
-import { tagCurta } from "../../utils/nomeTag";
+import { descricaoParaMostrar, tagComDescricao } from "../../utils/nomeTag";
 import { mensagemDeErro } from "../../services/treinoPerfil";
 import Ajuda from "../Configuracao/TreinoPerfil/Ajuda";
 
@@ -286,10 +286,10 @@ function Tags() {
 
                                             <TableCell>
                                                 <Typography sx={{ fontWeight: 700 }}>
-                                                    <NomeTag tag={tag.tagName} />
+                                                    <NomeTag tag={tag.tagName} semDescricao />
                                                 </Typography>
                                                 <Typography color="text.secondary" sx={{ fontSize: 13 }}>
-                                                    {tag.descricao ?? tag.clienteId}
+                                                    {descricaoParaMostrar(dadosDe(tag.tagName)) || tag.clienteId}
                                                 </Typography>
                                             </TableCell>
 
@@ -546,7 +546,7 @@ function Tags() {
                     tagName={tagSelecionada.tagName}
                     onSuccess={() => {
                         setDialogAberto(false);
-                        setAvisoContexto(`Contexto da tag ${tagCurta(tagSelecionada.tagName)} salvo.`);
+                        setAvisoContexto(`Contexto da tag ${tagComDescricao(tagSelecionada.tagName, dadosDe(tagSelecionada.tagName))} salvo.`);
                         setVersaoLista((versao) => versao + 1);
                     }}
                 />

@@ -5,16 +5,19 @@ import SpeedIcon from "@mui/icons-material/Speed";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 
+import { leituraComUnidade, temEscala, valorConvertido } from "../../../utils/unidade";
 import { mostrarRiscoAnomalia } from "../../../services/anomalias";
 
 interface Props {
     valor: number;
+    // Unidade da tag (catálogo do Bridge). Com escala ("% x10"), mostra também o valor convertido.
+    unidade?: string;
     score: number;
     risco: number;
     tendencia: string | null;
 }
 
-function IndicadoresIaCard({ valor, score, risco, tendencia }: Props) {
+function IndicadoresIaCard({ valor, unidade, score, risco, tendencia }: Props) {
     return (
         <Box
             sx={{
@@ -27,7 +30,12 @@ function IndicadoresIaCard({ valor, score, risco, tendencia }: Props) {
                 gap: 2,
             }}
         >
-            <InfoBox titulo="Valor recebido" valor={valor} icon={<SpeedIcon />} />
+            <InfoBox
+                titulo="Valor recebido"
+                valor={leituraComUnidade(valor, unidade)}
+                detalhe={temEscala(unidade) ? `= ${valorConvertido(valor, unidade)}` : undefined}
+                icon={<SpeedIcon />}
+            />
 
             {mostrarRiscoAnomalia && (
                 <>
@@ -57,10 +65,12 @@ function IndicadoresIaCard({ valor, score, risco, tendencia }: Props) {
 function InfoBox({
     titulo,
     valor,
+    detalhe,
     icon,
 }: {
     titulo: string;
     valor: string | number;
+    detalhe?: string;
     icon: React.ReactNode;
 }) {
     return (
@@ -82,6 +92,11 @@ function InfoBox({
 
             <Typography sx={{ fontWeight: 800, mt: 1 }}>
                 {valor}
+                {detalhe && (
+                    <Box component="span" sx={{ fontWeight: 400, color: "text.secondary", ml: 1 }}>
+                        {detalhe}
+                    </Box>
+                )}
             </Typography>
         </Box>
     );

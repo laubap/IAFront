@@ -1,6 +1,9 @@
 import { Alert, Autocomplete, Box, Button, TextField, Typography } from "@mui/material";
 
 import NomeTag from "../../../components/NomeTag/NomeTag";
+import { useCliente } from "../../../contexts/ClienteContext";
+import { criarFiltroTags } from "../../../utils/buscaTag";
+import { descricaoComUnidade } from "../../../utils/nomeTag";
 
 interface PassoTagPrevistaProps {
     prevista: string;
@@ -31,6 +34,7 @@ function PassoTagPrevista({
     aoUsarSugerido,
     aoContinuar,
 }: PassoTagPrevistaProps) {
+    const { dadosDaTag } = useCliente();
     const podeUsarSugerido = nomeEditado && nomeSugerido !== "" && nomeSugerido !== nome;
 
     return (
@@ -51,6 +55,12 @@ function PassoTagPrevista({
                 <Autocomplete
                     freeSolo
                     options={opcoes}
+                    filterOptions={criarFiltroTags<string>((tag) => `${tag} ${descricaoComUnidade(dadosDaTag(tag))}`)}
+                    renderOption={({ key, ...props }, tag) => (
+                        <li key={key} {...props}>
+                            <NomeTag tag={tag} />
+                        </li>
+                    )}
                     value={prevista}
                     onChange={(_evento, valor) => aoMudarPrevista((valor ?? "").trim())}
                     onInputChange={(_evento, valor, motivo) => {
@@ -61,6 +71,7 @@ function PassoTagPrevista({
                             {...params}
                             label="Tag prevista"
                             placeholder="Escolha ou digite a tag"
+                            helperText={descricaoComUnidade(dadosDaTag(prevista)) || undefined}
                             slotProps={{
                                 ...params.slotProps,
                                 htmlInput: { ...params.slotProps.htmlInput, "aria-label": "Tag prevista" },

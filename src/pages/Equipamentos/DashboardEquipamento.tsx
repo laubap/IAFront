@@ -17,6 +17,7 @@ import HealthChart from "../../components/Charts/HealthChart";
 import TagStatusChart from "../../components/Charts/TagStatusChart";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import PrecisionManufacturingIcon from "@mui/icons-material/PrecisionManufacturing";
+import NomeTag from "../../components/NomeTag/NomeTag";
 import { api } from "../../services/api";
 
 interface Processo {
@@ -267,7 +268,7 @@ function DashboardEquipamento() {
                                     <Chip label={tag.status} color="warning" size="small" />
 
                                     <Typography sx={{ mt: 1, fontWeight: 600 }}>
-                                        {tag.tagName} - {tag.papelDaTag ?? "Sem papel informado"}
+                                        <NomeTag tag={tag.tagName} completo /> - {tag.papelDaTag ?? "Sem papel informado"}
                                     </Typography>
 
                                     <Typography color="text.secondary">

@@ -23,6 +23,8 @@ interface Props {
     // Cliente da própria anomalia (a lista pode trazer outros clientes; a API procura o perfil por cliente + tag).
     clienteId: string;
     tagName: string;
+    // Unidade da tag (catálogo do Bridge).
+    unidade?: string;
     // Janela mínima, em horas.
     horas?: number;
     dataAnomalia?: string;
@@ -55,7 +57,7 @@ function tolerancia(historico: HistoricoItem[]): number {
     return Math.max(60_000, 2 * mediana);
 }
 
-function TendenciaAnomaliaCard({ clienteId, tagName, horas = 6, dataAnomalia }: Props) {
+function TendenciaAnomaliaCard({ clienteId, tagName, unidade, horas = 6, dataAnomalia }: Props) {
     const [historico, setHistorico] = useState<HistoricoItem[]>([]);
     const [carregando, setCarregando] = useState(false);
     const [erro, setErro] = useState("");
@@ -221,6 +223,7 @@ function TendenciaAnomaliaCard({ clienteId, tagName, horas = 6, dataAnomalia }: 
                                 <Typography color="text.secondary">
                                     {new Date(pontoAnomalia.dataHora).toLocaleString("pt-BR")} — valor{" "}
                                     {pontoAnomalia.valor.toFixed(2)}
+                                    {unidade ? ` ${unidade}` : ""}
                                 </Typography>
                             ) : (
                                 <Typography color="text.secondary">

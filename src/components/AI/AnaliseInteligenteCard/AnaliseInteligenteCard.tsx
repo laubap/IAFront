@@ -1,14 +1,19 @@
+import type { ReactNode } from "react";
 import { Box, Chip, Divider, Typography } from "@mui/material";
 
 import PsychologyIcon from "@mui/icons-material/Psychology";
 
 import MensagemIA from "../../MensagemIA/MensagemIA";
+import NomeTag, { LegendaTags } from "../../NomeTag/NomeTag";
+import { tagsNoTexto } from "../../../utils/nomeTag";
 import { mostrarRiscoAnomalia } from "../../../services/anomalias";
 
 interface Props {
     mensagem: string;
     // Cliente da anomalia: os nomes de tag dele aparecem curtos na mensagem.
     clienteId: string;
+    // Tag da anomalia (nome completo).
+    tagName: string;
     classificacao: string | null;
     tipoTag: string;
     // Quando a leitura foi detectada (DataDeteccao).
@@ -20,11 +25,17 @@ interface Props {
 function AnaliseInteligenteCard({
     mensagem,
     clienteId,
+    tagName,
     classificacao,
     tipoTag,
     data,
     episodio,
 }: Props) {
+
+    // As outras tags da mensagem (ex.: as entradas de uma relação): a mensagem traz só os códigos.
+    const citadas = tagsNoTexto(mensagem ?? "", clienteId).filter(
+        (tag) => tag.toUpperCase() !== tagName.toUpperCase()
+    );
 
     function corStatus(status: string | null) {
 
@@ -98,6 +109,12 @@ function AnaliseInteligenteCard({
             {/* Inteira, com as ações recomendadas separadas (mensagem G1 da IAApi). */}
             <MensagemIA mensagem={mensagem} clienteId={clienteId} />
 
+            {citadas.length > 0 && (
+                <Box sx={{ mt: 1.5 }}>
+                    <LegendaTags tags={citadas} />
+                </Box>
+            )}
+
             <Divider sx={{ my: 3 }} />
 
             <Box
@@ -107,6 +124,8 @@ function AnaliseInteligenteCard({
                     flexWrap: "wrap",
                 }}
             >
+                <Dado rotulo="Tag" valor={<NomeTag tag={tagName} />} />
+
                 {mostrarRiscoAnomalia && <Dado rotulo="Tipo da Tag" valor={tipoTag} />}
 
                 {episodio ? (
@@ -125,7 +144,7 @@ function AnaliseInteligenteCard({
     );
 }
 
-function Dado({ rotulo, valor }: { rotulo: string; valor: string }) {
+function Dado({ rotulo, valor }: { rotulo: string; valor: ReactNode }) {
     return (
         <Box>
             <Typography color="text.secondary" sx={{ fontSize: 13 }}>

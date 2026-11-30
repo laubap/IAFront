@@ -24,6 +24,7 @@ import { useCliente } from "../../contexts/ClienteContext";
 import FaixaDadosExemplo from "../FaixaDadosExemplo/FaixaDadosExemplo";
 import NomeTag from "../NomeTag/NomeTag";
 import { textoComTagsCurtas } from "../../utils/nomeTag";
+import { leituraComUnidade } from "../../utils/unidade";
 import { listarNotificacoes } from "../../services/anomalias";
 import type { NotificacaoAnomalia } from "../../services/anomalias";
 import { enderecoDoAviso } from "../../utils/episodiosAnomalia";
@@ -41,7 +42,7 @@ function Header() {
     const primeiraBuscaRef = useRef(true);
 
     const navigate = useNavigate();
-    const { clienteId } = useCliente();
+    const { clienteId, dadosDaTag } = useCliente();
 
     useEffect(() => {
         const timer = setInterval(() => {
@@ -233,7 +234,13 @@ function Header() {
                                         </Typography>
 
                                         <Typography sx={{ fontSize: 14, mb: 1 }}>
-                                            Valor detectado: <strong>{notificacao.valor}</strong>
+                                            Valor detectado: {" "}
+                                            <strong>
+                                                {leituraComUnidade(
+                                                    notificacao.valor,
+                                                    dadosDaTag(notificacao.tagName)?.unidade
+                                                )}
+                                            </strong>
                                         </Typography>
 
                                         <Typography color="text.secondary" sx={{ fontSize: 13 }}>

@@ -32,7 +32,7 @@ import { ALTURA_TOPO_PX } from "../../services/modoFake";
 import type { AnomaliaRegistrada } from "../../services/anomalias";
 import { agruparEpisodios, episodioDoAviso, INTERVALO_EPISODIO_MIN, lerAviso } from "../../utils/episodiosAnomalia";
 import { separarMensagem } from "../../utils/mensagemIA";
-import { tagCurta, textoComTagsCurtas } from "../../utils/nomeTag";
+import { tagComDescricao, textoComTagsCurtas } from "../../utils/nomeTag";
 
 // Sem status (Pendente/Confirmada/Descartada) nem "Mostrar descartadas": a rota GET /api/anomalias não
 // devolve o Status, então o chip ficava sempre "Pendente" e a chave não fazia nada. Voltam quando a
@@ -77,7 +77,7 @@ function Anomalias() {
     const [dialogFeedback, setDialogFeedback] = useState(false);
     const [anomaliaSelecionada, setAnomaliaSelecionada] =
         useState<Anomalia | null>(null);
-    const { clienteId } = useCliente();
+    const { clienteId, dadosDaTag } = useCliente();
     const [atualizadaEm, setAtualizadaEm] = useState<Date | null>(null);
     const [atualizando, setAtualizando] = useState(false);
     const [horas, setHoras] = useState(HORAS_PADRAO);
@@ -312,7 +312,7 @@ function Anomalias() {
                 <Alert severity="info" variant="outlined" onClose={fecharAvisoAusente} sx={{ mb: 2 }}>
                     Este alerta não está mais na lista.
                     <Typography component="span" color="text.secondary" sx={{ fontSize: 13, ml: 1 }}>
-                        ({tagCurta(aviso.tag)}, leitura de {formatarHora(aviso.leitura)})
+                        ({tagComDescricao(aviso.tag, dadosDaTag(aviso.tag))}, leitura de {formatarHora(aviso.leitura)})
                     </Typography>
                 </Alert>
             )}
@@ -359,7 +359,7 @@ function Anomalias() {
                                                 }),
                                             }}
                                         >
-                                            <TableCell sx={{ whiteSpace: "nowrap" }}>
+                                            <TableCell sx={{ minWidth: 180, maxWidth: 260 }}>
                                                 <Typography sx={{ fontWeight: 700 }}>
                                                     <NomeTag tag={anomalia.tagName} />
                                                 </Typography>

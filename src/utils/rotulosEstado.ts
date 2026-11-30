@@ -1,5 +1,6 @@
 import type { RotuloEstado, TagEstadoCadastrada } from "../services/relacoesTags";
-import { tagCurta } from "./nomeTag";
+import type { DadosDescricaoTag } from "./nomeTag";
+import { descricaoParaMostrar, tagCurta } from "./nomeTag";
 import { lerPares } from "./paresTagNumero";
 
 // Rótulos dos estados (BACKLOG 45.5 da IAApi): "Bomba B-01 = Operando" em vez de "TAG42 = 2".
@@ -27,6 +28,16 @@ export function tagEstadoDe(
     tagsEstado: TagEstadoCadastrada[] | null | undefined
 ): TagEstadoCadastrada | undefined {
     return (tagsEstado ?? []).find((item) => igual(item.tag, tag));
+}
+
+// Só para mostrar: tag de estado sem equipamento cadastrado aparece com a descrição do catálogo, se houver.
+export function estadosComDescricao(
+    tagsEstado: TagEstadoCadastrada[],
+    dadosDe: (tag: string) => DadosDescricaoTag | undefined
+): TagEstadoCadastrada[] {
+    return tagsEstado.map((item) =>
+        item.equipamento ? item : { ...item, equipamento: descricaoParaMostrar(dadosDe(item.tag)) || null }
+    );
 }
 
 // Rótulos da tag (vazio quando não há).

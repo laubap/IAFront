@@ -26,6 +26,7 @@ import PsychologyIcon from "@mui/icons-material/Psychology";
 
 import { api } from "../../services/api";
 import { useCliente } from "../../contexts/ClienteContext";
+import NomeTag from "../NomeTag/NomeTag";
 import NovoConhecimentoRapidoDialog from "./NovoConhecimentoRapidoDialog";
 
 interface Props {
@@ -238,7 +239,7 @@ function FeedbackAnomaliaDialog({
                     </Typography>
 
                     <Typography color="text.secondary" sx={{ fontSize: 14 }}>
-                        Tag: {tagName}
+                        Tag: <NomeTag tag={tagName} />
                     </Typography>
                 </DialogTitle>
 

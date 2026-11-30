@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Alert, Box, Button, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
 
-import NomeTag from "../../../components/NomeTag/NomeTag";
+import NomeTag, { LegendaTags } from "../../../components/NomeTag/NomeTag";
 import TagTrendChart from "../../../components/TagTrendChart/TagTrendChart";
 import { tagCurta } from "../../../utils/nomeTag";
 import type { CandidatoRelacao, SimulacaoRelacao, TagEstadoCadastrada } from "../../../services/relacoesTags";
@@ -149,6 +149,7 @@ function PreviaRelacao({
             <Box>
                 <Subtitulo texto="A conta" ajuda={AJUDA.conta} />
                 <Typography sx={{ fontFamily: "monospace", fontSize: 17, color: "text.primary" }}>{conta}</Typography>
+                <LegendaTags tags={[candidato.tagPrevista, ...candidato.coeficientes.map((c) => c.tag)]} />
                 <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
                     Se a diferença média entre o medido e o estimado passar de <b>{textoTolerancia}</b> por{" "}
                     {candidato.persistenciaMinutos} minutos seguidos, a IA avisa na tag <NomeTag tag={candidato.tagPrevista} />.

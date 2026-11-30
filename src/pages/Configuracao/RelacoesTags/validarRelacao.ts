@@ -66,10 +66,14 @@ export function problemasDoPasso2(prevista: string, entradas: string[], condicao
     return [...new Set(problemas)];
 }
 
-// Nome da tag de estado para a tela: "TAG42 (Bomba B-01)".
+// Nome da tag de estado para a tela: "TAG42 (Bomba B-01)"; sem equipamento cadastrado, a descrição do
+// catálogo, se houver (estadosComDescricao): "TAG46 · Set-point de pressão (bar)".
 export function rotuloTagEstado(tag: string, tagsEstado: TagEstadoCadastrada[]): string {
     const cadastrada = tagsEstado.find((item) => igual(item.tag, tag));
-    return cadastrada?.equipamento ? `${tagCurta(tag)} (${cadastrada.equipamento})` : tagCurta(tag);
+    if (!cadastrada?.equipamento) return tagCurta(tag);
+    return cadastrada.equipamentoIaId === null
+        ? `${tagCurta(tag)} · ${cadastrada.equipamento}`
+        : `${tagCurta(tag)} (${cadastrada.equipamento})`;
 }
 
 // Nome sugerido: "TAG25 ← TAG33, TAG24 · Bomba B-01 = Operando, Bomba B-02 = Parada"

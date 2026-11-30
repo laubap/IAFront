@@ -10,9 +10,11 @@ import { numeroSimples } from "../TreinoPerfil/faixaNormal";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
 import type { ResultadoVoltar } from "../TreinoPerfil/VoltarAnterior";
 import VoltarAnteriorDialog, { AvisoResultadoVoltar, BotaoVoltar } from "../TreinoPerfil/VoltarAnterior";
-import { contaEmTexto, lerPares, r2EmTexto } from "./formatarRelacao";
+import { contaEmTexto, lerPares, r2EmTexto, tagsDasEntradas } from "./formatarRelacao";
 import { condicaoEmTextoRotulada } from "../../../utils/rotulosEstado";
-import { tagCurta } from "../../../utils/nomeTag";
+import { LegendaTags } from "../../../components/NomeTag/NomeTag";
+import { useCliente } from "../../../contexts/ClienteContext";
+import { tagComDescricao } from "../../../utils/nomeTag";
 import { AJUDA_GRAVACAO, origemEmTexto, TEXTO_TRAVA_RELACAO, TEXTOS_VOLTAR_RELACAO } from "./textosGravacao";
 
 export type ResultadoAtivacao =
@@ -41,13 +43,13 @@ interface ResumoRelacaoProps {
 type Dialogo = "voltar" | "ativar" | "desativar" | null;
 
 // O que acontece ao confirmar ativar/desativar (ou que nada muda, se já está assim).
-function textoDialogoAtivacao(relacao: RelacaoTag, ativar: boolean): string {
+function textoDialogoAtivacao(relacao: RelacaoTag, ativar: boolean, nomeDaTag: string): string {
     if (relacao.ativo === ativar) {
         const situacao = relacao.ativo ? "ativa" : "inativa";
         return `A relação ${relacao.nome} já está ${situacao}: confirmar não muda nada.`;
     }
     return ativar
-        ? `A IA volta a usar a relação ${relacao.nome} na tag ${tagCurta(relacao.tagName)}.`
+        ? `A IA volta a usar a relação ${relacao.nome} na tag ${nomeDaTag}.`
         : `A relação ${relacao.nome} fica guardada, mas a IA deixa de usá-la. Dá para ativar de novo depois.`;
 }
 
@@ -127,6 +129,7 @@ function ResumoRelacao({
     aoRecarregar,
     aoFechar,
 }: ResumoRelacaoProps) {
+    const { dadosDaTag } = useCliente();
     const [dialogo, setDialogo] = useState<Dialogo>(null);
 
     const relacao = consulta?.relacao ?? null;
@@ -195,6 +198,7 @@ function ResumoRelacao({
                                 {contaEmTexto(relacao.tagName, relacao.intercepto, lerPares(relacao.entradas))}
                             </Box>
                         </Linha>
+                        <LegendaTags tags={[relacao.tagName, ...tagsDasEntradas(relacao.entradas)]} />
                         <Linha rotulo="Condição">
                             {condicaoEmTextoRotulada(relacao.condicaoEstado, tagsEstado)}
                         </Linha>
@@ -307,7 +311,11 @@ function ResumoRelacao({
                     aoCancelar={() => setDialogo(null)}
                 >
                     <Typography>
-                        {textoDialogoAtivacao(relacao, dialogo === "ativar")}
+                        {textoDialogoAtivacao(
+                            relacao,
+                            dialogo === "ativar",
+                            tagComDescricao(relacao.tagName, dadosDaTag(relacao.tagName))
+                        )}
                     </Typography>
                 </ConfirmarAlteracaoDialog>
             )}

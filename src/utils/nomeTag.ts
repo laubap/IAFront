@@ -2,6 +2,10 @@
 // já que o cliente está escolhido no topo. O nome completo fica só na dica do mouse (componente NomeTag).
 // Só para mostrar: o que vai para a API continua com o nome completo.
 
+function escaparRegex(texto: string): string {
+    return texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export function tagCurta(tag: string): string {
     const partes = tag.trim().split(".");
     return partes[partes.length - 1];
@@ -28,6 +32,12 @@ export function descricaoComUnidade(dados: DadosDescricaoTag | null | undefined)
     return `${descricao} (${unidade})`.trim();
 }
 
+// O mesmo, sem a legenda de valores do fim ("Estado da bomba (0=Parada 1=Operando)" → "Estado da bomba").
+export function descricaoParaMostrar(dados: DadosDescricaoTag | null | undefined): string {
+    const descricao = (dados?.descricao ?? "").trim().replace(/\s*\([^()]*\d\s*=[^()]*\)$/, "");
+    return descricaoComUnidade({ descricao, unidade: dados?.unidade });
+}
+
 // "Vazao de Entrada" de "Vazao de Entrada (m3/h x10)": a descrição sem a unidade do fim. Vazia sem descrição.
 export function descricaoSemUnidade(dados: DadosDescricaoTag | null | undefined): string {
     const descricao = dados?.descricao?.trim() ?? "";
@@ -41,12 +51,23 @@ export function tagComDescricao(tag: string, dados: DadosDescricaoTag | null | u
     return texto ? `${tagCurta(tag)} · ${texto}` : tagCurta(tag);
 }
 
+// Tags do cliente citadas num texto vindo da API, com o nome completo, sem repetir.
+export function tagsNoTexto(texto: string, clienteId: string): string[] {
+    const escapado = escaparRegex(clienteId.trim());
+    if (!escapado) return [];
+
+    const achadas = new Map<string, string>();
+    for (const [tag] of texto.matchAll(new RegExp(`\\b${escapado}\\.\\w+`, "gi"))) {
+        if (!achadas.has(tag.toUpperCase())) achadas.set(tag.toUpperCase(), tag);
+    }
+    return [...achadas.values()];
+}
+
 // Nomes completos do cliente dentro de um texto vindo da API (ex.: a mensagem da IA):
 // "... PK2.TAG25 ficou ..." → "... TAG25 ficou ...". Não mexe em outro cliente (PK29.TAG1 fica).
 export function textoComTagsCurtas(texto: string, clienteId: string): string {
-    const cliente = clienteId.trim();
-    if (!cliente) return texto;
+    const escapado = escaparRegex(clienteId.trim());
+    if (!escapado) return texto;
 
-    const escapado = cliente.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return texto.replace(new RegExp(`\\b${escapado}\\.(?=\\w)`, "gi"), "");
 }

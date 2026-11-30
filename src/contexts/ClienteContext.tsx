@@ -73,7 +73,8 @@ async function atualizarTags() {
     );
 
     function dadosDaTag(tag: string) {
-        const nome = tag.trim().toUpperCase();
+        // "TAG27^2" (entrada ao quadrado de uma relação) é a TAG27.
+        const nome = tag.trim().toUpperCase().replace(/\^\d+$/, "");
         return porNome.get(nome.includes(".") ? nome : `${CLIENTE_ID}.${nome}`.toUpperCase());
     }
 

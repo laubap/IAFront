@@ -1,6 +1,9 @@
 import { Autocomplete, TextField } from "@mui/material";
 
-import { ChipNomeTag } from "../../../components/NomeTag/NomeTag";
+import NomeTag, { ChipNomeTag } from "../../../components/NomeTag/NomeTag";
+import { useCliente } from "../../../contexts/ClienteContext";
+import { criarFiltroTags } from "../../../utils/buscaTag";
+import { descricaoComUnidade } from "../../../utils/nomeTag";
 
 import { ENTRADAS_MAXIMAS } from "./validarRelacao";
 
@@ -16,6 +19,7 @@ interface SeletorEntradasProps {
 // Tags de entrada da relação (os coeficientes saem da calibração). A tela não impede escolher
 // mais de 4 nem a prevista: mostra o problema e trava o "Continuar" (ver validarRelacao).
 function SeletorEntradas({ entradas, opcoes, prevista, desabilitado, aoMudar }: SeletorEntradasProps) {
+    const { dadosDaTag } = useCliente();
     const demais = entradas.length > ENTRADAS_MAXIMAS;
 
     return (
@@ -23,6 +27,12 @@ function SeletorEntradas({ entradas, opcoes, prevista, desabilitado, aoMudar }: 
             multiple
             freeSolo
             options={opcoes}
+            filterOptions={criarFiltroTags<string>((tag) => `${tag} ${descricaoComUnidade(dadosDaTag(tag))}`)}
+            renderOption={({ key, ...props }, tag) => (
+                <li key={key} {...props}>
+                    <NomeTag tag={tag} />
+                </li>
+            )}
             value={entradas}
             disabled={desabilitado}
             filterSelectedOptions

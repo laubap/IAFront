@@ -13,7 +13,7 @@ import {
 } from "@mui/material";
 
 import type { RelacaoTagResumo, TagEstadoCadastrada } from "../../../services/relacoesTags";
-import NomeTag, { ChipNomeTag } from "../../../components/NomeTag/NomeTag";
+import NomeTag from "../../../components/NomeTag/NomeTag";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
 import { lerPares, r2EmTexto, tagsDasEntradas } from "./formatarRelacao";
@@ -120,13 +120,15 @@ function ListaRelacoes({
                             <TableCell sx={{ minWidth: 150 }}>
                                 <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{relacao.nome}</Typography>
                             </TableCell>
-                            <TableCell sx={{ whiteSpace: "nowrap" }}>
+                            <TableCell sx={{ minWidth: 150 }}>
                                 <NomeTag tag={relacao.tagPrevista} />
                             </TableCell>
-                            <TableCell>
-                                <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
+                            <TableCell sx={{ minWidth: 170 }}>
+                                <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
                                     {tagsDasEntradas(relacao.entradas).map((tag) => (
-                                        <ChipNomeTag key={tag} tag={tag} size="small" variant="outlined" />
+                                        <Box key={tag}>
+                                            <NomeTag tag={tag} />
+                                        </Box>
                                     ))}
                                 </Box>
                             </TableCell>
@@ -148,7 +150,7 @@ function ListaRelacoes({
                                 )}
                             </TableCell>
                             <TableCell>{r2EmTexto(relacao.r2)}</TableCell>
-                            <TableCell sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>
+                            <TableCell sx={{ color: "text.secondary" }}>
                                 {formatarDataHora(relacao.dataCalibracao)}
                             </TableCell>
                             <TableCell align="right">

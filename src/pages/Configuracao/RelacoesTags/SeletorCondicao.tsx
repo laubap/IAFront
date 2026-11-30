@@ -216,7 +216,7 @@ function SeletorCondicao({
                                                 <Tooltip title={item.tag}>
                                                     <span>{rotuloTagEstado(item.tag, tagsEstado)}</span>
                                                 </Tooltip>
-                                                {!item.equipamento && item.regime && (
+                                                {item.equipamentoIaId === null && item.regime && (
                                                     <Typography
                                                         component="span"
                                                         variant="body2"

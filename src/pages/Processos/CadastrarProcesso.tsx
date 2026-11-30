@@ -18,9 +18,10 @@ import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import { api } from "../../services/api";
 import { useCliente } from "../../contexts/ClienteContext";
+import { descricaoComUnidade, tagComDescricao } from "../../utils/nomeTag";
 
 function CadastrarProcesso() {
-    const { clienteId, tags, carregandoTags } = useCliente();
+    const { clienteId, tags, carregandoTags, dadosDaTag } = useCliente();
 
     const [nome, setNome] = useState("");
     const [descricao, setDescricao] = useState("");
@@ -137,17 +138,13 @@ function CadastrarProcesso() {
                             label="Tags vinculadas"
                             disabled={carregandoTags}
                             onChange={(e) => setTagsSelecionadas(e.target.value as string[])}
-                            renderValue={(selected) => selected.join(", ")}
+                            renderValue={(selected) => selected.map((tag) => tagComDescricao(tag, dadosDaTag(tag))).join("; ")}
                         >
                             {tags.map((tag) => (
                                 <MenuItem key={tag.fullName} value={tag.fullName}>
                                     <Checkbox checked={tagsSelecionadas.includes(tag.fullName)} />
                                     <ListItemText
-                                        primary={
-                                            tag.descricao
-                                                ? `${tag.fullName} — ${tag.descricao}`
-                                                : tag.fullName
-                                        }
+                                        primary={[tag.fullName, descricaoComUnidade(tag)].filter(Boolean).join(" — ")}
                                     />
                                 </MenuItem>
                             ))}

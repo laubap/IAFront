@@ -23,6 +23,7 @@ import {
     restaurarRelacaoAnterior,
     simularRelacao,
 } from "../../../services/relacoesTags";
+import { estadosComDescricao } from "../../../utils/rotulosEstado";
 import { mensagemDeErro, textoLocal } from "../../../services/treinoPerfil";
 import { COR } from "../TreinoPerfil/estilo";
 import type { Periodo } from "../TreinoPerfil/formatar";
@@ -67,7 +68,7 @@ function condicaoDaRelacao(relacao: RelacaoTagResumo): ItemCondicao[] {
 // ?tag=NOME (ex.: vindo do Treino do perfil) já abre a "Nova relação" com a tag sugerida como prevista;
 // "Nova relação" depois também a sugere.
 function RelacoesTags() {
-    const { clienteId, tags: tagsBridge } = useCliente();
+    const { clienteId, tags: tagsBridge, dadosDaTag } = useCliente();
     const periodoValidado = useMemo(() => periodoValidadoConfigurado(), []);
 
     // Lido só na abertura da tela.
@@ -442,9 +443,10 @@ function RelacoesTags() {
         consultaLida && consultaLida.id === selecionada && consultaLida.versao === versaoConsulta ? consultaLida : null;
     // undefined = lendo.
     const consulta = consultaAtual ? consultaAtual.consulta : undefined;
-    const unidadeDe = (tag: string | undefined) =>
-        tag ? tagsBridge.find((item) => item.fullName.toUpperCase() === tag.trim().toUpperCase())?.unidade : undefined;
+    const unidadeDe = (tag: string | undefined) => (tag ? dadosDaTag(tag)?.unidade : undefined);
     const unidade = unidadeDe(prevista);
+    // Para mostrar; o nome sugerido (que é gravado) continua com o cadastro como veio.
+    const tagsEstadoNaTela = tagsEstado && estadosComDescricao(tagsEstado, dadosDaTag);
 
     return (
         <Box sx={{ color: "text.primary", maxWidth: LARGURA_COLUNA }}>
@@ -470,7 +472,7 @@ function RelacoesTags() {
             <BlocoRelacoes
                 clienteId={clienteId}
                 relacoes={relacoes}
-                tagsEstado={tagsEstado}
+                tagsEstado={tagsEstadoNaTela}
                 erro={erroLista}
                 selecionada={selecionada ?? relacaoDoModo?.id ?? null}
                 ocupado={ocupado}
@@ -484,7 +486,7 @@ function RelacoesTags() {
                 <ResumoRelacao
                     consulta={consulta}
                     erro={consultaAtual?.erro ?? null}
-                    tagsEstado={tagsEstado}
+                    tagsEstado={tagsEstadoNaTela}
                     unidade={unidadeDe(consulta?.relacao.tagName)}
                     permitido={gravarRelacaoPermitido}
                     desabilitado={simulando || aplicando}
@@ -531,7 +533,7 @@ function RelacoesTags() {
                     }}
                     entradas={entradas}
                     condicao={condicao}
-                    tagsEstado={tagsEstado}
+                    tagsEstado={tagsEstadoNaTela}
                     erroTagsEstado={erroTagsEstado}
                     periodoEstados={periodoEstados}
                     origemPeriodo={periodoValidado ? "período validado" : "últimas 24 horas"}
