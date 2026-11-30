@@ -84,7 +84,7 @@ function Tags() {
     const [avisoContexto, setAvisoContexto] = useState<string | null>(null);
 
     const navigate = useNavigate();
-    const { clienteId, tags: catalogo } = useCliente();
+    const { clienteId, dadosDaTag } = useCliente();
 
     // Regras de todas as tags do cliente (só leitura), por nome da tag em maiúsculas.
     const [regras, setRegras] = useState<Map<string, RegrasDaTag> | null>(null);
@@ -108,7 +108,7 @@ function Tags() {
     }, [clienteId]);
 
     function unidadeDe(tagName: string) {
-        return catalogo.find((item) => item.fullName.toUpperCase() === tagName.toUpperCase())?.unidade || undefined;
+        return dadosDaTag(tagName)?.unidade || undefined;
     }
 
     useEffect(() => {
@@ -119,6 +119,13 @@ function Tags() {
 
     // visao-cliente devolve todos os clientes: fica só o do useCliente().
     const tagsDoCliente = tags.filter((tag) => tag.clienteId.toUpperCase() === clienteId.toUpperCase());
+
+    // Descrição do contexto da tag, quando houver; senão a do catálogo.
+    function dadosDe(tagName: string) {
+        const doCatalogo = dadosDaTag(tagName);
+        const doContexto = tagsDoCliente.find((tag) => tag.tagName.toUpperCase() === tagName.toUpperCase())?.descricao;
+        return { descricao: doContexto || doCatalogo?.descricao, unidade: doCatalogo?.unidade };
+    }
 
     function formatarData(data: string | null) {
         if (!data) return "-";
@@ -509,6 +516,7 @@ function Tags() {
                                                                     carregando={regras === null && erroRegras === null}
                                                                     erro={erroRegras}
                                                                     unidade={unidadeDe(tag.tagName)}
+                                                                    dadosDe={dadosDe}
                                                                 />
                                                             </Box>
                                                         </Box>

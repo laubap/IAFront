@@ -1,12 +1,15 @@
 import { Fragment } from "react";
 import type { ReactNode } from "react";
-import { Box, Chip, Typography } from "@mui/material";
+import { Box, Chip, Tooltip, Typography } from "@mui/material";
 
 import Ajuda from "../../pages/Configuracao/TreinoPerfil/Ajuda";
 import NomeTag from "../NomeTag/NomeTag";
 import type { RegrasDaTag } from "../../services/regrasTags";
+import type { DadosDescricaoTag } from "../../utils/nomeTag";
+import { descricaoSemUnidade } from "../../utils/nomeTag";
 import { lerPares } from "../../utils/paresTagNumero";
 import { numeroDoEstado, rotuloNaLista } from "../../utils/rotulosEstado";
+import { leituraComUnidade, lerUnidade, valorConvertido } from "../../utils/unidade";
 
 // Conteúdo do bloco "Regras desta tag" (lista de Tags), só leitura.
 // regras null/undefined = a tag não tem nenhuma regra cadastrada.
@@ -62,11 +65,13 @@ interface RegrasTagProps {
     regras: RegrasDaTag | null | undefined;
     carregando: boolean;
     erro: string | null;
-    // Unidade da tag (catálogo do Bridge), para a faixa válida.
+    // Unidade da tag (catálogo do Bridge), para a faixa válida. Com escala ("% x10"), a faixa sai convertida.
     unidade?: string;
+    // Descrição e unidade de outra tag (balanço de massa).
+    dadosDe: (tag: string) => DadosDescricaoTag | undefined;
 }
 
-function RegrasTag({ regras, carregando, erro, unidade }: RegrasTagProps) {
+function RegrasTag({ regras, carregando, erro, unidade, dadosDe }: RegrasTagProps) {
     if (carregando) return <Typography color="text.secondary">Lendo as regras…</Typography>;
     if (erro) return <Typography color="text.secondary">Não foi possível ler as regras: {erro}</Typography>;
 
@@ -83,7 +88,6 @@ function RegrasTag({ regras, carregando, erro, unidade }: RegrasTagProps) {
     if (vazia) return <Typography color="text.secondary">Nenhuma regra cadastrada para esta tag.</Typography>;
 
     const { faixaValida, estadoEquipamento, contadorVida, valorCongelado, balancoMassa, relacoes } = regras;
-    const comUnidade = (valor: number) => `${numero(valor)}${unidade ? ` ${unidade}` : ""}`;
 
     return (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
@@ -95,14 +99,14 @@ function RegrasTag({ regras, carregando, erro, unidade }: RegrasTagProps) {
 
             {faixaValida && (
                 <Item titulo="Faixa válida" ajuda={AJUDA.faixaValida} situacao={<Situacao ligada={faixaValida.ligada} />}>
-                    De {comUnidade(faixaValida.minimo)} a {comUnidade(faixaValida.maximo)}. Fora disso é falha do
-                    instrumento.
+                    De <FaixaEmTexto minimo={faixaValida.minimo} maximo={faixaValida.maximo} unidade={unidade} />. Fora
+                    disso é falha do instrumento.
                     {faixaValida.minimoIndicaFalha && faixaValida.maximoIndicaFalha
-                        ? " No mínimo e no máximo também."
+                        ? " Valor igual ao mínimo ou ao máximo também indica sensor travado."
                         : faixaValida.maximoIndicaFalha
-                          ? " No máximo também."
+                          ? " Valor igual ao máximo também indica sensor travado."
                           : faixaValida.minimoIndicaFalha
-                            ? " No mínimo também."
+                            ? " Valor igual ao mínimo também indica sensor travado."
                             : ""}
                 </Item>
             )}
@@ -159,6 +163,7 @@ function RegrasTag({ regras, carregando, erro, unidade }: RegrasTagProps) {
                         papel={balancoMassa.papel}
                         fluxos={balancoMassa.fluxos}
                         tagNivel={balancoMassa.tagNivel ?? null}
+                        dadosDe={dadosDe}
                     />
                 </Item>
             )}
@@ -184,14 +189,31 @@ function RegrasTag({ regras, carregando, erro, unidade }: RegrasTagProps) {
     );
 }
 
+// "0 a 100 %" (unidade "% x10"); a dica do mouse mostra a faixa como vem na leitura. Sem escala, sem dica.
+function FaixaEmTexto({ minimo, maximo, unidade }: { minimo: number; maximo: number; unidade?: string }) {
+    const { fator } = lerUnidade(unidade);
+    const faixa = `${numero(minimo / fator)} a ${valorConvertido(maximo, unidade)}`;
+    if (fator === 1) return <>{faixa}</>;
+
+    return (
+        <Tooltip title={`Na leitura: ${numero(minimo)} a ${leituraComUnidade(maximo, unidade)}`}>
+            <span>{faixa}</span>
+        </Tooltip>
+    );
+}
+
+type DadosDe = RegrasTagProps["dadosDe"];
+
 function BalancoEmTexto({
     papel,
     fluxos,
     tagNivel,
+    dadosDe,
 }: {
     papel: "nivel" | "vazao";
     fluxos: string;
     tagNivel: string | null;
+    dadosDe: DadosDe;
 }) {
     const pares = lerPares(fluxos);
     const entram = pares.filter((par) => par.numero > 0).map((par) => par.tag);
@@ -204,28 +226,40 @@ function BalancoEmTexto({
             </Typography>
             {papel === "vazao" && tagNivel && (
                 <Typography variant="body2">
-                    Balanço de nível: <NomeTag tag={tagNivel} />
+                    Balanço de nível: <ListaTags tags={[tagNivel]} dadosDe={dadosDe} />
                 </Typography>
             )}
             <Typography variant="body2">
-                Entra: <ListaTags tags={entram} /> · Sai: <ListaTags tags={saem} />
+                Entra: <ListaTags tags={entram} dadosDe={dadosDe} />
+            </Typography>
+            <Typography variant="body2">
+                Sai: <ListaTags tags={saem} dadosDe={dadosDe} />
             </Typography>
         </>
     );
 }
 
-// "TAG26, TAG27" (cada uma com o nome completo na dica); vazia: "—".
-function ListaTags({ tags }: { tags: string[] }) {
+// "Vazão de entrada (TAG26), TAG27": descrição e código, ou só o código sem descrição; vazia: "—".
+function ListaTags({ tags, dadosDe }: { tags: string[]; dadosDe: DadosDe }) {
     if (tags.length === 0) return <>—</>;
 
     return (
         <>
-            {tags.map((tag, indice) => (
-                <Fragment key={tag}>
-                    {indice > 0 && ", "}
-                    <NomeTag tag={tag} />
-                </Fragment>
-            ))}
+            {tags.map((tag, indice) => {
+                const descricao = descricaoSemUnidade(dadosDe(tag));
+                return (
+                    <Fragment key={tag}>
+                        {indice > 0 && ", "}
+                        {descricao ? (
+                            <>
+                                {descricao} (<NomeTag tag={tag} />)
+                            </>
+                        ) : (
+                            <NomeTag tag={tag} />
+                        )}
+                    </Fragment>
+                );
+            })}
         </>
     );
 }

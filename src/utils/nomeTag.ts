@@ -28,6 +28,13 @@ export function descricaoComUnidade(dados: DadosDescricaoTag | null | undefined)
     return `${descricao} (${unidade})`.trim();
 }
 
+// "Vazao de Entrada" de "Vazao de Entrada (m3/h x10)": a descrição sem a unidade do fim. Vazia sem descrição.
+export function descricaoSemUnidade(dados: DadosDescricaoTag | null | undefined): string {
+    const descricao = dados?.descricao?.trim() ?? "";
+    const unidade = dados?.unidade?.trim() ?? "";
+    return unidade && terminaComUnidade(descricao, unidade) ? descricao.replace(/\s*\([^()]*\)$/, "") : descricao;
+}
+
 // "TAG32 · Pressão de recalque (bar)"; sem descrição nem unidade, só o código.
 export function tagComDescricao(tag: string, dados: DadosDescricaoTag | null | undefined): string {
     const texto = descricaoComUnidade(dados);

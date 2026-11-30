@@ -2,6 +2,7 @@ import {
     createContext,
     useContext,
     useEffect,
+    useMemo,
     useState,
 } from "react";
 
@@ -22,6 +23,8 @@ interface ClienteContextType {
     tags: BridgeTag[];
     carregandoTags: boolean;
     atualizarTags: () => Promise<void>;
+    // Tag no catálogo (descrição, unidade), pelo nome completo ou curto; undefined = não está no catálogo.
+    dadosDaTag: (tag: string) => BridgeTag | undefined;
 }
 
 // Vem de VITE_CLIENTE_ID (.env.local); padrão PK7. Futuramente virá do login.
@@ -64,6 +67,16 @@ async function atualizarTags() {
         atualizarTags();
     }, []);
 
+    const porNome = useMemo(
+        () => new Map(tags.map((tag) => [tag.fullName.toUpperCase(), tag])),
+        [tags]
+    );
+
+    function dadosDaTag(tag: string) {
+        const nome = tag.trim().toUpperCase();
+        return porNome.get(nome.includes(".") ? nome : `${CLIENTE_ID}.${nome}`.toUpperCase());
+    }
+
     return (
         <ClienteContext.Provider
             value={{
@@ -71,6 +84,7 @@ async function atualizarTags() {
                 tags,
                 carregandoTags,
                 atualizarTags,
+                dadosDaTag,
             }}
         >
             {children}
