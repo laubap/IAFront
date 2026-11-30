@@ -9,8 +9,8 @@ import {
     CardContent,
     Chip,
     TextField,
+    Tooltip,
     Typography,
-    createFilterOptions,
 } from "@mui/material";
 
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
@@ -19,21 +19,28 @@ import { cadastroTagModoFake, configurarTag, listarTagsCadastradas } from "../..
 import { mensagemDeErro } from "../../services/treinoPerfil";
 import { useCliente } from "../../contexts/ClienteContext";
 import type { BridgeTag } from "../../contexts/ClienteContext";
+import { criarFiltroTags } from "../../utils/buscaTag";
+import { descricaoComUnidade, tagComDescricao, tagCurta } from "../../utils/nomeTag";
 
 // VITE_PERMITIR_GRAVAR_CADASTRO=1: libera "Cadastrar tag", que grava a configuração na IAApi.
 // Desligada por padrão, para não gravar por engano durante testes. No modo de dados falsos
 // (VITE_CADASTRO_TAG_FAKE=1) fica liberado: nada vai para a API.
 const gravarCadastroPermitido =
     cadastroTagModoFake || import.meta.env.VITE_PERMITIR_GRAVAR_CADASTRO === "1";
-const TEXTO_TRAVA_CADASTRO =
-    "Travado neste computador: cadastrar coloca a tag em monitoramento. " +
-    "Ligue VITE_PERMITIR_GRAVAR_CADASTRO=1 para liberar.";
+const TEXTO_TRAVA_CADASTRO = "Cadastro desativado neste computador";
+// Só na dica do mouse.
+const DICA_TRAVA_CADASTRO =
+    "Cadastrar coloca a tag em monitoramento. Para liberar, ligue VITE_PERMITIR_GRAVAR_CADASTRO=1 no .env.local " +
+    "e reinicie o IAFront.";
 
-// O catálogo do Bridge tem milhares de tags: mostra no máximo 100 por vez; o resto, pela busca.
-const filtrarTags = createFilterOptions<BridgeTag>({ limit: 100 });
+// A busca olha o código, a descrição, a unidade e o apelido.
+const filtrarTags = criarFiltroTags<BridgeTag>((tag) =>
+    [tag.fullName, tag.descricao, tag.unidade, tag.apelido].join(" ")
+);
 
+// "TAG32 · Pressão de recalque (bar)"; sem descrição nem unidade no catálogo, só o código.
 function rotuloTag(tag: BridgeTag) {
-    return tag.descricao ? `${tag.fullName} — ${tag.descricao}` : tag.fullName;
+    return tagComDescricao(tag.fullName, tag);
 }
 
 // Cadastrar a tag só a configura (POST /api/tags/configurar, services/cadastroTag.ts). O treino vem depois, na tela
@@ -122,6 +129,7 @@ function CadastrarTag() {
                         onChange={(_, tag) => setTagName(tag?.fullName ?? "")}
                         filterOptions={filtrarTags}
                         getOptionLabel={rotuloTag}
+                        getOptionKey={(tag) => tag.fullName}
                         getOptionDisabled={jaCadastrada}
                         isOptionEqualToValue={(opcao, valor) => opcao.fullName === valor.fullName}
                         loading={carregandoTags || cadastradas === null}
@@ -130,10 +138,21 @@ function CadastrarTag() {
                         noOptionsText="Nenhuma tag encontrada"
                         renderOption={(props, tag) => {
                             const { key, ...demais } = props;
+                            const descricao = descricaoComUnidade(tag);
 
                             return (
                                 <li key={key} {...demais}>
-                                    <Box sx={{ flexGrow: 1 }}>{rotuloTag(tag)}</Box>
+                                    <Box sx={{ flexGrow: 1 }}>
+                                        <Box component="span" sx={{ fontWeight: 600 }}>
+                                            {tagCurta(tag.fullName)}
+                                        </Box>
+                                        {descricao && (
+                                            <Box component="span" sx={{ color: "text.secondary" }}>
+                                                {" "}
+                                                · {descricao}
+                                            </Box>
+                                        )}
+                                    </Box>
 
                                     {jaCadastrada(tag) && (
                                         <Chip size="small" label="já cadastrada" sx={{ ml: 1 }} />
@@ -145,7 +164,7 @@ function CadastrarTag() {
                             <TextField
                                 {...params}
                                 label="Tag"
-                                placeholder="Digite para buscar (ex.: TAG22)"
+                                placeholder="Digite o código, a descrição ou a unidade"
                             />
                         )}
                         sx={{ mb: 3 }}
@@ -160,9 +179,14 @@ function CadastrarTag() {
                     </Button>
 
                     {!gravarCadastroPermitido && (
-                        <Typography variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>
-                            {TEXTO_TRAVA_CADASTRO}
-                        </Typography>
+                        <Tooltip title={DICA_TRAVA_CADASTRO} arrow placement="bottom-start">
+                            <Typography
+                                variant="caption"
+                                sx={{ display: "table", mt: 1, color: "text.secondary", cursor: "help" }}
+                            >
+                                {TEXTO_TRAVA_CADASTRO}
+                            </Typography>
+                        </Tooltip>
                     )}
 
                     {erro && (
