@@ -16,6 +16,7 @@ import DashboardIcon from "@mui/icons-material/Dashboard";
 import QuickActions from "../../components/QuickActions/QuickActions";
 import PriorityPanel from "../../components/PriorityPanel/PriorityPanel";
 import NomeTag from "../../components/NomeTag/NomeTag";
+import { mostrarRiscoAnomalia } from "../../services/anomalias";
 import { api } from "../../services/api";
 import { useCliente } from "../../contexts/ClienteContext";
 
@@ -157,16 +158,18 @@ function Dashboard() {
                             dados.ultimasAnomalias.map((anomalia) => (
                                 <Box key={anomalia.id} sx={{ mb: 2 }}>
                                     <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
-                                        <Chip
-                                            label={anomalia.classificacaoRisco ?? "sem risco"}
-                                            color={
-                                                anomalia.classificacaoRisco === "alto" ||
-                                                anomalia.classificacaoRisco === "critico"
-                                                    ? "error"
-                                                    : "warning"
-                                            }
-                                            size="small"
-                                        />
+                                        {mostrarRiscoAnomalia && (
+                                            <Chip
+                                                label={anomalia.classificacaoRisco ?? "sem risco"}
+                                                color={
+                                                    anomalia.classificacaoRisco === "alto" ||
+                                                    anomalia.classificacaoRisco === "critico"
+                                                        ? "error"
+                                                        : "warning"
+                                                }
+                                                size="small"
+                                            />
+                                        )}
 
                                         <Typography sx={{ fontWeight: 700 }}>
                                             <NomeTag tag={anomalia.tagName} completo />
@@ -174,7 +177,9 @@ function Dashboard() {
                                     </Box>
 
                                     <Typography color="text.secondary" sx={{ fontSize: 14, mt: 0.5 }}>
-                                        Valor: {anomalia.valor} | Score: {anomalia.score.toFixed(2)} | Risco: {anomalia.riscoProcesso}/100
+                                        Valor: {anomalia.valor}
+                                        {mostrarRiscoAnomalia &&
+                                            ` | Score: ${anomalia.score.toFixed(2)} | Risco: ${anomalia.riscoProcesso}/100`}
                                     </Typography>
 
                                     <Typography color="text.secondary" sx={{ fontSize: 13 }}>

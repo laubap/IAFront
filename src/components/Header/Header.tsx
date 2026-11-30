@@ -25,7 +25,7 @@ import FaixaDadosExemplo from "../FaixaDadosExemplo/FaixaDadosExemplo";
 import NomeTag from "../NomeTag/NomeTag";
 import { textoComTagsCurtas } from "../../utils/nomeTag";
 import { leituraComUnidade } from "../../utils/unidade";
-import { listarNotificacoes } from "../../services/anomalias";
+import { listarNotificacoes, mostrarRiscoAnomalia } from "../../services/anomalias";
 import type { NotificacaoAnomalia } from "../../services/anomalias";
 import { enderecoDoAviso } from "../../utils/episodiosAnomalia";
 
@@ -218,11 +218,13 @@ function Header() {
                                                 gap: 2,
                                             }}
                                         >
-                                            <Chip
-                                                label={notificacao.risco ?? "risco"}
-                                                color={corRisco(notificacao.risco)}
-                                                size="small"
-                                            />
+                                            {mostrarRiscoAnomalia && (
+                                                <Chip
+                                                    label={notificacao.risco ?? "risco"}
+                                                    color={corRisco(notificacao.risco)}
+                                                    size="small"
+                                                />
+                                            )}
 
                                             <Typography color="text.secondary" sx={{ fontSize: 12 }}>
                                                 {formatarData(notificacao.data)}

@@ -19,7 +19,8 @@ function lerHoras(texto: string | undefined): number {
 export const HORAS_ANOMALIAS_PADRAO = lerHoras(import.meta.env.VITE_ANOMALIAS_HORAS);
 
 // VITE_MOSTRAR_RISCO_ANOMALIA=1: mostra o Risco (coluna e selo), o Score IA, o Risco processo e o Tipo da Tag
-// nas Anomalias (lista e diagnóstico). Desligada por padrão: esses campos ficam escondidos (só na tela).
+// nas Anomalias (lista e diagnóstico), no sino e no Dashboard. Desligada por padrão: esses campos ficam
+// escondidos (só na tela).
 export const mostrarRiscoAnomalia = import.meta.env.VITE_MOSTRAR_RISCO_ANOMALIA === "1";
 
 export interface FeedbackSemelhante {
