@@ -19,8 +19,20 @@ import {
 } from "@mui/material";
 
 import { api } from "../../services/api";
+import { criarTrava } from "../../utils/trava";
+import AvisoTrava from "../AvisoTrava/AvisoTrava";
 import NomeTag from "../NomeTag/NomeTag";
 import { mensagemDeErro } from "../../services/treinoPerfil";
+
+// VITE_PERMITIR_GRAVAR_CONTEXTO=1: libera "Salvar contexto", que grava na IAApi e pode mudar a detecção (os tipos
+// Digital e Contador desligam os detectores da média na tag). Desligada por padrão. Chave própria, separada da
+// do cadastro: liberar o cadastro de tags novas não libera mudar as que já estão em monitoramento.
+const gravarContextoPermitido = import.meta.env.VITE_PERMITIR_GRAVAR_CONTEXTO === "1";
+const TRAVA_CONTEXTO = criarTrava(
+    "Ajuste do contexto",
+    "Salvar grava o contexto da tag e pode mudar a detecção.",
+    "VITE_PERMITIR_GRAVAR_CONTEXTO"
+);
 
 interface TagContextoDialogProps {
     open: boolean;
@@ -72,7 +84,9 @@ const TIPOS = [
     { valor: "nivel", rotulo: "Nível" },
     { valor: "vibracao", rotulo: "Vibração" },
     { valor: "digital", rotulo: "Digital" },
-    { valor: "perfil-comportamental", rotulo: "Perfil comportamental" },
+    { valor: "contador", rotulo: "Contador" },
+    // Sem tipo: a IAApi identifica o comportamento pelo histórico. Também desfaz um Digital ou Contador salvo.
+    { valor: "", rotulo: "Não definido (a IA identifica pelo histórico)" },
 ];
 
 const CRITICIDADES = [
@@ -200,7 +214,7 @@ function FormularioContexto({ clienteId, tagName, onClose, onSuccess }: Formular
     }
 
     async function salvarContexto() {
-        if (carga !== "pronto") return;
+        if (carga !== "pronto" || !gravarContextoPermitido) return;
 
         setSalvando(true);
         setErroSalvar("");
@@ -340,12 +354,18 @@ function FormularioContexto({ clienteId, tagName, onClose, onSuccess }: Formular
             </DialogContent>
 
             <DialogActions>
+                {!gravarContextoPermitido && (
+                    <Box sx={{ flexGrow: 1, pl: 2 }}>
+                        <AvisoTrava trava={TRAVA_CONTEXTO} />
+                    </Box>
+                )}
+
                 <Button onClick={onClose}>Cancelar</Button>
 
                 <Button
                     variant="contained"
                     onClick={salvarContexto}
-                    disabled={carga !== "pronto" || salvando}
+                    disabled={!gravarContextoPermitido || carga !== "pronto" || salvando}
                 >
                     {salvando ? "Salvando..." : "Salvar contexto"}
                 </Button>
