@@ -5,6 +5,8 @@ import SpeedIcon from "@mui/icons-material/Speed";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 
+import { mostrarRiscoAnomalia } from "../../../services/anomalias";
+
 interface Props {
     valor: number;
     score: number;
@@ -20,24 +22,28 @@ function IndicadoresIaCard({ valor, score, risco, tendencia }: Props) {
                 display: "grid",
                 gridTemplateColumns: {
                     xs: "1fr",
-                    md: "repeat(4, 1fr)",
+                    md: mostrarRiscoAnomalia ? "repeat(4, 1fr)" : "repeat(2, 1fr)",
                 },
                 gap: 2,
             }}
         >
             <InfoBox titulo="Valor recebido" valor={valor} icon={<SpeedIcon />} />
 
-            <InfoBox
-                titulo="Score IA"
-                valor={score.toFixed(2)}
-                icon={<PsychologyIcon />}
-            />
+            {mostrarRiscoAnomalia && (
+                <>
+                    <InfoBox
+                        titulo="Score IA"
+                        valor={score.toFixed(2)}
+                        icon={<PsychologyIcon />}
+                    />
 
-            <InfoBox
-                titulo="Risco processo"
-                valor={`${risco}/100`}
-                icon={<WarningAmberIcon />}
-            />
+                    <InfoBox
+                        titulo="Risco processo"
+                        valor={`${risco}/100`}
+                        icon={<WarningAmberIcon />}
+                    />
+                </>
+            )}
 
             <InfoBox
                 titulo="Tendência"

@@ -3,6 +3,7 @@ import { Box, Chip, Divider, Typography } from "@mui/material";
 import PsychologyIcon from "@mui/icons-material/Psychology";
 
 import MensagemIA from "../../MensagemIA/MensagemIA";
+import { mostrarRiscoAnomalia } from "../../../services/anomalias";
 
 interface Props {
     mensagem: string;
@@ -83,10 +84,12 @@ function AnaliseInteligenteCard({
 
                 </Box>
 
-                <Chip
-                    label={classificacao ?? "Normal"}
-                    color={corStatus(classificacao)}
-                />
+                {mostrarRiscoAnomalia && (
+                    <Chip
+                        label={classificacao ?? "Normal"}
+                        color={corStatus(classificacao)}
+                    />
+                )}
 
             </Box>
 
@@ -104,22 +107,7 @@ function AnaliseInteligenteCard({
                     flexWrap: "wrap",
                 }}
             >
-                <Box>
-
-                    <Typography
-                        color="text.secondary"
-                        sx={{ fontSize: 13 }}
-                    >
-                        Tipo da Tag
-                    </Typography>
-
-                    <Typography
-                        sx={{ fontWeight: 700 }}
-                    >
-                        {tipoTag}
-                    </Typography>
-
-                </Box>
+                {mostrarRiscoAnomalia && <Dado rotulo="Tipo da Tag" valor={tipoTag} />}
 
                 {episodio ? (
                     <>

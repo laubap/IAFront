@@ -27,7 +27,7 @@ import FeedbackAnomaliaDialog from "../../components/FeedbackAnomaliaDialog/Feed
 import AnomaliaDiagnosticCard from "../../components/AnomaliaDiagnosticCard/AnomaliaDiagnosticCard";
 import NomeTag from "../../components/NomeTag/NomeTag";
 import { useCliente } from "../../contexts/ClienteContext";
-import { HORAS_ANOMALIAS_PADRAO, listarAnomalias } from "../../services/anomalias";
+import { HORAS_ANOMALIAS_PADRAO, listarAnomalias, mostrarRiscoAnomalia } from "../../services/anomalias";
 import { ALTURA_TOPO_PX } from "../../services/modoFake";
 import type { AnomaliaRegistrada } from "../../services/anomalias";
 import { agruparEpisodios, episodioDoAviso, INTERVALO_EPISODIO_MIN, lerAviso } from "../../utils/episodiosAnomalia";
@@ -332,7 +332,7 @@ function Anomalias() {
                                 <TableCell>Fim</TableCell>
                                 <TableCell>Leituras</TableCell>
                                 <TableCell>Mensagem (mais recente)</TableCell>
-                                <TableCell>Risco</TableCell>
+                                {mostrarRiscoAnomalia && <TableCell>Risco</TableCell>}
                                 <TableCell align="right">
                                     Ação
                                 </TableCell>
@@ -407,18 +407,20 @@ function Anomalias() {
                                                 )}
                                             </TableCell>
 
-                                            <TableCell>
-                                                <Chip
-                                                    label={
-                                                        anomalia.classificacaoRisco ??
-                                                        "sem risco"
-                                                    }
-                                                    color={corRisco(
-                                                        anomalia.classificacaoRisco
-                                                    )}
-                                                    size="small"
-                                                />
-                                            </TableCell>
+                                            {mostrarRiscoAnomalia && (
+                                                <TableCell>
+                                                    <Chip
+                                                        label={
+                                                            anomalia.classificacaoRisco ??
+                                                            "sem risco"
+                                                        }
+                                                        color={corRisco(
+                                                            anomalia.classificacaoRisco
+                                                        )}
+                                                        size="small"
+                                                    />
+                                                </TableCell>
+                                            )}
 
                                             <TableCell align="right">
                                                 <Button
@@ -441,7 +443,7 @@ function Anomalias() {
 
                                         <TableRow>
                                             <TableCell
-                                                colSpan={7}
+                                                colSpan={mostrarRiscoAnomalia ? 7 : 6}
                                                 sx={{
                                                     py: 0,
                                                     borderBottom: 0,
