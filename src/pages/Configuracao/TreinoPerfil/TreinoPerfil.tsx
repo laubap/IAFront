@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link as RouterLink, useLocation, useSearchParams } from "react-router-dom";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
 
 import ModelTrainingIcon from "@mui/icons-material/ModelTraining";
@@ -73,7 +73,7 @@ function Subtitulo({ texto, ajuda }: { texto: string; ajuda?: string }) {
 // Uma coluna guiada: ① Tag → ② Período → ③ Prévia (nada é gravado) → ④ Aplicar (muda a detecção).
 // Só o passo atual fica aberto; os feitos viram uma linha de resumo; os próximos ficam apagados.
 // Aplicar e voltar só ficam habilitados com VITE_PERMITIR_GRAVAR_PERFIL=1.
-// ?tag=NOME já abre com a tag escolhida, no passo ② (ex.: vindo de Cadastrar tag).
+// ?tag=NOME já abre com a tag escolhida, no passo ② (ex.: vindo de Cadastrar tags).
 function TreinoPerfil() {
     const { clienteId, dadosDaTag } = useCliente();
     const periodoValidado = useMemo(() => periodoValidadoConfigurado(), []);
@@ -81,7 +81,6 @@ function TreinoPerfil() {
     // Lidos só na abertura da tela.
     const [parametros] = useSearchParams();
     const [tagInicial] = useState(() => parametros.get("tag")?.trim() || null);
-    const tagCadastrada = (useLocation().state as { tagCadastrada?: string } | null)?.tagCadastrada ?? null;
 
     const [etapa, setEtapa] = useState<Etapa>(tagInicial ? 1 : 0);
 
@@ -332,13 +331,6 @@ function TreinoPerfil() {
             {treinoPerfilModoFake && (
                 <Alert variant="outlined" severity="warning" sx={{ mb: 2, color: "text.primary" }}>
                     Modo de dados falsos: esta tela não chama a API; aplicar e voltar só mudam a memória desta aba.
-                </Alert>
-            )}
-
-            {/* Vindo de Cadastrar tag: some ao trocar de tag ou depois de aplicar. */}
-            {tagCadastrada && tagName === tagCadastrada && etapa < 4 && (
-                <Alert variant="outlined" severity="success" sx={{ mb: 2, color: "text.primary" }}>
-                    Tag <b>{tagCadastrada}</b> cadastrada. Próximo passo: treinar a tag escolhendo o período.
                 </Alert>
             )}
 

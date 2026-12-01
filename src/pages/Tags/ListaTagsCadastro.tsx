@@ -1,0 +1,175 @@
+import { memo, useMemo, useState } from "react";
+import { Box, Button, Checkbox, Chip, TextField, Typography } from "@mui/material";
+
+import type { BridgeTag } from "../../contexts/ClienteContext";
+import { criarBuscaTags, LIMITE_TAGS } from "../../utils/buscaTag";
+import { descricaoComUnidade, tagCurta } from "../../utils/nomeTag";
+
+// A busca olha o código, a descrição, a unidade e o apelido.
+const buscarTags = criarBuscaTags<BridgeTag>((tag) => [tag.fullName, tag.descricao, tag.unidade, tag.apelido].join(" "));
+
+// "código · descrição · unidade"; sem a unidade quando a descrição já termina com ela.
+function partesDaTag(tag: BridgeTag): string[] {
+    const descricao = tag.descricao?.trim() ?? "";
+    const unidade = tag.unidade?.trim() ?? "";
+    return [descricao, descricaoComUnidade(tag) === descricao ? "" : unidade].filter(Boolean);
+}
+
+interface LinhaTagProps {
+    tag: BridgeTag;
+    cadastrada: boolean;
+    marcada: boolean;
+    desabilitada: boolean;
+    aoAlternar: (fullName: string) => void;
+}
+
+const LinhaTag = memo(function LinhaTag({ tag, cadastrada, marcada, desabilitada, aoAlternar }: LinhaTagProps) {
+    const clicavel = !cadastrada && !desabilitada;
+
+    return (
+        <Box
+            component={cadastrada ? "div" : "label"}
+            data-tag={tag.fullName}
+            sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+                minHeight: 42,
+                px: 1,
+                borderBottom: "1px solid #374151",
+                cursor: clicavel ? "pointer" : "default",
+                "&:hover": clicavel ? { backgroundColor: "#374151" } : undefined,
+            }}
+        >
+            <Box sx={{ width: 34, flexShrink: 0 }}>
+                {!cadastrada && (
+                    <Checkbox
+                        size="small"
+                        checked={marcada}
+                        disabled={desabilitada}
+                        onChange={() => aoAlternar(tag.fullName)}
+                    />
+                )}
+            </Box>
+
+            <Box sx={{ flexGrow: 1, minWidth: 0, overflowWrap: "anywhere" }}>
+                <Box component="span" sx={{ fontWeight: 600, color: cadastrada ? "text.secondary" : "text.primary" }}>
+                    {tagCurta(tag.fullName)}
+                </Box>
+                {partesDaTag(tag).map((parte) => (
+                    <Box key={parte} component="span" sx={{ color: "text.secondary" }}>
+                        {" "}
+                        · {parte}
+                    </Box>
+                ))}
+            </Box>
+
+            {cadastrada && <Chip size="small" label="já cadastrada" sx={{ flexShrink: 0 }} />}
+        </Box>
+    );
+});
+
+interface ListaTagsCadastroProps {
+    tags: BridgeTag[];
+    jaCadastrada: (tag: BridgeTag) => boolean;
+    selecionadas: ReadonlySet<string>;
+    desabilitada: boolean;
+    aoAlternar: (fullName: string) => void;
+    aoSelecionar: (fullNames: string[]) => void;
+    aoLimpar: () => void;
+}
+
+// Catálogo do cliente com caixinhas. Mostra 100 por vez (o catálogo tem milhares); "visíveis" são as que estão na
+// lista naquele momento, com a busca e o "Mostrar mais".
+function ListaTagsCadastro({
+    tags,
+    jaCadastrada,
+    selecionadas,
+    desabilitada,
+    aoAlternar,
+    aoSelecionar,
+    aoLimpar,
+}: ListaTagsCadastroProps) {
+    const [busca, setBusca] = useState("");
+    const [limite, setLimite] = useState(LIMITE_TAGS);
+
+    // Sem descrição nem unidade vão para o fim (a ordem do catálogo fica dentro de cada grupo).
+    const ordenadas = useMemo(
+        () => [...tags].sort((a, b) => Number(partesDaTag(a).length === 0) - Number(partesDaTag(b).length === 0)),
+        [tags]
+    );
+    const achadas = useMemo(() => buscarTags(ordenadas, busca), [ordenadas, busca]);
+
+    const visiveis = achadas.slice(0, limite);
+    const selecionaveis = visiveis.filter((tag) => !jaCadastrada(tag)).map((tag) => tag.fullName);
+    const marcadasVisiveis = selecionaveis.filter((nome) => selecionadas.has(nome)).length;
+    const foraDaLista = selecionadas.size - marcadasVisiveis;
+
+    return (
+        <Box>
+            <TextField
+                fullWidth
+                size="small"
+                label="Buscar"
+                placeholder="Código, descrição ou unidade"
+                value={busca}
+                onChange={(evento) => {
+                    setBusca(evento.target.value);
+                    setLimite(LIMITE_TAGS);
+                }}
+                sx={{ mb: 1.5 }}
+            />
+
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1 }}>
+                <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={desabilitada || marcadasVisiveis === selecionaveis.length}
+                    onClick={() => aoSelecionar(selecionaveis)}
+                >
+                    Selecionar todas as visíveis
+                </Button>
+                <Button size="small" color="inherit" disabled={desabilitada || selecionadas.size === 0} onClick={aoLimpar}>
+                    Limpar
+                </Button>
+
+                <Typography variant="body2" sx={{ color: "text.secondary", ml: "auto" }}>
+                    {visiveis.length.toLocaleString("pt-BR")} de {achadas.length.toLocaleString("pt-BR")} na lista ·{" "}
+                    {selecionadas.size.toLocaleString("pt-BR")} {selecionadas.size === 1 ? "selecionada" : "selecionadas"}
+                    {foraDaLista > 0 && ` (${foraDaLista.toLocaleString("pt-BR")} fora da lista)`}
+                </Typography>
+            </Box>
+
+            <Box sx={{ maxHeight: 440, overflowY: "auto", colorScheme: "dark", border: "1px solid #374151", borderRadius: 2 }}>
+                {visiveis.map((tag) => (
+                    <LinhaTag
+                        key={tag.fullName}
+                        tag={tag}
+                        cadastrada={jaCadastrada(tag)}
+                        marcada={selecionadas.has(tag.fullName)}
+                        desabilitada={desabilitada}
+                        aoAlternar={aoAlternar}
+                    />
+                ))}
+
+                {achadas.length === 0 && (
+                    <Typography sx={{ p: 2, color: "text.secondary" }}>Nenhuma tag encontrada.</Typography>
+                )}
+
+                {achadas.length > visiveis.length && (
+                    <Button
+                        fullWidth
+                        size="small"
+                        color="inherit"
+                        onClick={() => setLimite((atual) => atual + LIMITE_TAGS)}
+                        sx={{ py: 1.25 }}
+                    >
+                        Mostrar mais {Math.min(LIMITE_TAGS, achadas.length - visiveis.length)}
+                    </Button>
+                )}
+            </Box>
+        </Box>
+    );
+}
+
+export default ListaTagsCadastro;

@@ -1,4 +1,4 @@
-// Cadastro de tag (tela Cadastrar tag) e catálogo de tags do Bridge (ClienteContext).
+// Cadastro de tags (tela Cadastrar tags) e catálogo de tags do Bridge (ClienteContext).
 //   GET  /api/tags/bridge/{clienteId}  catálogo do Bridge (filtra pelo começo do nome)
 //   GET  /api/tags                     tags já configuradas (de todos os clientes)
 //   POST /api/tags/configurar          cria ou atualiza a configuração da tag (TagConfigController)
@@ -49,8 +49,11 @@ export async function listarTagsCadastradas(clienteId: string): Promise<Set<stri
     );
 }
 
-export async function configurarTag(clienteId: string, tagName: string): Promise<void> {
-    const resposta = await requisitar(
+// "ja_existia": a API atualizou uma configuração que já havia (ela responde 200 nos dois casos, só a mensagem muda).
+export type ResultadoCadastro = "cadastrada" | "ja_existia";
+
+export async function configurarTag(clienteId: string, tagName: string): Promise<ResultadoCadastro> {
+    const resposta = await requisitar<{ mensagem?: string } | null>(
         clienteId,
         "post",
         "/tags/configurar",
@@ -59,4 +62,5 @@ export async function configurarTag(clienteId: string, tagName: string): Promise
     );
 
     if (resposta.status !== 200) throw erroDaResposta(resposta);
+    return resposta.data?.mensagem?.includes("atualizada") ? "ja_existia" : "cadastrada";
 }
