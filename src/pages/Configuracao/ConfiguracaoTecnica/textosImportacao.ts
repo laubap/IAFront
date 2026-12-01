@@ -22,6 +22,7 @@ export const AJUDA = {
 
 const SECOES: Record<string, string> = {
     tiposTag: "Tipo da tag",
+    equipamentosTag: "Equipamento de cada tag",
     regimes: "Regime de operação",
     contadorVida: "Contador de vida",
     estadoEquipamento: "Estado do equipamento",
