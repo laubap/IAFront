@@ -37,7 +37,7 @@ function esperar(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function regrasDo(clienteId: string): RegrasDaTag[] {
+export function regrasDo(clienteId: string): RegrasDaTag[] {
     if (clienteId.toUpperCase() === "VAZIO") return [];
 
     const t = (sufixo: string) => `${clienteId}.${sufixo}`;

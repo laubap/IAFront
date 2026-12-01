@@ -20,7 +20,8 @@
 //
 // Também responde pelo cadastro de tag (VITE_CADASTRO_TAG_FAKE=1, services/cadastroTag.ts):
 // GET /api/tags/bridge/{clienteId} devolve o catálogo falso e POST /api/tags/configurar põe a tag em
-// GET /api/tags, na memória desta aba. Assim a tag recém-cadastrada aparece no treino.
+// GET /api/tags, na memória desta aba. Assim a tag recém-cadastrada aparece no treino. iaAtiva false desativa, e
+// DELETE /api/tags/{cliente}/{tag} apaga a tag sem perfil e sem regra; senão 409 tag_em_uso com o que ela tem.
 // Regras de período iguais às da API: fim > início, fim não futuro, até 7 dias, 720 pontos
 // (1 ponto por minuto); período < 24 h dá o aviso de período curto. Prévia vale 15 min.
 
@@ -190,6 +191,9 @@ let ultimoIdVersao = 100;
 
 // Tags cadastradas nesta aba (POST /api/tags/configurar), por "CLIENTE|TAG" em maiúsculas.
 const configuradasNaAba = new Map<string, string>();
+// Apagadas e desativadas nesta aba, pela mesma chave.
+const apagadasNaAba = new Set<string>();
+const inativasNaAba = new Set<string>();
 
 function chaveTag(clienteId: string, tagName: string) {
     return `${clienteId}|${tagName.toUpperCase()}`;
@@ -381,17 +385,19 @@ function listarConfigs(clienteId: string): TagIaConfig[] {
         .filter((nome) => !jaListadas.has(nome.toUpperCase()))
         .map((nome) => ({ tagName: nome, dataConfiguracao: textoLocal(new Date()) }));
 
-    return [...iniciais, ...daAba].map((c, indice) => ({
-        id: indice + 1,
-        clienteId,
-        tagName: c.tagName,
-        iaAtiva: true,
-        dataConfiguracao: c.dataConfiguracao,
-    }));
+    return [...iniciais, ...daAba]
+        .map((c, indice) => ({
+            id: indice + 1,
+            clienteId,
+            tagName: c.tagName,
+            iaAtiva: !inativasNaAba.has(chaveTag(clienteId, c.tagName)),
+            dataConfiguracao: c.dataConfiguracao,
+        }))
+        .filter((c) => !apagadasNaAba.has(chaveTag(clienteId, c.tagName)));
 }
 
 // POST /api/tags/configurar: cria ou atualiza (como TagConfigController), só na memória da aba.
-function configurar(corpo: { clienteId?: string; tagName?: string } | undefined) {
+function configurar(corpo: { clienteId?: string; tagName?: string; iaAtiva?: boolean } | undefined) {
     const clienteId = corpo?.clienteId?.trim();
     const tagName = corpo?.tagName?.trim();
     if (!clienteId || !tagName) {
@@ -399,12 +405,80 @@ function configurar(corpo: { clienteId?: string; tagName?: string } | undefined)
     }
 
     const jaConfigurada = listarConfigs(clienteId).some((c) => c.tagName.toUpperCase() === tagName.toUpperCase());
-    configuradasNaAba.set(chaveTag(clienteId, tagName), tagName);
+    const chave = chaveTag(clienteId, tagName);
+    configuradasNaAba.set(chave, tagName);
+    apagadasNaAba.delete(chave);
+    if (corpo?.iaAtiva === false) inativasNaAba.add(chave);
+    else inativasNaAba.delete(chave);
 
     return {
         status: 200,
         data: { mensagem: jaConfigurada ? "Configuração atualizada com sucesso." : "Configuração criada com sucesso." },
     };
+}
+
+// O que a tag tem, com as frases da IAApi (UsoDaTag): perfil e versões do treino falso, regras do falso das regras.
+async function usoDaTag(clienteId: string, tagName: string) {
+    const itens: { tipo: string; quantidade: number; frase: string }[] = [];
+    const incluir = (tipo: string, quantidade: number, frase: string) => {
+        if (quantidade > 0) itens.push({ tipo, quantidade, frase });
+    };
+
+    const estado = estadoDe(clienteId, tagName);
+    const versoes = estado?.versoes.length ?? 0;
+    incluir("perfil", estado?.atual ? 1 : 0, "Perfil treinado");
+    incluir(
+        "perfilVersao",
+        versoes,
+        versoes === 1 ? "1 versão anterior do perfil" : `${versoes} versões anteriores do perfil`
+    );
+
+    const { regrasDo } = await import("./regrasTags.fake");
+    const regras = regrasDo(clienteId).find((item) => item.tagName.toUpperCase() === tagName.toUpperCase());
+    if (!regras) return itens;
+
+    incluir("contadorVida", regras.contadorVida ? 1 : 0, "Regra de contador de vida");
+    incluir("estadoEquipamento", regras.estadoEquipamento ? 1 : 0, "Regra de estado do equipamento");
+    incluir("faixaValida", regras.faixaValida ? 1 : 0, "Regra de faixa válida");
+    incluir("valorCongelado", regras.valorCongelado ? 1 : 0, "Regra de valor congelado");
+    incluir("somenteEvidenciaIndependente", regras.somenteRegras ? 1 : 0, "Avaliada só pelas regras");
+    incluir(
+        "balancoMassa",
+        regras.balancoMassa ? 1 : 0,
+        regras.balancoMassa?.papel === "vazao"
+            ? `Usada no balanço de massa de ${regras.balancoMassa.tagNivel}`
+            : "Regra de balanço de massa"
+    );
+    const previstas = regras.relacoes.filter((relacao) => relacao.papel === "prevista").length;
+    incluir("relacao", previstas, previstas === 1 ? "1 relação entre tags" : `${previstas} relações entre tags`);
+    const entradas = regras.relacoes.length - previstas;
+    incluir("relacao", entradas > 0 ? 1 : 0, `Usada na relação de ${clienteId}.TAG25`);
+    return itens;
+}
+
+// DELETE /api/tags/{clienteId}/{tagName} (TagConfigController): só apaga a tag sem nada ligado a ela.
+async function apagar(clienteId: string, tagName: string) {
+    if (!listarConfigs(clienteId).some((c) => c.tagName === tagName)) {
+        return { status: 404, data: { erro: "Esta tag não está cadastrada.", motivo: "tag_nao_cadastrada" } };
+    }
+
+    const itens = await usoDaTag(clienteId, tagName);
+    if (itens.length > 0) {
+        return {
+            status: 409,
+            data: {
+                erro: "A tag não pode ser apagada: já tem configuração ou histórico. Para tirá-la da IA, desative.",
+                motivo: "tag_em_uso",
+                itens,
+            },
+        };
+    }
+
+    const chave = chaveTag(clienteId, tagName);
+    apagadasNaAba.add(chave);
+    configuradasNaAba.delete(chave);
+    inativasNaAba.delete(chave);
+    return { status: 200, data: { mensagem: "Configuração removida." } };
 }
 
 function listarPerfis(clienteId: string): PerfilListado[] {
@@ -772,7 +846,7 @@ function restaurar(clienteId: string, tagName: string, corpo: { carimboAtual?: s
 // clienteDaTela: GET /api/tags e /api/tags/perfis não recebem o cliente (a API devolve todos);
 // o modo falso monta os dados para o cliente da tela (useCliente()).
 export async function responderFake(
-    metodo: "get" | "post",
+    metodo: "get" | "post" | "delete",
     url: string,
     corpo: unknown,
     clienteDaTela: string
@@ -794,7 +868,11 @@ export async function responderFake(
     }
 
     if (metodo === "post" && url === "/tags/configurar") {
-        return configurar(corpo as { clienteId?: string; tagName?: string } | undefined);
+        return configurar(corpo as { clienteId?: string; tagName?: string; iaAtiva?: boolean } | undefined);
+    }
+
+    if (metodo === "delete" && partes.length === 3 && partes[0] === "tags") {
+        return apagar(partes[1], partes[2]);
     }
 
     if (metodo === "get" && partes.length === 4 && partes[0] === "tags" && partes[1] === "perfis") {

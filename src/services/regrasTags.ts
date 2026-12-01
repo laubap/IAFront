@@ -111,8 +111,15 @@ export async function listarRegrasTags(clienteId: string): Promise<RegrasDaTag[]
     throw new Error(corpo?.erro || `A API respondeu ${resposta.status}.`);
 }
 
-// Status, só da tela, da tag cadastrada (GET /api/tags) que ainda não tem perfil.
+// Status, só da tela: tag cadastrada (GET /api/tags) que ainda não tem perfil, e tag com o iaAtiva desligado.
 export const STATUS_AGUARDANDO_TREINO = "aguardando_treino";
+export const STATUS_DESATIVADA = "desativada";
+
+// Linha da lista de Tags com o cadastro dela. configuracao null = tem perfil, mas não está cadastrada;
+// undefined = não se sabe (GET /api/tags falhou).
+export interface TagDaLista extends TagVisaoCliente {
+    configuracao: TagIaConfig | null | undefined;
+}
 
 // GET /api/tags/visao-cliente (todos os clientes; quem chama filtra pelo da tela). Só lê. A rota parte dos perfis
 // treinados: tag cadastrada e ainda sem treino não vem (ver listarConfiguracoesTags).
@@ -135,11 +142,31 @@ export async function listarConfiguracoesTags(clienteId: string): Promise<TagIaC
     throw new Error(corpo?.erro || `A API respondeu ${resposta.status}.`);
 }
 
+const chave = (item: { clienteId: string; tagName: string }) =>
+    `${item.clienteId.trim()}|${item.tagName.trim()}`.toUpperCase();
+
+// Lista de Tags: as treinadas (visao-cliente) e depois as cadastradas ainda sem perfil. A situação (ativa ou
+// desativada) vem sempre do cadastro. configuracoes null = GET /api/tags falhou: só as treinadas.
+export function montarListaTags(visao: TagVisaoCliente[], configuracoes: TagIaConfig[] | null): TagDaLista[] {
+    if (configuracoes === null) return visao.map((tag) => ({ ...tag, configuracao: undefined }));
+
+    const porTag = new Map(configuracoes.map((config) => [chave(config), config]));
+    const treinadas = visao.map((tag): TagDaLista => {
+        const configuracao = porTag.get(chave(tag)) ?? null;
+        return {
+            ...tag,
+            configuracao,
+            monitoramentoIa: configuracao?.iaAtiva ?? false,
+            status: configuracao?.iaAtiva === false ? STATUS_DESATIVADA : tag.status,
+        };
+    });
+
+    return [...treinadas, ...tagsAguardandoTreino(configuracoes, visao)];
+}
+
 // Linhas das tags cadastradas que não estão em visao-cliente, ou seja, ainda sem perfil. O que só visao-cliente traz
 // (equipamento, processo, contexto, última análise) fica vazio.
-export function tagsAguardandoTreino(configuracoes: TagIaConfig[], visao: TagVisaoCliente[]): TagVisaoCliente[] {
-    const chave = (item: { clienteId: string; tagName: string }) =>
-        `${item.clienteId.trim()}|${item.tagName.trim()}`.toUpperCase();
+function tagsAguardandoTreino(configuracoes: TagIaConfig[], visao: TagVisaoCliente[]): TagDaLista[] {
     const treinadas = new Set(visao.map(chave));
 
     return configuracoes
@@ -154,7 +181,7 @@ export function tagsAguardandoTreino(configuracoes: TagIaConfig[], visao: TagVis
             criticidade: null,
             equipamento: null,
             processo: null,
-            status: STATUS_AGUARDANDO_TREINO,
+            status: config.iaAtiva ? STATUS_AGUARDANDO_TREINO : STATUS_DESATIVADA,
             ultimoValor: null,
             mensagemIA: "Tag cadastrada, ainda sem treino. A IA começa a avaliá-la depois do treino do perfil.",
             ultimaAnalise: null,
@@ -162,5 +189,6 @@ export function tagsAguardandoTreino(configuracoes: TagIaConfig[], visao: TagVis
             monitoramentoIa: config.iaAtiva,
             impactos: null,
             acoesRecomendadas: null,
+            configuracao: config,
         }));
 }

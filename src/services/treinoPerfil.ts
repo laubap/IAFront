@@ -125,7 +125,7 @@ export interface Resposta<T> {
     data: T;
 }
 
-export type Metodo = "get" | "post" | "patch";
+export type Metodo = "get" | "post" | "patch" | "delete";
 
 // Responde no lugar da IAApi, no navegador (modo de dados falsos de cada serviço).
 export type ResponderFake = (
@@ -142,9 +142,9 @@ export type CarregarFake = (() => Promise<ResponderFake>) | null;
 const fakeTreinoPerfil: CarregarFake = treinoPerfilModoFake
     ? async () => {
           const { responderFake } = await import("./treinoPerfil.fake");
-          // O treino não usa patch.
+          // O treino não usa patch nem delete.
           return (metodo, url, corpo, clienteId) =>
-              metodo === "patch"
+              metodo === "patch" || metodo === "delete"
                   ? Promise.resolve({ status: 405, data: { erro: "Método não usado no treino do perfil." } })
                   : responderFake(metodo, url, corpo, clienteId);
       }

@@ -8,7 +8,10 @@ import {
     Collapse,
     IconButton,
     Alert,
+    Checkbox,
+    FormControlLabel,
     Snackbar,
+    Switch,
     Table,
     TableBody,
     TableCell,
@@ -42,15 +45,21 @@ import {
     listarConfiguracoesTags,
     listarRegrasTags,
     listarTagsVisaoCliente,
+    montarListaTags,
+    regrasTagsModoFake,
     STATUS_AGUARDANDO_TREINO,
-    tagsAguardandoTreino,
+    STATUS_DESATIVADA,
 } from "../../services/regrasTags";
-import type { RegrasDaTag, TagVisaoCliente } from "../../services/regrasTags";
+import type { RegrasDaTag, TagDaLista, TagVisaoCliente } from "../../services/regrasTags";
+import { cadastroTagModoFake, configurarTag, gravarCadastroPermitido, TRAVA_CADASTRO } from "../../services/cadastroTag";
+import AvisoTrava from "../../components/AvisoTrava/AvisoTrava";
+import ConfirmarAlteracaoDialog from "../Configuracao/TreinoPerfil/ConfirmarAlteracaoDialog";
+import RemoverTagsDialog from "./RemoverTagsDialog";
 import type { TagIaConfig } from "../../services/treinoPerfil";
 import MensagemIA from "../../components/MensagemIA/MensagemIA";
 import NomeTag from "../../components/NomeTag/NomeTag";
 import { separarMensagem } from "../../utils/mensagemIA";
-import { descricaoParaMostrar, tagComDescricao } from "../../utils/nomeTag";
+import { descricaoParaMostrar, tagComDescricao, tagCurta } from "../../utils/nomeTag";
 import { mensagemDeErro } from "../../services/treinoPerfil";
 import Ajuda from "../Configuracao/TreinoPerfil/Ajuda";
 
@@ -75,6 +84,18 @@ interface TendenciaTag {
     }[];
 }
 
+// Dados de exemplo só na lista ou só no cadastro: remover gravaria na API real uma tag que é de exemplo.
+const modoMisturado = regrasTagsModoFake !== cadastroTagModoFake;
+const TRAVA_REMOVER = modoMisturado
+    ? {
+          texto: "Remover desativado: dados de exemplo misturados com os reais",
+          dica: "Ligue VITE_REGRAS_TAGS_FAKE e VITE_CADASTRO_TAG_FAKE juntas, ou nenhuma das duas.",
+      }
+    : TRAVA_CADASTRO;
+const removerPermitido = gravarCadastroPermitido && !modoMisturado;
+
+const COLUNAS = 9;
+
 // Tendências guardadas por cliente + tag (o mesmo nome pode existir em dois clientes).
 function chaveTag(tag: TagVisaoCliente) {
     return `${tag.clienteId}|${tag.tagName}`;
@@ -93,6 +114,14 @@ function Tags() {
     const [carregandoTendencia, setCarregandoTendencia] = useState<string | null>(null);
     const [versaoLista, setVersaoLista] = useState(0);
     const [avisoContexto, setAvisoContexto] = useState<string | null>(null);
+
+    const [mostrarDesativadas, setMostrarDesativadas] = useState(false);
+    // Nomes marcados para remover (só tags ativas).
+    const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
+    const [aRemover, setARemover] = useState<TagIaConfig[] | null>(null);
+    const [aReativar, setAReativar] = useState<TagIaConfig | null>(null);
+    const [reativando, setReativando] = useState(false);
+    const [erroReativar, setErroReativar] = useState<string | null>(null);
 
     const navigate = useNavigate();
     const { clienteId, dadosDaTag } = useCliente();
@@ -146,12 +175,44 @@ function Tags() {
 
     const carregando = (tags === null && !erroTags) || (configuracoes === null && !erroConfiguracoes);
 
-    // As duas rotas devolvem todos os clientes: fica só o do useCliente(). Treinadas primeiro, depois as que
-    // aguardam treino (cadastradas e fora de visao-cliente).
-    const tagsDoCliente = [
-        ...(tags ?? []),
-        ...(tags && configuracoes ? tagsAguardandoTreino(configuracoes, tags) : []),
-    ].filter((tag) => tag.clienteId.toUpperCase() === clienteId.toUpperCase());
+    // As duas rotas devolvem todos os clientes: fica só o do useCliente(). Enquanto o cadastro carrega, nada: uma
+    // tag desativada apareceria na lista principal.
+    const tagsDoCliente = (tags && !carregando ? montarListaTags(tags, configuracoes) : []).filter(
+        (tag) => tag.clienteId.toUpperCase() === clienteId.toUpperCase()
+    );
+    const desativada = (tag: TagDaLista) => tag.configuracao?.iaAtiva === false;
+    const quantidadeDesativadas = tagsDoCliente.filter(desativada).length;
+    const ativas = tagsDoCliente.filter((tag) => !desativada(tag));
+    const tagsMostradas = mostrarDesativadas ? [...ativas, ...tagsDoCliente.filter(desativada)] : ativas;
+
+    const removiveis = ativas.flatMap((tag) => (tag.configuracao ? [tag.configuracao] : []));
+    const marcadasNaLista = removiveis.filter((config) => marcadas.has(config.tagName));
+
+    function alternarMarca(tagName: string) {
+        setMarcadas((atual) => {
+            const nova = new Set(atual);
+            if (!nova.delete(tagName)) nova.add(tagName);
+            return nova;
+        });
+    }
+
+    async function reativar() {
+        if (!aReativar || !removerPermitido) return;
+
+        setReativando(true);
+        setErroReativar(null);
+        try {
+            await configurarTag(aReativar.clienteId, aReativar.tagName, true);
+            setAvisoContexto(`Tag ${tagComDescricao(aReativar.tagName, dadosDe(aReativar.tagName))} reativada.`);
+            setAReativar(null);
+            setVersaoLista((versao) => versao + 1);
+        } catch (error) {
+            console.error("Erro ao reativar a tag:", error);
+            setErroReativar(mensagemDeErro(error));
+        } finally {
+            setReativando(false);
+        }
+    }
 
     // Descrição do contexto da tag, quando houver; senão a do catálogo.
     function dadosDe(tagName: string) {
@@ -219,8 +280,31 @@ function Tags() {
         if (valor === "sem_analise") return "Sem análise";
         if (valor === "anomala" || valor === "anômala") return "Anômala";
         if (valor === STATUS_AGUARDANDO_TREINO) return "Aguardando treino";
+        if (valor === STATUS_DESATIVADA) return "Desativada";
 
         return status;
+    }
+
+    function botaoDaLinha(tag: TagDaLista) {
+        const { configuracao } = tag;
+        if (configuracao === undefined) return null;
+        if (configuracao === null) {
+            return (
+                <Typography variant="caption" color="text.secondary">
+                    não cadastrada
+                </Typography>
+            );
+        }
+
+        return configuracao.iaAtiva ? (
+            <Button size="small" color="error" disabled={!removerPermitido} onClick={() => setARemover([configuracao])}>
+                Remover
+            </Button>
+        ) : (
+            <Button size="small" disabled={!removerPermitido} onClick={() => setAReativar(configuracao)}>
+                Reativar
+            </Button>
+        );
     }
 
     function textoMonitoramento(tag: TagVisaoCliente) {
@@ -298,9 +382,50 @@ function Tags() {
                         </Alert>
                     )}
 
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", mb: 1 }}>
+                        <Button
+                            variant="outlined"
+                            color="error"
+                            size="small"
+                            disabled={!removerPermitido || marcadasNaLista.length === 0}
+                            onClick={() => setARemover(marcadasNaLista)}
+                        >
+                            {marcadasNaLista.length === 0
+                                ? "Remover selecionadas"
+                                : `Remover ${marcadasNaLista.length} ${marcadasNaLista.length === 1 ? "tag" : "tags"}`}
+                        </Button>
+                        {!removerPermitido && <AvisoTrava trava={TRAVA_REMOVER} />}
+                        <FormControlLabel
+                            sx={{ ml: "auto", mr: 0 }}
+                            control={
+                                <Switch
+                                    size="small"
+                                    checked={mostrarDesativadas}
+                                    disabled={quantidadeDesativadas === 0}
+                                    onChange={(_, ligado) => setMostrarDesativadas(ligado)}
+                                />
+                            }
+                            label={`Mostrar desativadas (${quantidadeDesativadas})`}
+                        />
+                    </Box>
+
                     <Table>
                         <TableHead>
                             <TableRow>
+                                <TableCell padding="checkbox">
+                                    <Checkbox
+                                        size="small"
+                                        disabled={!removerPermitido || removiveis.length === 0}
+                                        checked={removiveis.length > 0 && marcadasNaLista.length === removiveis.length}
+                                        indeterminate={
+                                            marcadasNaLista.length > 0 && marcadasNaLista.length < removiveis.length
+                                        }
+                                        onChange={(_, marcar) =>
+                                            setMarcadas(new Set(marcar ? removiveis.map((config) => config.tagName) : []))
+                                        }
+                                        slotProps={{ input: { "aria-label": "Selecionar todas" } }}
+                                    />
+                                </TableCell>
                                 <TableCell />
                                 <TableCell>Tag</TableCell>
                                 <TableCell>Status</TableCell>
@@ -308,11 +433,12 @@ function Tags() {
                                 <TableCell>Equipamento</TableCell>
                                 <TableCell>Processo</TableCell>
                                 <TableCell>Última análise</TableCell>
+                                <TableCell />
                             </TableRow>
                         </TableHead>
 
                         <TableBody>
-                            {tagsDoCliente.map((tag) => {
+                            {tagsMostradas.map((tag) => {
                                 const impactos = transformarEmLista(tag.impactos);
                                 const acoes = transformarEmLista(tag.acoesRecomendadas);
                                 // Mensagem com "Ações recomendadas" (regra confirmada): as ações já aparecem
@@ -323,6 +449,20 @@ function Tags() {
                                 return (
                                     <Fragment key={tag.id}>
                                         <TableRow hover>
+                                            <TableCell padding="checkbox">
+                                                {tag.configuracao?.iaAtiva && (
+                                                    <Checkbox
+                                                        size="small"
+                                                        disabled={!removerPermitido}
+                                                        checked={marcadas.has(tag.configuracao.tagName)}
+                                                        onChange={() => alternarMarca(tag.configuracao?.tagName ?? "")}
+                                                        slotProps={{
+                                                            input: { "aria-label": `Selecionar ${tagCurta(tag.tagName)}` },
+                                                        }}
+                                                    />
+                                                )}
+                                            </TableCell>
+
                                             <TableCell width={48}>
                                                 <IconButton
                                                     size="small"
@@ -357,10 +497,11 @@ function Tags() {
                                             <TableCell>{tag.equipamento ?? "-"}</TableCell>
                                             <TableCell>{tag.processo ?? "-"}</TableCell>
                                             <TableCell>{formatarData(tag.ultimaAnalise)}</TableCell>
+                                            <TableCell align="right">{botaoDaLinha(tag)}</TableCell>
                                         </TableRow>
 
                                         <TableRow>
-                                            <TableCell colSpan={7} sx={{ py: 0, borderBottom: 0 }}>
+                                            <TableCell colSpan={COLUNAS} sx={{ py: 0, borderBottom: 0 }}>
                                                 <Collapse
                                                     in={tagAberta === tag.id}
                                                     timeout="auto"
@@ -588,7 +729,7 @@ function Tags() {
                         </TableBody>
                     </Table>
 
-                    {tagsDoCliente.length === 0 && !erroTags && (
+                    {tagsMostradas.length === 0 && !erroTags && (
                         <Typography color="text.secondary" sx={{ mt: 3 }}>
                             {carregando ? "Carregando tags..." : "Nenhuma tag encontrada."}
                         </Typography>
@@ -609,6 +750,38 @@ function Tags() {
                     }}
                 />
             )}
+
+            {aRemover && (
+                <RemoverTagsDialog
+                    tags={aRemover}
+                    aoFechar={(mudou) => {
+                        setARemover(null);
+                        if (!mudou) return;
+                        setMarcadas(new Set());
+                        setVersaoLista((versao) => versao + 1);
+                    }}
+                />
+            )}
+
+            <ConfirmarAlteracaoDialog
+                aberto={aReativar !== null}
+                titulo="Reativar tag"
+                textoConfirmar="Reativar"
+                processando={reativando}
+                aviso="A IA volta a avaliar a tag no próximo ciclo (cerca de 1 minuto), se ela já tem treino."
+                aoConfirmar={() => void reativar()}
+                aoCancelar={() => {
+                    setAReativar(null);
+                    setErroReativar(null);
+                }}
+            >
+                {aReativar && <NomeTag tag={aReativar.tagName} />}
+                {erroReativar && (
+                    <Alert variant="outlined" severity="error" sx={{ mt: 2, color: "text.primary" }}>
+                        Não foi possível reativar: {erroReativar}
+                    </Alert>
+                )}
+            </ConfirmarAlteracaoDialog>
 
             <Snackbar
                 open={avisoContexto !== null}

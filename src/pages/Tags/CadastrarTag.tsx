@@ -4,26 +4,20 @@ import { Alert, Box, Button, Card, CardContent, LinearProgress, TextField, Typog
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import AvisoTrava from "../../components/AvisoTrava/AvisoTrava";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
-import { cadastroTagModoFake, configurarTag, listarTagsCadastradas } from "../../services/cadastroTag";
+import {
+    cadastroTagModoFake,
+    configurarTag,
+    gravarCadastroPermitido,
+    listarTagsCadastradas,
+    TRAVA_CADASTRO,
+} from "../../services/cadastroTag";
 import { mensagemDeErro } from "../../services/treinoPerfil";
 import { useCliente } from "../../contexts/ClienteContext";
 import type { BridgeTag } from "../../contexts/ClienteContext";
 import { tagCurta } from "../../utils/nomeTag";
-import { criarTrava } from "../../utils/trava";
 import ListaTagsCadastro from "./ListaTagsCadastro";
 import ResumoCadastro from "./ResumoCadastro";
 import type { ResultadoLote } from "./ResumoCadastro";
-
-// VITE_PERMITIR_GRAVAR_CADASTRO=1: libera "Cadastrar N tags", que grava a configuração na IAApi.
-// Desligada por padrão, para não gravar por engano durante testes. No modo de dados falsos
-// (VITE_CADASTRO_TAG_FAKE=1) fica liberado: nada vai para a API.
-const gravarCadastroPermitido =
-    cadastroTagModoFake || import.meta.env.VITE_PERMITIR_GRAVAR_CADASTRO === "1";
-const TRAVA_CADASTRO = criarTrava(
-    "Cadastro",
-    "Cadastrar coloca a tag em monitoramento.",
-    "VITE_PERMITIR_GRAVAR_CADASTRO"
-);
 
 interface Progresso {
     feitas: number;
