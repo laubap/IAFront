@@ -2,8 +2,9 @@
 // Responde no lugar da IAApi, no navegador, com o contrato de Docs/CONTRATO_TELAS_DEMO.md (parte A).
 // Nenhuma chamada sai daqui. Só é carregado com a variável ligada.
 //
-// A prévia é a do exemplo do contrato, filtrada pelas seções que o arquivo tem (as tags não são as do arquivo):
-// seção ausente não mexe e vira aviso secao_ausente; relacoesTags vira relacoes_ignoradas. Aplicar só muda a
+// A prévia é a do exemplo do contrato, filtrada pelas seções que o arquivo tem (as tags não são as do arquivo).
+// Exceção: equipamentosTag é a do arquivo, com "entra" para cada tag. TAG33 é a "não cadastrada" do exemplo, a não
+// ser que esteja em equipamentosTag (aí todas entram). Seção ausente não mexe e vira aviso secao_ausente; relacoesTags vira relacoes_ignoradas. Aplicar só muda a
 // memória da aba: simular de novo o mesmo arquivo dá tudo igual. Recarregar a página zera.
 //
 // Erros conferidos de verdade (422): json_invalido (com linha e coluna), cliente_diferente,
@@ -17,6 +18,7 @@ import type {
     AvisoImportacao,
     ErroImportacao,
     ImportacaoAplicada,
+    ItemImportacao,
     PreviaImportacao,
     ResumoImportacao,
     TagImportacao,
@@ -27,6 +29,7 @@ import { textoLocal } from "./treinoPerfil";
 const ATRASO_MS = 900;
 const SECOES = [
     "tiposTag",
+    "equipamentosTag",
     "regimes",
     "contadorVida",
     "estadoEquipamento",
@@ -38,6 +41,9 @@ const SECOES = [
 // Os da tela de contexto também são aceitos (não mudam a detecção).
 const TIPOS = ["analogico", "digital", "contador", "setpoint", "temperatura", "pressao", "vazao", "nivel", "vibracao"];
 const IGUAL_NO_EXEMPLO = 1;
+const TAG_NAO_CADASTRADA = "TAG33";
+// Como na IAApi (RegrasTagValidacao.TamanhoMaximoNome).
+const TAMANHO_MAXIMO_NOME = 100;
 
 // Textos já aplicados nesta aba (cliente + conteúdo) e os que já deram o 409 do cenário "mudou".
 const aplicados = new Set<string>();
@@ -164,6 +170,66 @@ function exemplo(clienteId: string, comUnidades: boolean): TagImportacao[] {
     ];
 }
 
+interface EquipamentoDaTag {
+    tag: string;
+    equipamento: string;
+}
+
+function lerEquipamentos(arquivo: Record<string, unknown>): EquipamentoDaTag[] {
+    const lista = Array.isArray(arquivo.equipamentosTag) ? (arquivo.equipamentosTag as Partial<EquipamentoDaTag>[]) : [];
+    return lista.map((item) => ({ tag: String(item?.tag ?? "").trim(), equipamento: String(item?.equipamento ?? "").trim() }));
+}
+
+// Mesmas recusas da IAApi: tag e equipamento obrigatórios, nome até 100 caracteres, tag uma vez só.
+function errosDosEquipamentos(equipamentos: EquipamentoDaTag[]): ErroImportacao[] {
+    const vistas = new Set<string>();
+    return equipamentos.flatMap(({ tag, equipamento }, indice) => {
+        const recusa = (codigo: string, campo: string, mensagem: string) =>
+            erro(codigo, mensagem, { secao: "equipamentosTag", indice, tag: tag || null, campo });
+        const chave = curta(tag);
+        const repetida = chave !== "" && vistas.has(chave);
+        vistas.add(chave);
+
+        if (!tag) return [recusa("campo_obrigatorio", "tag", "'tag' é obrigatório.")];
+        if (!equipamento) return [recusa("campo_obrigatorio", "equipamento", "'equipamento' é obrigatório.")];
+        if (equipamento.length > TAMANHO_MAXIMO_NOME) {
+            return [recusa("valor_invalido", "equipamento", `O nome do equipamento passa de ${TAMANHO_MAXIMO_NOME} caracteres.`)];
+        }
+        return repetida ? [recusa("tag_repetida", "tag", `${tag} aparece mais de uma vez na seção.`)] : [];
+    });
+}
+
+// "PK2.TAG22" e "tag22" são a mesma tag.
+function curta(tag: string): string {
+    return tag.split(".").pop()?.toUpperCase() ?? "";
+}
+
+// Um item "entra" por tag (frase e campo como na IAApi): junto da tag do exemplo, ou numa tag nova.
+function comEquipamentos(clienteId: string, tags: TagImportacao[], equipamentos: EquipamentoDaTag[]): TagImportacao[] {
+    const saida = [...tags];
+    for (const { tag, equipamento } of equipamentos) {
+        const item: ItemImportacao = {
+            secao: "equipamentosTag",
+            titulo: "Equipamento da tag",
+            situacao: "entra",
+            frase: `Equipamento da tag passa a ser ${equipamento}.`,
+            campos: [
+                { campo: "equipamento", titulo: "Equipamento", antes: null, depois: equipamento, leituraAntes: null, leituraDepois: null, mudou: true },
+            ],
+        };
+        const posicao = saida.findIndex((outra) => curta(outra.tagName) === curta(tag));
+        if (posicao >= 0) {
+            const outra = saida[posicao];
+            const itens = [...outra.itens, item].sort((a, b) => SECOES.indexOf(a.secao) - SECOES.indexOf(b.secao));
+            saida[posicao] = { ...outra, tagArquivo: tag, itens };
+        } else {
+            const tagName = tag.includes(".") ? tag : `${clienteId}.${tag}`;
+            saida.push({ tagName, tagArquivo: tag, descricao: null, situacao: "entra", itens: [item] });
+        }
+    }
+    return saida;
+}
+
 const RESUMO_VAZIO: ResumoImportacao = { tags: 0, entra: 0, muda: 0, sai: 0, igual: 0, ignorado: 0 };
 
 function comErros(clienteId: string, erros: ErroImportacao[]): PreviaImportacao {
@@ -228,6 +294,8 @@ function simular(clienteId: string, texto: string): PreviaImportacao {
             );
         }
     });
+    const equipamentosTag = lerEquipamentos(arquivo);
+    erros.push(...errosDosEquipamentos(equipamentosTag));
     const presentes = SECOES.filter((secao) => Array.isArray(arquivo[secao]));
     if (erros.length === 0 && presentes.length === 0) {
         erros.push(erro("nada_a_importar", "O arquivo não tem nenhuma seção para importar."));
@@ -238,9 +306,10 @@ function simular(clienteId: string, texto: string): PreviaImportacao {
     const conteudo = `${clienteId.toUpperCase()}|${JSON.stringify(arquivo)}`;
     const feito = aplicados.has(conteudo);
 
-    const todas = exemplo(clienteId, comUnidades)
+    const doExemplo = exemplo(clienteId, comUnidades)
         .map((tag) => ({ ...tag, itens: tag.itens.filter((item) => presentes.includes(item.secao)) }))
-        .filter((tag) => tag.itens.length > 0)
+        .filter((tag) => tag.itens.length > 0);
+    const todas = comEquipamentos(clienteId, doExemplo, equipamentosTag)
         // Itens iguais entre si dão a situação da tag; diferentes, "muda".
         .map((tag): TagImportacao => ({
             ...tag,
@@ -249,6 +318,9 @@ function simular(clienteId: string, texto: string): PreviaImportacao {
     const itens = todas.flatMap((tag) => tag.itens);
     const conta = (situacao: string) => itens.filter((item) => item.situacao === situacao).length;
     const tags = feito ? [] : todas;
+
+    const comNaoCadastrada =
+        presentes.includes("faixaValida") && !equipamentosTag.some((item) => curta(item.tag) === TAG_NAO_CADASTRADA);
 
     const avisos: AvisoImportacao[] = [];
     if (!comUnidades) {
@@ -270,12 +342,12 @@ function simular(clienteId: string, texto: string): PreviaImportacao {
                 "tela Relações entre tags.",
         });
     }
-    if (presentes.includes("faixaValida")) {
+    if (comNaoCadastrada) {
         avisos.push({
             codigo: "tag_nao_cadastrada",
             secao: "faixaValida",
-            tag: "TAG33",
-            mensagem: "TAG33 não está cadastrada. A regra dela fica de fora; cadastre a tag e importe de novo.",
+            tag: TAG_NAO_CADASTRADA,
+            mensagem: `${TAG_NAO_CADASTRADA} não está cadastrada. A regra dela fica de fora; cadastre a tag e importe de novo.`,
         });
     }
     if (presentes.includes("tiposTag") && !feito) {
@@ -322,7 +394,7 @@ function simular(clienteId: string, texto: string): PreviaImportacao {
             muda: feito ? 0 : conta("muda"),
             sai: feito ? 0 : conta("sai"),
             igual: IGUAL_NO_EXEMPLO + (feito ? itens.length - conta("sai") : 0),
-            ignorado: presentes.includes("faixaValida") ? 1 : 0,
+            ignorado: comNaoCadastrada ? 1 : 0,
         },
         erros: [],
         avisos,
@@ -366,6 +438,7 @@ function aplicar(clienteId: string, texto: string, hash: string | null): Respost
         arquivoAnterior: {
             cliente: clienteId,
             tiposTag: [],
+            equipamentosTag: [],
             regimes: [],
             contadorVida: [],
             estadoEquipamento: [],
