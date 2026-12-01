@@ -13,7 +13,12 @@ import PrecisionManufacturingIcon from "@mui/icons-material/PrecisionManufacturi
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 
-function QuickActions() {
+interface QuickActionsProps {
+    // Botões lado a lado (cartão na largura toda).
+    emLinha?: boolean;
+}
+
+function QuickActions({ emLinha = false }: QuickActionsProps) {
     const navigate = useNavigate();
 
     return (
@@ -33,7 +38,7 @@ function QuickActions() {
                     Ações rápidas
                 </Typography>
 
-                <Stack spacing={2}>
+                <Stack spacing={2} direction={emLinha ? { xs: "column", md: "row" } : "column"}>
 
                     <Button
                         fullWidth

@@ -103,12 +103,15 @@ function Dashboard() {
             </Grid>
 
             <Grid container spacing={3} sx={{ mb: 3 }}>
-                <Grid size={{ xs: 12, md: 8 }}>
-                    <PriorityPanel />
-                </Grid>
+                {/* Lista fixa de exemplo com selos de prioridade: escondida com o risco. */}
+                {mostrarRiscoAnomalia && (
+                    <Grid size={{ xs: 12, md: 8 }}>
+                        <PriorityPanel />
+                    </Grid>
+                )}
 
-                <Grid size={{ xs: 12, md: 4 }}>
-                    <QuickActions />
+                <Grid size={{ xs: 12, md: mostrarRiscoAnomalia ? 4 : 12 }}>
+                    <QuickActions emLinha={!mostrarRiscoAnomalia} />
                 </Grid>
             </Grid>
 
