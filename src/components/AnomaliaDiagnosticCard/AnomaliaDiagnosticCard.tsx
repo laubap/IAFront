@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Box } from "@mui/material";
 
 import AnaliseInteligenteCard from "../AI/AnaliseInteligenteCard";
@@ -49,6 +50,10 @@ interface Props {
 function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props) {
     const { dadosDaTag } = useCliente();
     const unidade = dadosDaTag(anomalia.tagName)?.unidade;
+    const idDetalhe = episodio ? episodio.idAnomala : anomalia.id;
+    // O Detalhe técnico desenhou o gráfico dele; null = ainda lendo. Sem ele, vale a "Tendência da Tag".
+    const [temGrafico, setTemGrafico] = useState<boolean | null>(null);
+    const mostrarTendencia = idDetalhe === null || temGrafico === false;
 
     return (
         <Box
@@ -77,21 +82,24 @@ function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props)
             />
 
             <DetalheTecnico
-                id={episodio ? episodio.idAnomala : anomalia.id}
+                id={idDetalhe}
                 clienteId={anomalia.clienteId}
                 tagName={anomalia.tagName}
                 escopo={episodio ? "episodio" : "leitura"}
                 inicio={episodio?.inicio ?? anomalia.dataDeteccao}
                 fim={episodio?.fim ?? anomalia.dataDeteccao}
+                aoSaberDoGrafico={setTemGrafico}
             />
 
+            {mostrarTendencia && (
                 <TendenciaAnomaliaCard
-        clienteId={anomalia.clienteId}
-        tagName={anomalia.tagName}
-        unidade={unidade}
-        horas={6}
-        dataAnomalia={anomalia.dataDeteccao}
-    />
+                    clienteId={anomalia.clienteId}
+                    tagName={anomalia.tagName}
+                    unidade={unidade}
+                    horas={6}
+                    dataAnomalia={anomalia.dataDeteccao}
+                />
+            )}
 
             <ConhecimentoIaCard feedback={anomalia.feedbackSemelhante} />
 

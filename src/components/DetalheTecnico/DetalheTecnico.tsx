@@ -12,7 +12,7 @@ import { mensagemDeErro } from "../../services/treinoPerfil";
 import { tagCurta, textoComTagsCurtas } from "../../utils/nomeTag";
 import GraficoDetalhe from "./GraficoDetalhe";
 import type { LinhaViu } from "./linhasDetalhe";
-import { duracaoEmTexto, equipamentoDoEstado, linhasDoQueViu } from "./linhasDetalhe";
+import { duracaoEmTexto, equipamentoDoEstado, linhasDoQueViu, temGraficoNoDetalhe } from "./linhasDetalhe";
 
 const BORDA = "1px solid #374151";
 const quebrar = { overflowWrap: "anywhere" } as const;
@@ -25,6 +25,8 @@ interface DetalheTecnicoProps {
     escopo: "leitura" | "episodio";
     inicio: string;
     fim: string;
+    // Avisa se esta seção tem o gráfico (false: quem chama mostra o outro).
+    aoSaberDoGrafico?: (tem: boolean) => void;
 }
 
 function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
@@ -212,7 +214,7 @@ function Planta({ detalhe }: { detalhe: Detalhe }) {
 function Conteudo({ detalhe, equipamento }: { detalhe: Detalhe; equipamento: string | null }) {
     const linhas = linhasDoQueViu(detalhe);
     const { serie, faixaNormal, episodio } = detalhe;
-    const temSerie = serie.disponivel && serie.pontos.length > 0;
+    const temGrafico = temGraficoNoDetalhe(detalhe);
 
     return (
         <>
@@ -243,7 +245,7 @@ function Conteudo({ detalhe, equipamento }: { detalhe: Detalhe; equipamento: str
             </Bloco>
 
             <Bloco titulo="Gráfico">
-                {temSerie ? (
+                {temGrafico ? (
                     <GraficoDetalhe
                         serie={serie}
                         inicio={episodio?.inicio ?? detalhe.dataHoraLeitura ?? detalhe.dataDeteccao}
@@ -252,7 +254,9 @@ function Conteudo({ detalhe, equipamento }: { detalhe: Detalhe; equipamento: str
                     />
                 ) : (
                     <Typography sx={{ color: "text.secondary" }}>
-                        Sem histórico desta tag no período (o Bridge não respondeu ou não tem os dados).
+                        {detalhe.detalheDisponivel
+                            ? "Sem histórico desta tag no período (o Bridge não respondeu ou não tem os dados)."
+                            : 'Anomalia anterior à gravação do detalhe: veja "Tendência da Tag", logo abaixo.'}
                     </Typography>
                 )}
                 {faixaNormal ? (
@@ -267,7 +271,7 @@ function Conteudo({ detalhe, equipamento }: { detalhe: Detalhe; equipamento: str
                         </Typography>
                     )
                 )}
-                {temSerie && serie.faixas.some((faixa) => faixa.origem === "regime") && (
+                {temGrafico && serie.faixas.some((faixa) => faixa.origem === "regime") && (
                     <Typography variant="body2" sx={{ color: "text.secondary" }}>
                         A faixa muda com a situação da planta; antes do início, ela é uma aproximação.
                     </Typography>
@@ -283,7 +287,7 @@ function Conteudo({ detalhe, equipamento }: { detalhe: Detalhe; equipamento: str
 
 // Diagnóstico da anomalia, seção "Detalhe técnico" (IAApi, contrato das telas da demo, parte C), só leitura.
 // Com o episódio em andamento, a leitura pedida muda: o conteúdo anterior fica na tela até o novo chegar.
-function DetalheTecnico({ id, clienteId, tagName, escopo, inicio, fim }: DetalheTecnicoProps) {
+function DetalheTecnico({ id, clienteId, tagName, escopo, inicio, fim, aoSaberDoGrafico }: DetalheTecnicoProps) {
     const [resultado, setResultado] = useState<ResultadoDetalhe | null>(null);
     const [erro, setErro] = useState<string | null>(null);
     const [equipamentoContexto, setEquipamentoContexto] = useState<string | null>(null);
@@ -297,6 +301,7 @@ function DetalheTecnico({ id, clienteId, tagName, escopo, inicio, fim }: Detalhe
                 if (!ativo) return;
                 setResultado(lido);
                 setErro(null);
+                aoSaberDoGrafico?.(lido.tipo === "lido" && temGraficoNoDetalhe(lido.detalhe));
             })
             .catch((error) => {
                 console.error("Erro ao ler o detalhe técnico:", error);
@@ -306,7 +311,13 @@ function DetalheTecnico({ id, clienteId, tagName, escopo, inicio, fim }: Detalhe
         return () => {
             ativo = false;
         };
-    }, [id, clienteId, escopo, tagName, inicio, fim]);
+    }, [id, clienteId, escopo, tagName, inicio, fim, aoSaberDoGrafico]);
+
+    // Erro na 1ª leitura: sem gráfico aqui. Com um detalhe já na tela, o gráfico dele continua.
+    const falhouSemDetalhe = erro !== null && resultado === null;
+    useEffect(() => {
+        if (falhouSemDetalhe) aoSaberDoGrafico?.(false);
+    }, [falhouSemDetalhe, aoSaberDoGrafico]);
 
     const detalhe = resultado?.tipo === "lido" ? resultado.detalhe : null;
     const equipamentoEstado = detalhe ? equipamentoDoEstado(detalhe) : null;

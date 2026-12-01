@@ -110,6 +110,11 @@ export function linhasDoQueViu(detalhe: DetalheTecnico): LinhaViu[] {
     return linhas.sort((a, b) => Number(b.disparou) - Number(a.disparou));
 }
 
+// O detalhe desenha o gráfico: só com detalhe gravado (anomalia nova) e com histórico.
+export function temGraficoNoDetalhe(detalhe: DetalheTecnico): boolean {
+    return detalhe.detalheDisponivel && detalhe.serie.disponivel && detalhe.serie.pontos.length > 0;
+}
+
 // Equipamento da própria tag, quando ela é a tag de estado dele; senão null (vem do contexto da tag).
 export function equipamentoDoEstado(detalhe: DetalheTecnico): string | null {
     return detalhe.equipamentos.find((item) => igual(item.tagName, detalhe.tag.tagName))?.equipamento ?? null;
