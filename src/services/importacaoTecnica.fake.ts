@@ -35,7 +35,8 @@ const SECOES = [
     "somenteEvidenciaIndependente",
     "balancoMassa",
 ];
-const TIPOS = ["analogico", "digital", "contador", "setpoint"];
+// Os da tela de contexto também são aceitos (não mudam a detecção).
+const TIPOS = ["analogico", "digital", "contador", "setpoint", "temperatura", "pressao", "vazao", "nivel", "vibracao"];
 const IGUAL_NO_EXEMPLO = 1;
 
 // Textos já aplicados nesta aba (cliente + conteúdo) e os que já deram o 409 do cenário "mudou".
