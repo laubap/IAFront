@@ -18,6 +18,7 @@ import TagStatusChart from "../../components/Charts/TagStatusChart";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import PrecisionManufacturingIcon from "@mui/icons-material/PrecisionManufacturing";
 import NomeTag from "../../components/NomeTag/NomeTag";
+import { mostrarRiscoAnomalia } from "../../services/anomalias";
 import { api } from "../../services/api";
 
 interface Processo {
@@ -64,6 +65,9 @@ interface DashboardEquipamentoResponse {
     interpretacao: string;
     tagsCriticas: TagCritica[];
 }
+
+// Sem o cartão "Falha" (chave do risco desligada), três cartões na linha.
+const colunasTopo = mostrarRiscoAnomalia ? 3 : 4;
 
 function DashboardEquipamento() {
     const { id } = useParams();
@@ -143,23 +147,25 @@ function DashboardEquipamento() {
         </Box>
 
             <Grid container spacing={3} sx={{ mb: 3 }}>
-                <Grid size={{ xs: 12, md: 3 }}>
+                <Grid size={{ xs: 12, md: colunasTopo }}>
                     <StatusCard titulo="Saúde" valor={`${dados.saude}%`} cor="#22C55E" />
                 </Grid>
 
-                <Grid size={{ xs: 12, md: 3 }}>
-                    <StatusCard
-                        titulo="Falha"
-                        valor={`${dados.probabilidadeFalha.percentual}%`}
-                        cor="#EF4444"
-                    />
-                </Grid>
+                {mostrarRiscoAnomalia && (
+                    <Grid size={{ xs: 12, md: colunasTopo }}>
+                        <StatusCard
+                            titulo="Falha"
+                            valor={`${dados.probabilidadeFalha.percentual}%`}
+                            cor="#EF4444"
+                        />
+                    </Grid>
+                )}
 
-                <Grid size={{ xs: 12, md: 3 }}>
+                <Grid size={{ xs: 12, md: colunasTopo }}>
                     <StatusCard titulo="Tags" valor={dados.totalTags} cor="#3B82F6" />
                 </Grid>
 
-                <Grid size={{ xs: 12, md: 3 }}>
+                <Grid size={{ xs: 12, md: colunasTopo }}>
                     <StatusCard titulo="Anômalas" valor={dados.tagsAnomalas} cor="#F59E0B" />
                 </Grid>
             </Grid>
@@ -182,7 +188,7 @@ function DashboardEquipamento() {
                     </InfoCard>
                 </Grid>
 
-                <Grid size={{ xs: 12, md: 6 }}>
+                <Grid size={{ xs: 12, md: mostrarRiscoAnomalia ? 6 : 12 }}>
                     <InfoCard titulo="Informações do Equipamento">
                         <Typography>Área: {dados.area ?? "-"}</Typography>
                         <Typography>Tipo: {dados.tipoEquipamento ?? "-"}</Typography>
@@ -199,17 +205,19 @@ function DashboardEquipamento() {
                     </InfoCard>
                 </Grid>
 
-                <Grid size={{ xs: 12, md: 6 }}>
-                    <InfoCard titulo="Probabilidade de Falha">
-                        <Typography>
-                            Classificação: {dados.probabilidadeFalha.classificacao}
-                        </Typography>
+                {mostrarRiscoAnomalia && (
+                    <Grid size={{ xs: 12, md: 6 }}>
+                        <InfoCard titulo="Probabilidade de Falha">
+                            <Typography>
+                                Classificação: {dados.probabilidadeFalha.classificacao}
+                            </Typography>
 
-                        <Typography color="text.secondary" sx={{ mt: 1 }}>
-                            {dados.probabilidadeFalha.mensagem}
-                        </Typography>
-                    </InfoCard>
-                </Grid>
+                            <Typography color="text.secondary" sx={{ mt: 1 }}>
+                                {dados.probabilidadeFalha.mensagem}
+                            </Typography>
+                        </InfoCard>
+                    </Grid>
+                )}
 
                 <Grid size={{ xs: 12, md: 6 }}>
                     <InfoCard titulo="Processos Relacionados">

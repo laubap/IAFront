@@ -51,6 +51,9 @@ interface DashboardProcessoResponse {
     tagsCriticas: TagProcesso[];
 }
 
+// Sem o cartão "Falha" (chave do risco desligada), três cartões na linha.
+const colunasTopo = mostrarRiscoAnomalia ? 3 : 4;
+
 function DashboardProcesso() {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -122,23 +125,25 @@ function DashboardProcesso() {
             </Box>
 
             <Grid container spacing={3} sx={{ mb: 3 }}>
-                <Grid size={{ xs: 12, md: 3 }}>
+                <Grid size={{ xs: 12, md: colunasTopo }}>
                     <StatusCard titulo="Saúde" valor={`${dados.saude}%`} cor="#22C55E" />
                 </Grid>
 
-                <Grid size={{ xs: 12, md: 3 }}>
-                    <StatusCard
-                        titulo="Falha"
-                        valor={`${dados.probabilidadeFalha.percentual}%`}
-                        cor="#EF4444"
-                    />
-                </Grid>
+                {mostrarRiscoAnomalia && (
+                    <Grid size={{ xs: 12, md: colunasTopo }}>
+                        <StatusCard
+                            titulo="Falha"
+                            valor={`${dados.probabilidadeFalha.percentual}%`}
+                            cor="#EF4444"
+                        />
+                    </Grid>
+                )}
 
-                <Grid size={{ xs: 12, md: 3 }}>
+                <Grid size={{ xs: 12, md: colunasTopo }}>
                     <StatusCard titulo="Tags" valor={dados.totalTags} cor="#3B82F6" />
                 </Grid>
 
-                <Grid size={{ xs: 12, md: 3 }}>
+                <Grid size={{ xs: 12, md: colunasTopo }}>
                     <StatusCard titulo="Anômalas" valor={dados.tagsAnomalas} cor="#F59E0B" />
                 </Grid>
             </Grid>
@@ -261,7 +266,7 @@ function DashboardProcesso() {
                     </InfoCard>
                 </Grid>
 
-                <Grid size={{ xs: 12, md: 6 }}>
+                <Grid size={{ xs: 12, md: mostrarRiscoAnomalia ? 6 : 12 }}>
                     <InfoCard titulo="Informações do Processo">
                         <Typography>Área: {dados.area ?? "-"}</Typography>
                         <Typography>Criticidade: {dados.criticidade ?? "-"}</Typography>
@@ -270,17 +275,19 @@ function DashboardProcesso() {
                     </InfoCard>
                 </Grid>
 
-                <Grid size={{ xs: 12, md: 6 }}>
-                    <InfoCard titulo="Probabilidade de Falha">
-                        <Typography>
-                            Classificação: {dados.probabilidadeFalha.classificacao}
-                        </Typography>
+                {mostrarRiscoAnomalia && (
+                    <Grid size={{ xs: 12, md: 6 }}>
+                        <InfoCard titulo="Probabilidade de Falha">
+                            <Typography>
+                                Classificação: {dados.probabilidadeFalha.classificacao}
+                            </Typography>
 
-                        <Typography color="text.secondary" sx={{ mt: 1 }}>
-                            {dados.probabilidadeFalha.mensagem}
-                        </Typography>
-                    </InfoCard>
-                </Grid>
+                            <Typography color="text.secondary" sx={{ mt: 1 }}>
+                                {dados.probabilidadeFalha.mensagem}
+                            </Typography>
+                        </InfoCard>
+                    </Grid>
+                )}
 
                 <Grid size={{ xs: 12 }}>
                     <InfoCard titulo="Interpretação da IA">
