@@ -33,6 +33,9 @@ interface ListaRelacoesProps {
     aoDuplicar: (relacao: RelacaoTagResumo) => void;
 }
 
+// Janela estreita (notebook ou projetor, ~1280 px): colunas mais justas, para a tabela caber sem rolar.
+const JANELA_ESTREITA = "@media (max-width: 1420px)";
+
 // Títulos podem quebrar em duas linhas ("Última / alteração"): a tabela cabe na tela com os rótulos dos estados.
 const celulaCabecalho = { color: "text.secondary", fontWeight: 500, lineHeight: 1.3 };
 
@@ -94,7 +97,7 @@ function ListaRelacoes({
 }: ListaRelacoesProps) {
     return (
         <Box sx={{ overflowX: "auto" }}>
-            <Table size="small">
+            <Table size="small" sx={{ [JANELA_ESTREITA]: { "& .MuiTableCell-root": { px: 1 } } }}>
                 <TableHead>
                     <TableRow>
                         <Cabecalho texto="Relação" ajuda={AJUDA.relacao} />
@@ -117,13 +120,13 @@ function ListaRelacoes({
                             onClick={() => aoSelecionar(relacao)}
                             sx={{ cursor: "pointer" }}
                         >
-                            <TableCell sx={{ minWidth: 150 }}>
+                            <TableCell sx={{ minWidth: 150, [JANELA_ESTREITA]: { minWidth: 110 } }}>
                                 <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{relacao.nome}</Typography>
                             </TableCell>
-                            <TableCell sx={{ minWidth: 150 }}>
+                            <TableCell sx={{ minWidth: 150, [JANELA_ESTREITA]: { minWidth: 110 } }}>
                                 <NomeTag tag={relacao.tagPrevista} />
                             </TableCell>
-                            <TableCell sx={{ minWidth: 170 }}>
+                            <TableCell sx={{ minWidth: 170, [JANELA_ESTREITA]: { minWidth: 130 } }}>
                                 <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
                                     {tagsDasEntradas(relacao.entradas).map((tag) => (
                                         <Box key={tag}>

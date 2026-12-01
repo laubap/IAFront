@@ -156,6 +156,8 @@ function MainLayout() {
                 component="main"
                 sx={{
                     flexGrow: 1,
+                    // Encolhe até a janela: tabela larga rola dentro dela, não a página.
+                    minWidth: 0,
                     p: 3,
                     backgroundColor: "#111827",
                     minHeight: "100vh",
