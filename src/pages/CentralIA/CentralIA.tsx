@@ -21,6 +21,10 @@ import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import { api } from "../../services/api";
 import { useCliente } from "../../contexts/ClienteContext";
 
+// VITE_MOSTRAR_CONFIGURACAO_GERAL=1: mostra a seção "Configuração Geral". Escondida por padrão: ela grava,
+// mas a detecção não lê os valores.
+const mostrarConfiguracaoGeral = import.meta.env.VITE_MOSTRAR_CONFIGURACAO_GERAL === "1";
+
 interface ConfiguracaoIA {
     horasHistorico: number;
     sensibilidade: number;
@@ -81,9 +85,11 @@ function CentralIA() {
     }, []);
 
     function carregarDados() {
-        api.get(`/configuracao-ia/${clienteId}`)
-            .then((response) => setConfig(response.data))
-            .catch((error) => console.error("Erro ao buscar configuração:", error));
+        if (mostrarConfiguracaoGeral) {
+            api.get(`/configuracao-ia/${clienteId}`)
+                .then((response) => setConfig(response.data))
+                .catch((error) => console.error("Erro ao buscar configuração:", error));
+        }
 
         api.get(`/categorias-falha-ia/${clienteId}`)
             .then((response) => setCategorias(response.data))
@@ -172,7 +178,7 @@ function CentralIA() {
         <Box>
             <SectionTitle
                 titulo="Categorias e motivos"
-                subtitulo="Configure como a IA Marrari analisa, aprende e notifica o cliente."
+                subtitulo="Cadastre as categorias de falha e os motivos de anomalia do cliente."
                 icon={<TuneIcon />}
             />
 
@@ -183,115 +189,117 @@ function CentralIA() {
                     gap: 3,
                 }}
             >
-                <Card sx={{ backgroundColor: "#1F2937", borderRadius: 3 }}>
-                    <CardContent>
-                        <Typography variant="h6" sx={{ fontWeight: 800, mb: 2 }}>
-                            Configuração Geral
-                        </Typography>
+                {mostrarConfiguracaoGeral && (
+                    <Card sx={{ backgroundColor: "#1F2937", borderRadius: 3 }}>
+                        <CardContent>
+                            <Typography variant="h6" sx={{ fontWeight: 800, mb: 2 }}>
+                                Configuração Geral
+                            </Typography>
 
-                        <Alert severity="warning" sx={{ mb: 3 }}>
-                            Sem efeito na detecção: estes valores são gravados, mas a detecção
-                            de anomalias não os lê.
-                        </Alert>
+                            <Alert severity="warning" sx={{ mb: 3 }}>
+                                Sem efeito na detecção: estes valores são gravados, mas a detecção
+                                de anomalias não os lê.
+                            </Alert>
 
-                        <TextField
-                            fullWidth
-                            type="number"
-                            label="Horas de histórico"
-                            value={config.horasHistorico}
-                            onChange={(e) =>
-                                setConfig({ ...config, horasHistorico: Number(e.target.value) })
-                            }
-                            sx={{ mb: 3 }}
-                        />
+                            <TextField
+                                fullWidth
+                                type="number"
+                                label="Horas de histórico"
+                                value={config.horasHistorico}
+                                onChange={(e) =>
+                                    setConfig({ ...config, horasHistorico: Number(e.target.value) })
+                                }
+                                sx={{ mb: 3 }}
+                            />
 
-                        <Typography sx={{ mb: 1 }}>
-                            Sensibilidade da IA: {config.sensibilidade}%
-                        </Typography>
+                            <Typography sx={{ mb: 1 }}>
+                                Sensibilidade da IA: {config.sensibilidade}%
+                            </Typography>
 
-                        <Slider
-                            value={config.sensibilidade}
-                            min={0}
-                            max={100}
-                            onChange={(_, value) =>
-                                setConfig({ ...config, sensibilidade: value as number })
-                            }
-                            sx={{ mb: 3 }}
-                        />
+                            <Slider
+                                value={config.sensibilidade}
+                                min={0}
+                                max={100}
+                                onChange={(_, value) =>
+                                    setConfig({ ...config, sensibilidade: value as number })
+                                }
+                                sx={{ mb: 3 }}
+                            />
 
-                        <Typography sx={{ mb: 1 }}>
-                            Confiança mínima: {config.confiancaMinima}%
-                        </Typography>
+                            <Typography sx={{ mb: 1 }}>
+                                Confiança mínima: {config.confiancaMinima}%
+                            </Typography>
 
-                        <Slider
-                            value={config.confiancaMinima}
-                            min={0}
-                            max={100}
-                            onChange={(_, value) =>
-                                setConfig({ ...config, confiancaMinima: value as number })
-                            }
-                            sx={{ mb: 3 }}
-                        />
+                            <Slider
+                                value={config.confiancaMinima}
+                                min={0}
+                                max={100}
+                                onChange={(_, value) =>
+                                    setConfig({ ...config, confiancaMinima: value as number })
+                                }
+                                sx={{ mb: 3 }}
+                            />
 
-                        <FormControlLabel
-                            control={
-                                <Checkbox
-                                    checked={config.aprendizadoAtivo}
-                                    onChange={(e) =>
-                                        setConfig({ ...config, aprendizadoAtivo: e.target.checked })
-                                    }
-                                />
-                            }
-                            label="Aprendizado contínuo ativo"
-                        />
+                            <FormControlLabel
+                                control={
+                                    <Checkbox
+                                        checked={config.aprendizadoAtivo}
+                                        onChange={(e) =>
+                                            setConfig({ ...config, aprendizadoAtivo: e.target.checked })
+                                        }
+                                    />
+                                }
+                                label="Aprendizado contínuo ativo"
+                            />
 
-                        <Typography variant="h6" sx={{ fontWeight: 800, mt: 3, mb: 1 }}>
-                            Notificações
-                        </Typography>
+                            <Typography variant="h6" sx={{ fontWeight: 800, mt: 3, mb: 1 }}>
+                                Notificações
+                            </Typography>
 
-                        <FormControlLabel
-                            control={
-                                <Checkbox
-                                    checked={config.notificacaoPopup}
-                                    onChange={(e) =>
-                                        setConfig({ ...config, notificacaoPopup: e.target.checked })
-                                    }
-                                />
-                            }
-                            label="Popup no sistema"
-                        />
+                            <FormControlLabel
+                                control={
+                                    <Checkbox
+                                        checked={config.notificacaoPopup}
+                                        onChange={(e) =>
+                                            setConfig({ ...config, notificacaoPopup: e.target.checked })
+                                        }
+                                    />
+                                }
+                                label="Popup no sistema"
+                            />
 
-                        <FormControlLabel
-                            control={
-                                <Checkbox
-                                    checked={config.notificacaoEmail}
-                                    onChange={(e) =>
-                                        setConfig({ ...config, notificacaoEmail: e.target.checked })
-                                    }
-                                />
-                            }
-                            label="E-mail"
-                        />
+                            <FormControlLabel
+                                control={
+                                    <Checkbox
+                                        checked={config.notificacaoEmail}
+                                        onChange={(e) =>
+                                            setConfig({ ...config, notificacaoEmail: e.target.checked })
+                                        }
+                                    />
+                                }
+                                label="E-mail"
+                            />
 
-                        <FormControlLabel
-                            control={
-                                <Checkbox
-                                    checked={config.notificacaoTeams}
-                                    onChange={(e) =>
-                                        setConfig({ ...config, notificacaoTeams: e.target.checked })
-                                    }
-                                />
-                            }
-                            label="Microsoft Teams"
-                        />
+                            <FormControlLabel
+                                control={
+                                    <Checkbox
+                                        checked={config.notificacaoTeams}
+                                        onChange={(e) =>
+                                            setConfig({ ...config, notificacaoTeams: e.target.checked })
+                                        }
+                                    />
+                                }
+                                label="Microsoft Teams"
+                            />
 
-                        <Box sx={{ mt: 3 }}>
-                            <Button variant="contained" onClick={salvarConfiguracao}>
-                                Salvar configurações
-                            </Button>
-                        </Box>
-                    </CardContent>
-                </Card>
+                            <Box sx={{ mt: 3 }}>
+                                <Button variant="contained" onClick={salvarConfiguracao}>
+                                    Salvar configurações
+                                </Button>
+                            </Box>
+                        </CardContent>
+                    </Card>
+                )}
 
                 <Card sx={{ backgroundColor: "#1F2937", borderRadius: 3 }}>
                     <CardContent>
@@ -360,7 +368,13 @@ function CentralIA() {
                     </CardContent>
                 </Card>
 
-                <Card sx={{ backgroundColor: "#1F2937", borderRadius: 3, gridColumn: { lg: "1 / span 2" } }}>
+                <Card
+                    sx={{
+                        backgroundColor: "#1F2937",
+                        borderRadius: 3,
+                        gridColumn: mostrarConfiguracaoGeral ? { lg: "1 / span 2" } : undefined,
+                    }}
+                >
                     <CardContent>
                         <Typography variant="h6" sx={{ fontWeight: 800, mb: 3 }}>
                             Motivos de Anomalia
