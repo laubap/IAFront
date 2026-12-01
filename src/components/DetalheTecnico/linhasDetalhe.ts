@@ -117,7 +117,7 @@ export function temGraficoNoDetalhe(detalhe: DetalheTecnico): boolean {
 
 // Frase da faixa normal, com a situação da planta no fim só se a frase ainda não a trouxer.
 export function fraseDaFaixa(faixa: FaixaNormalDetalhe): string {
-    const simples = (texto: string) => texto.trim().replace(/s+/g, " ").toLocaleLowerCase("pt-BR");
+    const simples = (texto: string) => texto.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
     const situacao = faixa.estado?.texto?.trim().replace(/[.]$/, "") ?? "";
     if (!situacao || simples(faixa.frase).includes(simples(situacao))) return faixa.frase;
     return `${faixa.frase} Situação: ${situacao}.`;
