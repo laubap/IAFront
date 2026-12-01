@@ -12,7 +12,7 @@ import { mensagemDeErro } from "../../services/treinoPerfil";
 import { tagCurta, textoComTagsCurtas } from "../../utils/nomeTag";
 import GraficoDetalhe from "./GraficoDetalhe";
 import type { LinhaViu } from "./linhasDetalhe";
-import { duracaoEmTexto, equipamentoDoDetalhe, linhasDoQueViu, temGraficoNoDetalhe } from "./linhasDetalhe";
+import { duracaoEmTexto, equipamentoDoDetalhe, fraseDaFaixa, linhasDoQueViu, temGraficoNoDetalhe } from "./linhasDetalhe";
 
 const BORDA = "1px solid #374151";
 const quebrar = { overflowWrap: "anywhere" } as const;
@@ -261,8 +261,7 @@ function Conteudo({ detalhe, equipamento }: { detalhe: Detalhe; equipamento: str
                 )}
                 {faixaNormal ? (
                     <Typography variant="body2" sx={{ color: "text.secondary", mt: 1, ...quebrar }}>
-                        {textoComTagsCurtas(faixaNormal.frase, detalhe.clienteId)}
-                        {faixaNormal.estado && ` Situação: ${faixaNormal.estado.texto}.`}
+                        {textoComTagsCurtas(fraseDaFaixa(faixaNormal), detalhe.clienteId)}
                     </Typography>
                 ) : (
                     detalhe.detalheDisponivel && (

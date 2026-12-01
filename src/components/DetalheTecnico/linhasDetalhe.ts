@@ -1,4 +1,4 @@
-import type { DetalheTecnico, Medida } from "../../services/detalheTecnico";
+import type { DetalheTecnico, FaixaNormalDetalhe, Medida } from "../../services/detalheTecnico";
 import { tagCurta } from "../../utils/nomeTag";
 
 // Uma linha de "O que a IA viu".
@@ -113,6 +113,14 @@ export function linhasDoQueViu(detalhe: DetalheTecnico): LinhaViu[] {
 // O detalhe desenha o gráfico: só com detalhe gravado (anomalia nova) e com histórico.
 export function temGraficoNoDetalhe(detalhe: DetalheTecnico): boolean {
     return detalhe.detalheDisponivel && detalhe.serie.disponivel && detalhe.serie.pontos.length > 0;
+}
+
+// Frase da faixa normal, com a situação da planta no fim só se a frase ainda não a trouxer.
+export function fraseDaFaixa(faixa: FaixaNormalDetalhe): string {
+    const simples = (texto: string) => texto.trim().replace(/s+/g, " ").toLocaleLowerCase("pt-BR");
+    const situacao = faixa.estado?.texto?.trim().replace(/[.]$/, "") ?? "";
+    if (!situacao || simples(faixa.frase).includes(simples(situacao))) return faixa.frase;
+    return `${faixa.frase} Situação: ${situacao}.`;
 }
 
 // Equipamento da tag: o que a API manda nela; senão o da tag de estado, quando é a própria; senão null (reserva:

@@ -27,6 +27,7 @@ import { textoLocal } from "./treinoPerfil";
 
 const ATRASO_MS = 600;
 const MINUTO = 60_000;
+const SITUACAO_REGIME = "Bomba B-02 = Operando; Bomba B-01 diferente de Operando";
 const EM_ANDAMENTO_MS = 5 * MINUTO;
 
 function esperar(ms: number) {
@@ -179,7 +180,7 @@ function montar(id: number, escopo: string, pedido: PedidoDetalhe): DetalheTecni
         faixaNormal = {
             origem: regime ? "regime" : "perfil",
             estado: regime
-                ? { chave: "TAG43=2|TAG42=0", texto: "Bomba B-02 operando, Bomba B-01 parada", amostras: 412 }
+                ? { chave: "TAG43=2|TAG42=0", texto: SITUACAO_REGIME, amostras: 412 }
                 : null,
             minimo,
             maximo,
@@ -187,7 +188,7 @@ function montar(id: number, escopo: string, pedido: PedidoDetalhe): DetalheTecni
             posicao,
             frase:
                 `${m(cenario.anomalo).texto} está ${posicao === "dentro" ? "dentro" : `${posicao}`} da faixa normal ` +
-                `${regime ? "com a B-02 operando e a B-01 parada" : "da tag"} (${numero(minimo.valor)} a ${maximo.texto}).`,
+                `${regime ? `com ${SITUACAO_REGIME}` : "da tag"} (${numero(minimo.valor)} a ${maximo.texto}).`,
         };
     }
 
