@@ -16,6 +16,7 @@ import BibliotecaConhecimento from "./pages/BibliotecaConhecimento/BibliotecaCon
 import Configuracao from "./pages/Configuracao/Configuracao";
 import TreinoPerfil from "./pages/Configuracao/TreinoPerfil/TreinoPerfil";
 import ConfiguracaoTecnica from "./pages/Configuracao/ConfiguracaoTecnica/ConfiguracaoTecnica";
+import ConfiguracaoIA from "./pages/Configuracao/ConfiguracaoIA/ConfiguracaoIA";
 import RelacoesTags from "./pages/Configuracao/RelacoesTags/RelacoesTags";
 
 function App() {
@@ -38,6 +39,7 @@ function App() {
                 <Route path="configuracao/treino-perfil" element={<TreinoPerfil />} />
                 <Route path="configuracao/relacoes-tags" element={<RelacoesTags />} />
                 <Route path="configuracao/configuracao-tecnica" element={<ConfiguracaoTecnica />} />
+                <Route path="configuracao/configuracao-ia" element={<ConfiguracaoIA />} />
                 <Route path="biblioteca-conhecimento" element={<BibliotecaConhecimento />} />
             </Route>
 
