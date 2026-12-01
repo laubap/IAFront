@@ -11,7 +11,8 @@ import { useCliente } from "../../contexts/ClienteContext";
 
 // Área de configuração do cliente (PLANO_PRODUTO §3 e §4). Treino do perfil (D4) e
 // Relações entre tags (BACKLOG 45) já entram aqui, com a Configuração técnica (importação) e a
-// Configuração da IA (painel só leitura); Regime (D7) chega numa próxima etapa.
+// Configuração da IA (painel só leitura). Os
+// regimes de operação entram pela Configuração técnica.
 function Configuracao() {
     const { clienteId } = useCliente();
     const navigate = useNavigate();
@@ -105,7 +106,9 @@ function Configuracao() {
                 </Grid>
             </Grid>
 
-            <Alert severity="info">Regime chega numa próxima etapa.</Alert>
+            <Alert severity="info">
+                Os regimes de operação entram pela Configuração técnica, no arquivo importado.
+            </Alert>
         </Box>
     );
 }
