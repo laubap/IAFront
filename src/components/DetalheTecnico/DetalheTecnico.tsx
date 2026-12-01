@@ -12,7 +12,7 @@ import { mensagemDeErro } from "../../services/treinoPerfil";
 import { tagCurta, textoComTagsCurtas } from "../../utils/nomeTag";
 import GraficoDetalhe from "./GraficoDetalhe";
 import type { LinhaViu } from "./linhasDetalhe";
-import { duracaoEmTexto, equipamentoDoEstado, linhasDoQueViu, temGraficoNoDetalhe } from "./linhasDetalhe";
+import { duracaoEmTexto, equipamentoDoDetalhe, linhasDoQueViu, temGraficoNoDetalhe } from "./linhasDetalhe";
 
 const BORDA = "1px solid #374151";
 const quebrar = { overflowWrap: "anywhere" } as const;
@@ -320,8 +320,8 @@ function DetalheTecnico({ id, clienteId, tagName, escopo, inicio, fim, aoSaberDo
     }, [falhouSemDetalhe, aoSaberDoGrafico]);
 
     const detalhe = resultado?.tipo === "lido" ? resultado.detalhe : null;
-    const equipamentoEstado = detalhe ? equipamentoDoEstado(detalhe) : null;
-    const buscarContexto = detalhe !== null && equipamentoEstado === null;
+    const equipamentoDetalhe = detalhe ? equipamentoDoDetalhe(detalhe) : null;
+    const buscarContexto = detalhe !== null && equipamentoDetalhe === null;
 
     useEffect(() => {
         if (!buscarContexto) return;
@@ -374,7 +374,7 @@ function DetalheTecnico({ id, clienteId, tagName, escopo, inicio, fim, aoSaberDo
                 <Typography color="text.secondary">Esta versão da IAApi ainda não tem o detalhe técnico.</Typography>
             )}
 
-            {detalhe && <Conteudo detalhe={detalhe} equipamento={equipamentoEstado ?? equipamentoContexto} />}
+            {detalhe && <Conteudo detalhe={detalhe} equipamento={equipamentoDetalhe ?? equipamentoContexto} />}
         </Box>
     );
 }

@@ -295,6 +295,8 @@ function montar(id: number, escopo: string, pedido: PedidoDetalhe): DetalheTecni
             tipo: sufixo === "TAG42" ? "digital" : null,
             unidade: u,
             unidadeCatalogo: u ? `${u} x10` : null,
+            // Só a TAG25 traz; nas outras, a tela usa a reserva.
+            equipamento: sufixo === "TAG25" ? "Estação de recalque" : null,
         },
         ehAnomalia: true,
         dataHoraLeitura: antiga ? null : pedido.fim,

@@ -4,7 +4,7 @@ import { erroDaResposta, requisitar } from "./treinoPerfil";
 
 // Detalhe técnico da anomalia ou do episódio (IAApi, Docs/CONTRATO_TELAS_DEMO.md, parte C), só leitura:
 //   GET /api/anomalias/{id}/detalhe-tecnico?clienteId=&escopo=&intervaloMin=
-//   GET /api/tags/contexto?clienteId=&tagName=   só o equipamento da tag (o detalhe não traz)
+//   GET /api/tags/contexto?clienteId=&tagName=   só o equipamento da tag (reserva, se o detalhe não trouxer)
 
 // Valor de processo: escala de engenharia, texto pronto e a leitura como veio (só para a dica do mouse).
 export interface Medida {
@@ -128,6 +128,8 @@ export interface DetalheTecnico {
         tipo: string | null;
         unidade: string;
         unidadeCatalogo: string | null;
+        // Opcional: sem ele, a tela usa o da tag de estado ou o do contexto da tag.
+        equipamento?: string | null;
     };
     ehAnomalia: boolean;
     dataHoraLeitura: string | null;

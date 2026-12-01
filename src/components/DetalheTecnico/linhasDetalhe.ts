@@ -115,8 +115,11 @@ export function temGraficoNoDetalhe(detalhe: DetalheTecnico): boolean {
     return detalhe.detalheDisponivel && detalhe.serie.disponivel && detalhe.serie.pontos.length > 0;
 }
 
-// Equipamento da própria tag, quando ela é a tag de estado dele; senão null (vem do contexto da tag).
-export function equipamentoDoEstado(detalhe: DetalheTecnico): string | null {
+// Equipamento da tag: o que a API manda nela; senão o da tag de estado, quando é a própria; senão null (reserva:
+// o contexto da tag).
+export function equipamentoDoDetalhe(detalhe: DetalheTecnico): string | null {
+    const daTag = detalhe.tag.equipamento?.trim();
+    if (daTag) return daTag;
     return detalhe.equipamentos.find((item) => igual(item.tagName, detalhe.tag.tagName))?.equipamento ?? null;
 }
 
