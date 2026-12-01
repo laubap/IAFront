@@ -466,6 +466,8 @@ function Anomalias() {
                                                             inicio: episodio.inicio,
                                                             fim: episodio.fim,
                                                             leituras: episodio.leituras.length,
+                                                            idAnomala:
+                                                                episodio.leituras.find((l) => l.ehAnomalia)?.id ?? null,
                                                         }}
                                                         onRegistrarCausa={() =>
                                                             abrirFeedback(

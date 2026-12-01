@@ -1,5 +1,6 @@
 import { anomaliasModoFake } from "./anomalias";
 import { cadastroTagModoFake } from "./cadastroTag";
+import { detalheTecnicoModoFake } from "./detalheTecnico";
 import { painelIaModoFake } from "./painelIa";
 import { importacaoTecnicaModoFake } from "./importacaoTecnica";
 import { regrasTagsModoFake } from "./regrasTags";
@@ -8,7 +9,7 @@ import { treinoPerfilModoFake } from "./treinoPerfil";
 
 // Algum modo de dados falsos ligado (VITE_TREINO_PERFIL_FAKE, VITE_RELACOES_TAGS_FAKE, VITE_REGRAS_TAGS_FAKE,
 // VITE_ANOMALIAS_FAKE, VITE_CADASTRO_TAG_FAKE, VITE_IMPORTACAO_TECNICA_FAKE,
-// VITE_PAINEL_IA_FAKE): a faixa "Dados de exemplo" fica fixa no topo de todas as telas (Header).
+// VITE_PAINEL_IA_FAKE, VITE_DETALHE_TECNICO_FAKE): a faixa "Dados de exemplo" fica fixa no topo de todas as telas (Header).
 export const algumModoFake =
     treinoPerfilModoFake ||
     relacoesTagsModoFake ||
@@ -16,7 +17,8 @@ export const algumModoFake =
     anomaliasModoFake ||
     cadastroTagModoFake ||
     importacaoTecnicaModoFake ||
-    painelIaModoFake;
+    painelIaModoFake ||
+    detalheTecnicoModoFake;
 
 // Altura da barra fixa do topo (Header): a barra de 72 px, mais a faixa quando aparece. O layout e quem rola
 // até um elemento descontam essa altura.

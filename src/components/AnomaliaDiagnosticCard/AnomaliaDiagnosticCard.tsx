@@ -5,6 +5,7 @@ import ConhecimentoIaCard from "../AI/ConhecimentoIaCard";
 import IndicadoresIaCard from "../AI/IndicadoresIaCard";
 import TendenciaAnomaliaCard from "../AI/TendenciaAnomaliaCard";
 import FeedbackHistoricoCard from "../AI/FeedbackHistoricoCard";
+import DetalheTecnico from "../DetalheTecnico/DetalheTecnico";
 import { useCliente } from "../../contexts/ClienteContext";
 
 interface FeedbackSemelhante {
@@ -35,6 +36,8 @@ export interface EpisodioDiagnostic {
     inicio: string;
     fim: string;
     leituras: number;
+    // Leitura mais recente confirmada como anomalia (detalhe técnico); null = nenhuma.
+    idAnomala: number | null;
 }
 
 interface Props {
@@ -71,6 +74,15 @@ function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props)
                 score={anomalia.score}
                 risco={anomalia.riscoProcesso}
                 tendencia={anomalia.tendenciaValor}
+            />
+
+            <DetalheTecnico
+                id={episodio ? episodio.idAnomala : anomalia.id}
+                clienteId={anomalia.clienteId}
+                tagName={anomalia.tagName}
+                escopo={episodio ? "episodio" : "leitura"}
+                inicio={episodio?.inicio ?? anomalia.dataDeteccao}
+                fim={episodio?.fim ?? anomalia.dataDeteccao}
             />
 
                 <TendenciaAnomaliaCard
