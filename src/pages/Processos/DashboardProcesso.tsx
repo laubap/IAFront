@@ -13,6 +13,7 @@ import TagStatusChart from "../../components/Charts/TagStatusChart";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import NomeTag from "../../components/NomeTag/NomeTag";
+import { mostrarRiscoAnomalia } from "../../services/anomalias";
 import { api } from "../../services/api";
 
 interface TagProcesso {
@@ -237,10 +238,12 @@ function DashboardProcesso() {
                                                 {tag.criticidade ?? "Não informada"}
                                             </Typography>
 
-                                            <Typography>
-                                                <strong>Score:</strong>{" "}
-                                                {tag.score?.toFixed ? tag.score.toFixed(2) : tag.score}
-                                            </Typography>
+                                            {mostrarRiscoAnomalia && (
+                                                <Typography>
+                                                    <strong>Score:</strong>{" "}
+                                                    {tag.score?.toFixed ? tag.score.toFixed(2) : tag.score}
+                                                </Typography>
+                                            )}
 
                                             <Typography>
                                                 <strong>Anomalia:</strong>{" "}
