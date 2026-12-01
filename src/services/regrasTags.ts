@@ -1,4 +1,4 @@
-import type { CarregarFake } from "./treinoPerfil";
+import type { CarregarFake, TagIaConfig } from "./treinoPerfil";
 import { requisitar } from "./treinoPerfil";
 import type { RotuloEstado } from "./relacoesTags";
 
@@ -111,7 +111,11 @@ export async function listarRegrasTags(clienteId: string): Promise<RegrasDaTag[]
     throw new Error(corpo?.erro || `A API respondeu ${resposta.status}.`);
 }
 
-// GET /api/tags/visao-cliente (todos os clientes; quem chama filtra pelo da tela). Só lê.
+// Status, só da tela, da tag cadastrada (GET /api/tags) que ainda não tem perfil.
+export const STATUS_AGUARDANDO_TREINO = "aguardando_treino";
+
+// GET /api/tags/visao-cliente (todos os clientes; quem chama filtra pelo da tela). Só lê. A rota parte dos perfis
+// treinados: tag cadastrada e ainda sem treino não vem (ver listarConfiguracoesTags).
 export async function listarTagsVisaoCliente(clienteId: string): Promise<TagVisaoCliente[]> {
     const resposta = await requisitar<TagVisaoCliente[]>(clienteId, "get", "/tags/visao-cliente", undefined, fakeRegras);
 
@@ -119,4 +123,44 @@ export async function listarTagsVisaoCliente(clienteId: string): Promise<TagVisa
 
     const corpo = resposta.data as { erro?: string } | null;
     throw new Error(corpo?.erro || `A API respondeu ${resposta.status}.`);
+}
+
+// GET /api/tags: tags cadastradas (todos os clientes; quem chama filtra pelo da tela). Só lê.
+export async function listarConfiguracoesTags(clienteId: string): Promise<TagIaConfig[]> {
+    const resposta = await requisitar<TagIaConfig[]>(clienteId, "get", "/tags", undefined, fakeRegras);
+
+    if (resposta.status === 200) return resposta.data;
+
+    const corpo = resposta.data as { erro?: string } | null;
+    throw new Error(corpo?.erro || `A API respondeu ${resposta.status}.`);
+}
+
+// Linhas das tags cadastradas que não estão em visao-cliente, ou seja, ainda sem perfil. O que só visao-cliente traz
+// (equipamento, processo, contexto, última análise) fica vazio.
+export function tagsAguardandoTreino(configuracoes: TagIaConfig[], visao: TagVisaoCliente[]): TagVisaoCliente[] {
+    const chave = (item: { clienteId: string; tagName: string }) =>
+        `${item.clienteId.trim()}|${item.tagName.trim()}`.toUpperCase();
+    const treinadas = new Set(visao.map(chave));
+
+    return configuracoes
+        .filter((config) => !treinadas.has(chave(config)))
+        .sort((a, b) => a.tagName.localeCompare(b.tagName, "pt-BR", { numeric: true }))
+        .map((config) => ({
+            // Negativo: não se mistura com os ids das tags treinadas (que são os do perfil).
+            id: -config.id,
+            clienteId: config.clienteId,
+            tagName: config.tagName,
+            descricao: null,
+            criticidade: null,
+            equipamento: null,
+            processo: null,
+            status: STATUS_AGUARDANDO_TREINO,
+            ultimoValor: null,
+            mensagemIA: "Tag cadastrada, ainda sem treino. A IA começa a avaliá-la depois do treino do perfil.",
+            ultimaAnalise: null,
+            perfilTreinado: false,
+            monitoramentoIa: config.iaAtiva,
+            impactos: null,
+            acoesRecomendadas: null,
+        }));
 }

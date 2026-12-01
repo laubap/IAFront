@@ -246,5 +246,11 @@ export async function responderFake(
         return { status: 200, data: tagsDo(clienteDaTela) };
     }
 
+    // Tags cadastradas: a memória comum da Configuração (a tag cadastrada nesta aba aparece na lista).
+    if (metodo === "get" && partes.join("/") === "tags") {
+        const { responderFake: responderTreino } = await import("./treinoPerfil.fake");
+        return responderTreino("get", url, undefined, clienteDaTela);
+    }
+
     return { status: 404, data: { erro: `Modo falso: rota não simulada (${metodo.toUpperCase()} ${url}).` } };
 }

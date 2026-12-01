@@ -38,8 +38,15 @@ import TagTrendChart from "../../components/TagTrendChart/TagTrendChart";
 import { api } from "../../services/api";
 import { useCliente } from "../../contexts/ClienteContext";
 import RegrasTag from "../../components/RegrasTag/RegrasTag";
-import { listarRegrasTags, listarTagsVisaoCliente } from "../../services/regrasTags";
+import {
+    listarConfiguracoesTags,
+    listarRegrasTags,
+    listarTagsVisaoCliente,
+    STATUS_AGUARDANDO_TREINO,
+    tagsAguardandoTreino,
+} from "../../services/regrasTags";
 import type { RegrasDaTag, TagVisaoCliente } from "../../services/regrasTags";
+import type { TagIaConfig } from "../../services/treinoPerfil";
 import MensagemIA from "../../components/MensagemIA/MensagemIA";
 import NomeTag from "../../components/NomeTag/NomeTag";
 import { separarMensagem } from "../../utils/mensagemIA";
@@ -74,7 +81,11 @@ function chaveTag(tag: TagVisaoCliente) {
 }
 
 function Tags() {
-    const [tags, setTags] = useState<TagVisaoCliente[]>([]);
+    // null = ainda não se sabe (sem isto, toda tag cadastrada pareceria sem treino enquanto a lista carrega).
+    const [tags, setTags] = useState<TagVisaoCliente[] | null>(null);
+    const [erroTags, setErroTags] = useState<string | null>(null);
+    const [configuracoes, setConfiguracoes] = useState<TagIaConfig[] | null>(null);
+    const [erroConfiguracoes, setErroConfiguracoes] = useState<string | null>(null);
     const [tagAberta, setTagAberta] = useState<number | null>(null);
     const [dialogAberto, setDialogAberto] = useState(false);
     const [tagSelecionada, setTagSelecionada] = useState<TagVisaoCliente | null>(null);
@@ -113,12 +124,34 @@ function Tags() {
 
     useEffect(() => {
         listarTagsVisaoCliente(clienteId)
-            .then(setTags)
-            .catch((error) => console.error("Erro ao buscar tags:", error));
+            .then((lista) => {
+                setTags(lista);
+                setErroTags(null);
+            })
+            .catch((error) => {
+                console.error("Erro ao buscar tags:", error);
+                setErroTags(mensagemDeErro(error));
+            });
+
+        listarConfiguracoesTags(clienteId)
+            .then((lista) => {
+                setConfiguracoes(lista);
+                setErroConfiguracoes(null);
+            })
+            .catch((error) => {
+                console.error("Erro ao buscar as tags cadastradas:", error);
+                setErroConfiguracoes(mensagemDeErro(error));
+            });
     }, [clienteId, versaoLista]);
 
-    // visao-cliente devolve todos os clientes: fica só o do useCliente().
-    const tagsDoCliente = tags.filter((tag) => tag.clienteId.toUpperCase() === clienteId.toUpperCase());
+    const carregando = (tags === null && !erroTags) || (configuracoes === null && !erroConfiguracoes);
+
+    // As duas rotas devolvem todos os clientes: fica só o do useCliente(). Treinadas primeiro, depois as que
+    // aguardam treino (cadastradas e fora de visao-cliente).
+    const tagsDoCliente = [
+        ...(tags ?? []),
+        ...(tags && configuracoes ? tagsAguardandoTreino(configuracoes, tags) : []),
+    ].filter((tag) => tag.clienteId.toUpperCase() === clienteId.toUpperCase());
 
     // Descrição do contexto da tag, quando houver; senão a do catálogo.
     function dadosDe(tagName: string) {
@@ -174,6 +207,7 @@ function Tags() {
         if (valor === "normal") return "success";
         if (valor === "sem_analise") return "warning";
         if (valor === "anomala" || valor === "anômala") return "error";
+        if (valor === STATUS_AGUARDANDO_TREINO) return "info";
 
         return "default";
     }
@@ -184,8 +218,14 @@ function Tags() {
         if (valor === "normal") return "Normal";
         if (valor === "sem_analise") return "Sem análise";
         if (valor === "anomala" || valor === "anômala") return "Anômala";
+        if (valor === STATUS_AGUARDANDO_TREINO) return "Aguardando treino";
 
         return status;
+    }
+
+    function textoMonitoramento(tag: TagVisaoCliente) {
+        if (!tag.monitoramentoIa) return "Inativo";
+        return tag.perfilTreinado ? "Ativo" : "Começa depois do treino";
     }
 
     function transformarEmLista(valor: string[] | string | null) {
@@ -246,6 +286,18 @@ function Tags() {
 
             <Card sx={{ backgroundColor: "#1F2937", borderRadius: 3 }}>
                 <CardContent>
+                    {erroTags && (
+                        <Alert variant="outlined" severity="error" sx={{ mb: 2, color: "text.primary" }}>
+                            Não foi possível ler a lista de tags: {erroTags}
+                        </Alert>
+                    )}
+                    {erroConfiguracoes && (
+                        <Alert variant="outlined" severity="warning" sx={{ mb: 2, color: "text.primary" }}>
+                            Não foi possível ler as tags cadastradas, então as que aguardam treino não aparecem:{" "}
+                            {erroConfiguracoes}
+                        </Alert>
+                    )}
+
                     <Table>
                         <TableHead>
                             <TableRow>
@@ -353,25 +405,27 @@ function Tags() {
                                                                 </Typography>
                                                             </Box>
 
-                                                            <Box sx={detailBoxStyle}>
-                                                                <Box sx={detailTitleStyle}>
-                                                                    <PrecisionManufacturingIcon fontSize="small" />
-                                                                    Equipamento
+                                                            {tag.perfilTreinado && (
+                                                                <Box sx={detailBoxStyle}>
+                                                                    <Box sx={detailTitleStyle}>
+                                                                        <PrecisionManufacturingIcon fontSize="small" />
+                                                                        Equipamento
+                                                                    </Box>
+
+                                                                    <Typography color="text.secondary">
+                                                                        {tag.equipamento ?? "Nenhum equipamento vinculado."}
+                                                                    </Typography>
+
+                                                                    <Box sx={detailTitleStyleWithMargin}>
+                                                                        <AccountTreeIcon fontSize="small" />
+                                                                        Processo
+                                                                    </Box>
+
+                                                                    <Typography color="text.secondary">
+                                                                        {tag.processo ?? "Nenhum processo vinculado."}
+                                                                    </Typography>
                                                                 </Box>
-
-                                                                <Typography color="text.secondary">
-                                                                    {tag.equipamento ?? "Nenhum equipamento vinculado."}
-                                                                </Typography>
-
-                                                                <Box sx={detailTitleStyleWithMargin}>
-                                                                    <AccountTreeIcon fontSize="small" />
-                                                                    Processo
-                                                                </Box>
-
-                                                                <Typography color="text.secondary">
-                                                                    {tag.processo ?? "Nenhum processo vinculado."}
-                                                                </Typography>
-                                                            </Box>
+                                                            )}
 
                                                             <Box sx={detailBoxStyle}>
                                                                 <Box sx={detailTitleStyle}>
@@ -425,28 +479,30 @@ function Tags() {
                                                                 )}
                                                             </Box>
 
-                                                            <Box sx={detailBoxStyle}>
-                                                                <Box sx={detailTitleStyle}>
-                                                                    <WarningAmberIcon fontSize="small" />
-                                                                    Impactos possíveis
-                                                                </Box>
-
-                                                                {impactos.length === 0 ? (
-                                                                    <Typography color="text.secondary">
-                                                                        Nenhum impacto cadastrado para esta tag.
-                                                                    </Typography>
-                                                                ) : (
-                                                                    <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                                                                        {impactos.map((impacto) => (
-                                                                            <Typography key={impacto} color="text.secondary">
-                                                                                • {impacto}
-                                                                            </Typography>
-                                                                        ))}
+                                                            {tag.perfilTreinado && (
+                                                                <Box sx={detailBoxStyle}>
+                                                                    <Box sx={detailTitleStyle}>
+                                                                        <WarningAmberIcon fontSize="small" />
+                                                                        Impactos possíveis
                                                                     </Box>
-                                                                )}
-                                                            </Box>
 
-                                                            {!acoesNaMensagem && (
+                                                                    {impactos.length === 0 ? (
+                                                                        <Typography color="text.secondary">
+                                                                            Nenhum impacto cadastrado para esta tag.
+                                                                        </Typography>
+                                                                    ) : (
+                                                                        <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                                                                            {impactos.map((impacto) => (
+                                                                                <Typography key={impacto} color="text.secondary">
+                                                                                    • {impacto}
+                                                                                </Typography>
+                                                                            ))}
+                                                                        </Box>
+                                                                    )}
+                                                                </Box>
+                                                            )}
+
+                                                            {tag.perfilTreinado && !acoesNaMensagem && (
                                                                 <Box sx={detailBoxStyle}>
                                                                     <Box sx={detailTitleStyle}>
                                                                         <BuildIcon fontSize="small" />
@@ -480,11 +536,13 @@ function Tags() {
                                                                 </Typography>
 
                                                                 <Typography color="text.secondary">
-                                                                    Monitoramento IA: {tag.monitoramentoIa ? "Ativo" : "Inativo"}
+                                                                    Monitoramento IA: {textoMonitoramento(tag)}
                                                                 </Typography>
 
                                                                 <Typography color="text.secondary">
-                                                                    Criticidade: {tag.criticidade ?? "não informada"}
+                                                                    {tag.perfilTreinado
+                                                                        ? `Criticidade: ${tag.criticidade ?? "não informada"}`
+                                                                        : "Equipamento, processo e contexto aparecem aqui depois do treino."}
                                                                 </Typography>
 
                                                                 <Button
@@ -497,12 +555,12 @@ function Tags() {
                                                                 </Button>
                                                             </Box>
 
-                                                            {/* Sem a caixa de ações, sobram 7 caixas: esta, a última, ocupa
+                                                            {/* Sem a caixa de ações sobram 7 caixas (sem treino, 5): esta, a última, ocupa
                                                                 as duas colunas para não deixar buraco à direita. */}
                                                             <Box
                                                                 sx={{
                                                                     ...detailBoxStyle,
-                                                                    ...(acoesNaMensagem && { gridColumn: { md: "1 / -1" } }),
+                                                                    ...((acoesNaMensagem || !tag.perfilTreinado) && { gridColumn: { md: "1 / -1" } }),
                                                                 }}
                                                             >
                                                                 <Box sx={detailTitleStyle}>
@@ -530,9 +588,9 @@ function Tags() {
                         </TableBody>
                     </Table>
 
-                    {tagsDoCliente.length === 0 && (
+                    {tagsDoCliente.length === 0 && !erroTags && (
                         <Typography color="text.secondary" sx={{ mt: 3 }}>
-                            Nenhuma tag encontrada.
+                            {carregando ? "Carregando tags..." : "Nenhuma tag encontrada."}
                         </Typography>
                     )}
                 </CardContent>
