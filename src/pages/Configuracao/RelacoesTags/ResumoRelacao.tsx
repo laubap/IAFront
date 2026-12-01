@@ -16,6 +16,7 @@ import AvisoTrava from "../../../components/AvisoTrava/AvisoTrava";
 import { LegendaTags } from "../../../components/NomeTag/NomeTag";
 import { useCliente } from "../../../contexts/ClienteContext";
 import { tagComDescricao } from "../../../utils/nomeTag";
+import { dinamicaEmTexto } from "./respostaDinamica";
 import { AJUDA_GRAVACAO, origemEmTexto, TEXTOS_VOLTAR_RELACAO, TRAVA_RELACAO } from "./textosGravacao";
 
 export type ResultadoAtivacao =
@@ -203,6 +204,10 @@ function ResumoRelacao({
                         <Linha rotulo="Condição">
                             {condicaoEmTextoRotulada(relacao.condicaoEstado, tagsEstado)}
                         </Linha>
+                        {/* Sem τ (a maioria das relações), a linha não aparece. */}
+                        {relacao.tauMinutos != null && (
+                            <Linha rotulo="Resposta no tempo">{dinamicaEmTexto(relacao)}</Linha>
+                        )}
                         <Linha rotulo="Hoje">{descricao(relacao, unidade)}</Linha>
                         <Linha rotulo="Versão anterior">
                             {anterior

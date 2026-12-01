@@ -11,6 +11,23 @@ export const AJUDA = {
     condicao:
         "Em que situação do equipamento a relação vale, por exemplo só a bomba B-01 ligada. Fora dela, " +
         "a relação não é usada. Para outra situação, crie outra relação.",
+    respostaNoTempo:
+        "Para tags que demoram a reagir, como temperatura. Deixe vazio se a tag prevista muda junto com as " +
+        "entradas, como vazão e pressão.",
+    tau:
+        "Quanto a tag demora a reagir às entradas. Depois de um τ, ela já andou cerca de 63 % do caminho até " +
+        "o novo valor; depois de 5, quase tudo. Exemplo: 45 para uma temperatura que leva perto de 4 horas " +
+        "para estabilizar. Vazio: o estimado acompanha as entradas na hora.",
+    sentido:
+        "Salto de um minuto para o outro que o processo não consegue dar: costuma ser reinício ou erro de " +
+        "medição. No salto, o estimado recomeça no valor medido e a relação não avisa por alguns minutos. " +
+        "Escolha o lado em que o processo não varia tão rápido (um motor não esfria de repente: queda). " +
+        "Uma falha que varie rápido nesse lado fica escondida.",
+    multiplicador:
+        "Tamanho do salto que conta como descontinuidade: quantas vezes a variação normal de um minuto. " +
+        "Maior: só saltos grandes contam. Menor: saltos pequenos também contam. Vazio: padrão da IAApi (8, " +
+        "se não foi mudado).",
+    descontinuidades: "Quantos saltos desses houve no período. Em operação normal, o esperado é nenhum.",
     combinacoes:
         "Quanto tempo cada situação durou no período. Situação com pouco tempo dá pouca base para a conta.",
     periodo:

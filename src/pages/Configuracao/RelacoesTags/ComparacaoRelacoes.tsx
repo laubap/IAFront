@@ -6,6 +6,7 @@ import { numeroSimples } from "../TreinoPerfil/faixaNormal";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
 import { contaEmTexto, lerPares, r2EmTexto } from "./formatarRelacao";
 import { condicaoEmTextoRotulada } from "../../../utils/rotulosEstado";
+import { descontinuidadeEmTexto, respostaEmTexto } from "./respostaDinamica";
 import { AJUDA } from "./textosAjuda";
 
 interface ComparacaoRelacoesProps {
@@ -66,6 +67,18 @@ function ComparacaoRelacoes({ atual, candidato, tagsEstado, unidade }: Comparaca
             ajuda: AJUDA.condicao,
             hoje: condicaoEmTextoRotulada(atual.condicaoEstado, tagsEstado),
             nova: condicaoEmTextoRotulada(candidato.condicaoEstado, tagsEstado),
+        },
+        {
+            rotulo: "Tempo de resposta",
+            ajuda: AJUDA.tau,
+            hoje: respostaEmTexto(atual.tauMinutos),
+            nova: respostaEmTexto(candidato.tauMinutos),
+        },
+        {
+            rotulo: "Descontinuidade",
+            ajuda: AJUDA.sentido,
+            hoje: descontinuidadeEmTexto(atual.sentidoDescontinuidade, atual.multiplicadorDescontinuidade),
+            nova: descontinuidadeEmTexto(candidato.sentidoDescontinuidade, candidato.multiplicadorDescontinuidade),
         },
         {
             rotulo: "Janela / persistência",

@@ -13,12 +13,16 @@ import { numeroSimples, reduzirSerie } from "../TreinoPerfil/faixaNormal";
 import { formatarDataHora, formatarNumero, formatarPercentual } from "../TreinoPerfil/formatar";
 import ComparacaoRelacoes from "./ComparacaoRelacoes";
 import { contaEmTexto, r2EmTexto } from "./formatarRelacao";
+import { descontinuidadeEmTexto } from "./respostaDinamica";
 import { AJUDA, ajudaGraficoDesvio } from "./textosAjuda";
 import { estadoEmTexto } from "../../../utils/rotulosEstado";
 
 // Cor da 2ª linha (valor estimado): lilás tracejado, por cima do medido (azul aparece entre os traços);
 // sem significado de ok/atenção/erro.
 const COR_PREVISTO = "#C4B5FD";
+
+// Quantas descontinuidades a prévia lista por extenso.
+const DESCONTINUIDADES_NA_TELA = 5;
 
 interface PreviaRelacaoProps {
     // Prévia sem bloqueios (candidato preenchido).
@@ -141,6 +145,8 @@ function PreviaRelacao({
         candidato.intercepto,
         candidato.coeficientes.map((c) => ({ tag: c.tag, numero: c.coeficiente }))
     );
+    const tau = candidato.tauMinutos ?? null;
+    const descontinuidades = candidato.sentidoDescontinuidade ? (previa.descontinuidades ?? []) : null;
     const textoTolerancia = comUnidade(`± ${numeroSimples(tolerancia)}`, unidade);
 
     return (
@@ -154,6 +160,12 @@ function PreviaRelacao({
                     Se a diferença média entre o medido e o estimado passar de <b>{textoTolerancia}</b> por{" "}
                     {candidato.persistenciaMinutos} minutos seguidos, a IA avisa na tag <NomeTag tag={candidato.tagPrevista} />.
                 </Typography>
+                {tau !== null && (
+                    <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
+                        Com tempo de resposta de {formatarNumero(tau)} min, o estimado caminha aos poucos até o valor
+                        da conta.
+                    </Typography>
+                )}
             </Box>
 
             {/* 2º os números */}
@@ -192,7 +204,30 @@ function PreviaRelacao({
                     ajuda={AJUDA.persistencia}
                     valor={`${candidato.persistenciaMinutos} min seguidos`}
                 />
+                {tau !== null && (
+                    <Numero rotulo="Tempo de resposta" ajuda={AJUDA.tau} valor={`${formatarNumero(tau)} min`} />
+                )}
+                {descontinuidades && (
+                    <Numero
+                        rotulo="Descontinuidades"
+                        ajuda={AJUDA.descontinuidades}
+                        valor={descontinuidades.length.toLocaleString("pt-BR")}
+                    />
+                )}
             </Box>
+
+            {descontinuidades && descontinuidades.length > 0 && (
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                    Descontinuidades no período:{" "}
+                    {descontinuidades
+                        .slice(0, DESCONTINUIDADES_NA_TELA)
+                        .map((d) => `${formatarDataHora(d.dataHora)} (${formatarNumero(d.passo)} em 1 min)`)
+                        .join("; ")}
+                    {descontinuidades.length > DESCONTINUIDADES_NA_TELA &&
+                        `; e mais ${descontinuidades.length - DESCONTINUIDADES_NA_TELA}`}
+                    . Nelas, o estimado recomeça no medido e a relação não avisa por alguns minutos.
+                </Typography>
+            )}
 
             {/* 3º os gráficos */}
             <Box>
@@ -290,6 +325,19 @@ function PreviaRelacao({
                         {formatarNumero(candidato.sigmaJanela)}; tolerância ={" "}
                         {formatarNumero(candidato.multiplicador)} × σ da janela = {formatarNumero(tolerancia)}.
                     </Typography>
+
+                    {tau !== null && (
+                        <Typography variant="body2">
+                            τ = {formatarNumero(tau)} min; descontinuidade:{" "}
+                            {descontinuidadeEmTexto(
+                                candidato.sentidoDescontinuidade,
+                                candidato.multiplicadorDescontinuidade
+                            )}
+                            {candidato.limiteDescontinuidade != null &&
+                                `; limite ${formatarNumero(candidato.limiteDescontinuidade)} em 1 min`}
+                            .
+                        </Typography>
+                    )}
 
                     <Typography variant="body2">
                         Minutos do período: {previa.minutosPeriodo?.toLocaleString("pt-BR") ?? "—"}; usados na

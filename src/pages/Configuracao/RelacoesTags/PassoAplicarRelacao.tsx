@@ -3,6 +3,7 @@ import type { ResultadoAplicar } from "../TreinoPerfil/PassoAplicar";
 import PassoAplicar from "../TreinoPerfil/PassoAplicar";
 import NomeTag from "../../../components/NomeTag/NomeTag";
 import { r2EmTexto } from "./formatarRelacao";
+import { dinamicaEmTexto } from "./respostaDinamica";
 import { FRASE_APLICAR_LIGA, TEXTOS_APLICAR_RELACAO, TRAVA_RELACAO } from "./textosGravacao";
 import type { PreviaPronta } from "./tipos";
 
@@ -35,6 +36,9 @@ function PassoAplicarRelacao({
 }: PassoAplicarRelacaoProps) {
     const { candidato } = previa;
     const tolerancia = numeroSimples(candidato.toleranciaDesvio);
+    // Com τ na prévia ou na relação de hoje (tirar o τ também é mudança).
+    const textoDinamica =
+        candidato.tauMinutos != null || previa.atual?.tauMinutos != null ? `; ${dinamicaEmTexto(candidato)}` : "";
 
     return (
         <PassoAplicar
@@ -46,7 +50,7 @@ function PassoAplicarRelacao({
                     </b>{" "}
                     com
                     tolerância <b>± {tolerancia}</b>
-                    {previa.atual ? ` (hoje: ± ${numeroSimples(previa.atual.toleranciaDesvio)})` : ""}.{" "}
+                    {previa.atual ? ` (hoje: ± ${numeroSimples(previa.atual.toleranciaDesvio)})` : ""}{textoDinamica}.{" "}
                     <b>{FRASE_APLICAR_LIGA}</b>
                 </>
             }
@@ -57,7 +61,7 @@ function PassoAplicarRelacao({
                         <NomeTag tag={candidato.tagPrevista} />
                     </b>
                     , com
-                    tolerância ± {tolerancia} e R² {r2EmTexto(candidato.r2)}. <b>{FRASE_APLICAR_LIGA}</b> Se a
+                    tolerância ± {tolerancia} e R² {r2EmTexto(candidato.r2)}{textoDinamica}. <b>{FRASE_APLICAR_LIGA}</b> Se a
                     detecção por relação estiver ligada para este cliente, ela passa a avisar a partir da próxima
                     avaliação.
                 </>

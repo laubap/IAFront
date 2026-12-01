@@ -35,6 +35,8 @@ import { lerPares, tagsDasEntradas } from "./formatarRelacao";
 import PassosRelacao from "./PassosRelacao";
 import type { ResultadoAtivacao } from "./ResumoRelacao";
 import ResumoRelacao from "./ResumoRelacao";
+import type { CamposDinamica, LeituraDinamica } from "./respostaDinamica";
+import { DINAMICA_VAZIA, dinamicaDaRelacao, dinamicaParaApi, problemasDaDinamica } from "./respostaDinamica";
 import { TEXTO_CHAVE } from "./textosAjuda";
 import type { Etapa, Modo } from "./tipos";
 import type { ItemCondicao } from "./validarRelacao";
@@ -63,7 +65,7 @@ function condicaoDaRelacao(relacao: RelacaoTagResumo): ItemCondicao[] {
 // Configuração → Relações entre tags (BACKLOG 45 da IAApi, padrão da tela Treino do perfil).
 // Esta página guarda os estados e fala com a API; o desenho fica em BlocoRelacoes (lista),
 // ResumoRelacao (relação escolhida: voltar, ativar/desativar) e PassosRelacao (coluna guiada:
-// ① tag prevista e nome → ② entradas e condição → ③ período → ④ prévia → ⑤ aplicar).
+// ① tag prevista e nome → ② entradas, condição e resposta no tempo → ③ período → ④ prévia → ⑤ aplicar).
 // Aplicar, voltar, ativar e desativar mudam a detecção: só com VITE_PERMITIR_GRAVAR_RELACAO=1 e confirmação.
 // ?tag=NOME (ex.: vindo do Treino do perfil) já abre a "Nova relação" com a tag sugerida como prevista;
 // "Nova relação" depois também a sugere.
@@ -88,6 +90,9 @@ function RelacoesTags() {
     const [nomeEditado, setNomeEditado] = useState(false);
     const [entradas, setEntradas] = useState<string[]>([]);
     const [condicao, setCondicao] = useState<ItemCondicao[]>([]);
+    const [dinamica, setDinamica] = useState<CamposDinamica>(DINAMICA_VAZIA);
+    const [leituraDinamica, setLeituraDinamica] = useState<LeituraDinamica>({ estado: "pronta" });
+    const [versaoDinamica, setVersaoDinamica] = useState(0);
     const [periodo, setPeriodo] = useState<Periodo>(() => periodoValidado ?? ultimas24Horas());
     // Período só para a tabela de combinações do passo ② (o sugerido, fixo ao abrir a coluna).
     const [periodoEstados, setPeriodoEstados] = useState<Periodo>(() => periodoValidado ?? ultimas24Horas());
@@ -188,6 +193,32 @@ function RelacoesTags() {
         };
     }, [clienteId, selecionada, versaoConsulta]);
 
+    // Recalibrar ou duplicar: o τ e a descontinuidade vêm da relação gravada (a lista não os traz). Sem
+    // isso, recalibrar uma relação com τ e aplicar apagaria o que está gravado.
+    useEffect(() => {
+        if (!modo || modo.tipo === "nova") return;
+        let ativo = true;
+
+        consultarRelacao(clienteId, modo.relacao.id)
+            .then((lida) => {
+                if (!ativo) return;
+                if (lida) {
+                    setDinamica(dinamicaDaRelacao(lida.relacao));
+                    setLeituraDinamica({ estado: "pronta" });
+                } else {
+                    setLeituraDinamica({ estado: "erro", mensagem: "A relação não foi encontrada." });
+                }
+            })
+            .catch((error) => {
+                console.error("Erro ao ler o tempo de resposta da relação:", error);
+                if (ativo) setLeituraDinamica({ estado: "erro", mensagem: mensagemDeErro(error) });
+            });
+
+        return () => {
+            ativo = false;
+        };
+    }, [clienteId, modo, versaoDinamica]);
+
     // Tags oferecidas: as do Bridge, as das relações já cadastradas e as de estado.
     // Dá para digitar outra (a API confere).
     const opcoesTags = useMemo(() => {
@@ -209,7 +240,7 @@ function RelacoesTags() {
     const nome = nomeEditado ? nomeDigitado : nomeSugerido;
 
     const problemas1 = problemasDoPasso1(prevista, nome);
-    const problemas2 = problemasDoPasso2(prevista, entradas, condicao);
+    const problemas2 = [...problemasDoPasso2(prevista, entradas, condicao), ...problemasDaDinamica(dinamica)];
 
     // Qualquer mudança nos dados invalida a última resposta da API.
     function limparSimulacao() {
@@ -229,6 +260,8 @@ function RelacoesTags() {
         setPeriodoEstados(sugerido);
         limparSimulacao();
         setResultadoAplicar(null);
+        setDinamica(DINAMICA_VAZIA);
+        setLeituraDinamica({ estado: novo.tipo === "nova" ? "pronta" : "lendo" });
         if (novo.tipo !== "nova") selecionar(novo.relacao.id);
 
         if (novo.tipo === "nova") {
@@ -400,7 +433,7 @@ function RelacoesTags() {
     }
 
     async function gerarPrevia() {
-        if (!modo) return;
+        if (!modo || leituraDinamica.estado !== "pronta") return;
 
         setSimulando(true);
         limparSimulacao();
@@ -415,6 +448,7 @@ function RelacoesTags() {
                 tagPrevista: prevista.trim(),
                 entradas,
                 condicao: condicaoParaApi(condicao),
+                ...dinamicaParaApi(dinamica),
                 inicio: `${periodo.inicio}:00`,
                 fim: `${periodo.fim}:00`,
             });
@@ -537,6 +571,8 @@ function RelacoesTags() {
                     erroTagsEstado={erroTagsEstado}
                     periodoEstados={periodoEstados}
                     origemPeriodo={periodoValidado ? "período validado" : "últimas 24 horas"}
+                    dinamica={dinamica}
+                    leituraDinamica={leituraDinamica}
                     problemasPasso2={problemas2}
                     aoMudarEntradas={(lista) => {
                         setEntradas(lista);
@@ -545,6 +581,14 @@ function RelacoesTags() {
                     aoMudarCondicao={(lista) => {
                         setCondicao(lista);
                         limparSimulacao();
+                    }}
+                    aoMudarDinamica={(campos) => {
+                        setDinamica(campos);
+                        limparSimulacao();
+                    }}
+                    aoLerDinamicaDeNovo={() => {
+                        setLeituraDinamica({ estado: "lendo" });
+                        setVersaoDinamica((versao) => versao + 1);
                     }}
                     periodo={periodo}
                     periodoValidado={periodoValidado}

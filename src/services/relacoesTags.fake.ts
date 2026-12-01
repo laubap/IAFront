@@ -20,6 +20,8 @@
 //     TAG31  o Bridge não devolve pontos (bloqueio com detalheBridge)
 //   recalibrar a relação "só B-02": logo depois da prévia, "outra pessoa" muda a relação:
 //     aplicar dá 409 relacao_mudou
+//   τ e descontinuidade: a relação "as duas" tem τ = 45 min e queda (recalibrar e duplicar os trazem);
+//     prévia da TAG23 com sentido: 2 descontinuidades; nas outras tags, nenhuma. A série falsa ignora o τ
 //   entradas TAG41 e TAG42 juntas: entradas_redundantes; nome já usado na mesma tag: nome_repetido
 // Série longa (mais de 2 dias): pico de 1 minuto (+6 no real) a 70 % do período.
 // Regras iguais às da API: período (fim > início, fim não futuro, até 7 dias), até 4 entradas,
@@ -28,6 +30,7 @@
 import type {
     AvisoRelacao,
     CandidatoRelacao,
+    DescontinuidadeRelacao,
     EstadoObservado,
     PontoSerieRelacao,
     RelacaoTag,
@@ -49,6 +52,7 @@ const ENTRADAS_MAXIMAS = 4;
 const JANELA = 10;
 const PERSISTENCIA = 3;
 const MULTIPLICADOR = 6;
+const MULTIPLICADOR_DESCONTINUIDADE = 8;
 const DIAS_MAXIMOS = 7;
 
 function esperar(ms: number) {
@@ -119,6 +123,9 @@ function relacaoBase(clienteId: string, id: number, nome: string, condicao: stri
         pontos: 512,
         r2: 0.962,
         simulacaoId: null,
+        tauMinutos: null,
+        sentidoDescontinuidade: null,
+        multiplicadorDescontinuidade: null,
         equipamentoIaId: null,
         observacao: null,
         dataCriacao: "2026-11-20T10:00:00",
@@ -142,6 +149,8 @@ function relacoesDo(clienteId: string): Map<number, EstadoRelacao> {
     so2.toleranciaDesvio = 0.91;
     so2.r2 = 0.948;
     duas.r2 = 0.931;
+    duas.tauMinutos = 45;
+    duas.sentidoDescontinuidade = "queda";
 
     const anteriorSo1: RelacaoTag = { ...so1, toleranciaDesvio: 0.88, r2: 0.951, intercepto: 3.7, pontos: 431 };
     anteriorSo1.periodoInicio = "2026-11-10T08:00:00";
@@ -364,6 +373,23 @@ function bloqueiosDoPedido(clienteId: string, p: SimularRelacaoPedido): AvisoTre
     );
     if (repetido) bloqueios.push(aviso("nome_repetido", "Já existe uma relação com este nome para esta tag."));
 
+    // Mesmas mensagens do RegrasTagValidacao (T46.1).
+    const invalido = (mensagem: string) => bloqueios.push(aviso("cadastro_invalido", mensagem));
+    if (p.tauMinutos != null && !(p.tauMinutos >= 1 && p.tauMinutos <= 2000)) {
+        invalido("TauMinutos deve estar entre 1 e 2000 (ou vazio: relação estática).");
+    }
+    if (p.sentidoDescontinuidade != null && p.tauMinutos == null) {
+        invalido("SentidoDescontinuidade exige TauMinutos (a descontinuidade só vale na relação dinâmica).");
+    }
+    if (p.multiplicadorDescontinuidade != null) {
+        if (!(p.multiplicadorDescontinuidade > 0)) {
+            invalido("MultiplicadorDescontinuidade deve ser finito e > 0 (ou vazio: padrão da chave).");
+        }
+        if (p.sentidoDescontinuidade == null) {
+            invalido("MultiplicadorDescontinuidade exige SentidoDescontinuidade.");
+        }
+    }
+
     return bloqueios;
 }
 
@@ -505,6 +531,28 @@ function responderSimular(clienteId: string, corpo: unknown): Resposta<unknown> 
         periodoFim: textoLocal(fim),
     };
 
+    // Como na API: os campos da resposta no tempo só aparecem quando usados.
+    let descontinuidades: DescontinuidadeRelacao[] | undefined;
+    if (p.tauMinutos != null) {
+        candidato.tauMinutos = p.tauMinutos;
+        descontinuidades = [];
+        if (p.sentidoDescontinuidade != null) {
+            const limite = (p.multiplicadorDescontinuidade ?? MULTIPLICADOR_DESCONTINUIDADE) * candidato.sigma1Minuto;
+            candidato.sentidoDescontinuidade = p.sentidoDescontinuidade;
+            if (p.multiplicadorDescontinuidade != null) {
+                candidato.multiplicadorDescontinuidade = p.multiplicadorDescontinuidade;
+            }
+            candidato.limiteDescontinuidade = limite;
+            if (cenario === "TAG23") {
+                const sinal = p.sentidoDescontinuidade === "subida" ? 1 : -1;
+                descontinuidades = [0.3, 0.6].map((fracao) => ({
+                    dataHora: serie[Math.floor(serie.length * fracao)].dataHora,
+                    passo: sinal * limite * 2,
+                }));
+            }
+        }
+    }
+
     const relacoes = relacoesDo(clienteId);
     const atual = pedido.relacaoId !== null ? relacoes.get(pedido.relacaoId) ?? null : null;
     const simulacaoId = crypto.randomUUID();
@@ -536,6 +584,7 @@ function responderSimular(clienteId: string, corpo: unknown): Resposta<unknown> 
         aplicabilidade,
         folgaPeriodo: folga,
         serie,
+        descontinuidades,
         estadosObservados,
         avisos,
         informacoes,
@@ -633,6 +682,9 @@ function responderAplicar(clienteId: string, corpo: unknown): Resposta<unknown> 
         periodoFim: c.periodoFim,
         pontos: c.pontos,
         r2: c.r2,
+        tauMinutos: c.tauMinutos ?? null,
+        sentidoDescontinuidade: c.sentidoDescontinuidade ?? null,
+        multiplicadorDescontinuidade: c.multiplicadorDescontinuidade ?? null,
         simulacaoId,
     };
 

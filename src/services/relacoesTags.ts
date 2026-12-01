@@ -6,6 +6,9 @@ import { requisitar } from "./treinoPerfil";
 // EstadosObservadosResultado, TagsEstadoResultado e AvisoRelacaoTags.
 // Datas da API vêm em horário local do PC, sem fuso ("2026-11-12T15:00:00").
 
+// Sentido da descontinuidade (SentidoDescontinuidadeRelacao da IAApi).
+export type SentidoDescontinuidade = "queda" | "subida" | "ambos";
+
 // Linha de TagsRelacoesIa (todas as colunas, sem a navegação do equipamento).
 export interface RelacaoTag {
     id: number;
@@ -29,6 +32,11 @@ export interface RelacaoTag {
     pontos: number | null;
     r2: number | null;
     simulacaoId: string | null;
+    // BACKLOG 46: tempo de resposta em minutos (null = responde na hora) e descontinuidade (só com ele).
+    tauMinutos?: number | null;
+    sentidoDescontinuidade?: SentidoDescontinuidade | null;
+    // null = padrão da IAApi.
+    multiplicadorDescontinuidade?: number | null;
     equipamentoIaId: number | null;
     observacao: string | null;
     dataCriacao: string;
@@ -118,6 +126,19 @@ export interface CandidatoRelacao {
     janelasAvaliaveis: number;
     periodoInicio: string;
     periodoFim: string;
+    // BACKLOG 46: a API omite estes campos quando não são usados.
+    tauMinutos?: number | null;
+    sentidoDescontinuidade?: SentidoDescontinuidade | null;
+    multiplicadorDescontinuidade?: number | null;
+    // Multiplicador × σ de 1 minuto (só informação).
+    limiteDescontinuidade?: number | null;
+}
+
+// Uma descontinuidade no período da prévia (só com τ).
+export interface DescontinuidadeRelacao {
+    dataHora: string;
+    // A variação de 1 minuto que passou do limite.
+    passo: number;
 }
 
 export interface PontoSerieRelacao {
@@ -138,6 +159,10 @@ export interface SimularRelacaoPedido {
     tagPrevista: string;
     entradas: string[];
     condicao: ValorEstado[];
+    // null = não usar. O aplicar não os recebe: grava os da prévia (simulacaoId).
+    tauMinutos: number | null;
+    sentidoDescontinuidade: SentidoDescontinuidade | null;
+    multiplicadorDescontinuidade: number | null;
     inicio: string;
     fim: string;
 }
@@ -164,6 +189,8 @@ export interface SimulacaoRelacao {
     aplicabilidade: number | null;
     folgaPeriodo: number | null;
     serie: PontoSerieRelacao[];
+    // Omitido sem τ.
+    descontinuidades?: DescontinuidadeRelacao[];
     estadosObservados: EstadoObservado[];
     avisos: AvisoRelacao[];
     informacoes: AvisoTreinoPerfil[];

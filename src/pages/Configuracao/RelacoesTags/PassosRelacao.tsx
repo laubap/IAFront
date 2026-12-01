@@ -15,6 +15,8 @@ import PassoEntradasCondicao from "./PassoEntradasCondicao";
 import PassoPeriodoRelacao from "./PassoPeriodoRelacao";
 import PassoTagPrevista from "./PassoTagPrevista";
 import PreviaRelacao from "./PreviaRelacao";
+import type { CamposDinamica, LeituraDinamica } from "./respostaDinamica";
+import { dinamicaEmTexto, dinamicaParaApi } from "./respostaDinamica";
 import { AJUDA } from "./textosAjuda";
 import { AJUDA_GRAVACAO } from "./textosGravacao";
 import type { Etapa, Modo, PreviaPronta } from "./tipos";
@@ -41,16 +43,20 @@ export interface PassosRelacaoProps {
     aoMudarNome: (nome: string) => void;
     aoUsarSugerido: () => void;
 
-    // ② Entradas e condição
+    // ② Entradas, condição e resposta no tempo
     entradas: string[];
     condicao: ItemCondicao[];
     tagsEstado: TagEstadoCadastrada[] | null;
     erroTagsEstado: string | null;
     periodoEstados: Periodo;
     origemPeriodo: string;
+    dinamica: CamposDinamica;
+    leituraDinamica: LeituraDinamica;
     problemasPasso2: string[];
     aoMudarEntradas: (entradas: string[]) => void;
     aoMudarCondicao: (condicao: ItemCondicao[]) => void;
+    aoMudarDinamica: (campos: CamposDinamica) => void;
+    aoLerDinamicaDeNovo: () => void;
 
     // ③ Período
     periodo: Periodo;
@@ -113,8 +119,8 @@ function PassosRelacao(props: PassosRelacaoProps) {
 
             {modo.tipo === "duplicar" && (
                 <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>
-                    Tag prevista, entradas e período copiados. Escolha a condição da outra situação; a relação
-                    original não muda.
+                    Tag prevista, entradas, resposta no tempo e período copiados. Escolha a condição da outra
+                    situação; a relação original não muda.
                 </Typography>
             )}
 
@@ -167,7 +173,7 @@ function PassosRelacao(props: PassosRelacaoProps) {
                                           </Fragment>
                                       ))}
                             </Box>{" "}
-                            · condição: {resumoCondicao}
+                            · condição: {resumoCondicao} · {dinamicaEmTexto(dinamicaParaApi(props.dinamica))}
                         </>
                     }
                     acoes={alterar(1)}
@@ -182,10 +188,14 @@ function PassosRelacao(props: PassosRelacaoProps) {
                         erroTagsEstado={props.erroTagsEstado}
                         periodoEstados={props.periodoEstados}
                         origemPeriodo={props.origemPeriodo}
+                        dinamica={props.dinamica}
+                        leituraDinamica={props.leituraDinamica}
                         problemas={props.problemasPasso2}
                         ocupado={ocupado}
                         aoMudarEntradas={props.aoMudarEntradas}
                         aoMudarCondicao={props.aoMudarCondicao}
+                        aoMudarDinamica={props.aoMudarDinamica}
+                        aoLerDinamicaDeNovo={props.aoLerDinamicaDeNovo}
                         aoContinuar={() => aoIrPara(2)}
                     />
                 </PassoGuiado>

@@ -3,6 +3,8 @@ import { Alert, Box, Button, Typography } from "@mui/material";
 import type { TagEstadoCadastrada } from "../../../services/relacoesTags";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import type { Periodo } from "../TreinoPerfil/formatar";
+import type { CamposDinamica, LeituraDinamica } from "./respostaDinamica";
+import RespostaNoTempo from "./RespostaNoTempo";
 import SeletorCondicao from "./SeletorCondicao";
 import SeletorEntradas from "./SeletorEntradas";
 import { AJUDA } from "./textosAjuda";
@@ -19,14 +21,18 @@ interface PassoEntradasCondicaoProps {
     erroTagsEstado: string | null;
     periodoEstados: Periodo;
     origemPeriodo: string;
+    dinamica: CamposDinamica;
+    leituraDinamica: LeituraDinamica;
     problemas: string[];
     ocupado: boolean;
     aoMudarEntradas: (entradas: string[]) => void;
     aoMudarCondicao: (condicao: ItemCondicao[]) => void;
+    aoMudarDinamica: (campos: CamposDinamica) => void;
+    aoLerDinamicaDeNovo: () => void;
     aoContinuar: () => void;
 }
 
-// ② Entradas e condição. Os problemas aparecem aqui e travam o "Continuar".
+// ② Entradas, condição e resposta no tempo. Os problemas aparecem aqui e travam o "Continuar".
 function PassoEntradasCondicao({
     clienteId,
     prevista,
@@ -37,10 +43,14 @@ function PassoEntradasCondicao({
     erroTagsEstado,
     periodoEstados,
     origemPeriodo,
+    dinamica,
+    leituraDinamica,
     problemas,
     ocupado,
     aoMudarEntradas,
     aoMudarCondicao,
+    aoMudarDinamica,
+    aoLerDinamicaDeNovo,
     aoContinuar,
 }: PassoEntradasCondicaoProps) {
     return (
@@ -70,6 +80,20 @@ function PassoEntradasCondicao({
                 />
             </Box>
 
+            <Box>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 1 }}>
+                    <Typography sx={{ fontWeight: 600 }}>Resposta no tempo (opcional)</Typography>
+                    <Ajuda texto={AJUDA.respostaNoTempo} />
+                </Box>
+                <RespostaNoTempo
+                    campos={dinamica}
+                    leitura={leituraDinamica}
+                    desabilitado={ocupado}
+                    aoMudar={aoMudarDinamica}
+                    aoLerDeNovo={aoLerDinamicaDeNovo}
+                />
+            </Box>
+
             {problemas.length > 0 && (
                 <Alert variant="outlined" severity="warning" sx={{ color: "text.primary" }}>
                     {problemas.map((problema) => (
@@ -81,7 +105,11 @@ function PassoEntradasCondicao({
             )}
 
             <Box>
-                <Button variant="contained" disabled={problemas.length > 0} onClick={aoContinuar}>
+                <Button
+                    variant="contained"
+                    disabled={problemas.length > 0 || leituraDinamica.estado !== "pronta"}
+                    onClick={aoContinuar}
+                >
                     Continuar
                 </Button>
             </Box>

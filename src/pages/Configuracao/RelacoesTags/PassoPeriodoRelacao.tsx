@@ -5,7 +5,7 @@ import { BloqueiosSimulacao } from "../TreinoPerfil/AvisosSimulacao";
 import type { Periodo } from "../TreinoPerfil/formatar";
 import SeletorPeriodo from "../TreinoPerfil/SeletorPeriodo";
 
-const DICA_BLOQUEIO = "Ajuste o que a mensagem pede (tags, nome, condição ou período) e gere de novo.";
+const DICA_BLOQUEIO = "Ajuste o que a mensagem pede (tags, nome, condição, resposta no tempo ou período) e gere de novo.";
 
 interface PassoPeriodoRelacaoProps {
     periodo: Periodo;
