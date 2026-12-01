@@ -10,6 +10,7 @@ const nomes: Record<string, string> = {
     configuracoes: "Configurações",
     configuracao: "Configuração",
     "treino-perfil": "Treino do perfil",
+    "relacoes-tags": "Relações entre tags",
     "configuracao-tecnica": "Configuração técnica",
     "configuracao-ia": "Configuração da IA",
     "central-ia": "Categorias e motivos",
