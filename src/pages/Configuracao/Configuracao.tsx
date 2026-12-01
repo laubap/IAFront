@@ -3,12 +3,13 @@ import { useNavigate } from "react-router-dom";
 
 import HubIcon from "@mui/icons-material/Hub";
 import ModelTrainingIcon from "@mui/icons-material/ModelTraining";
+import RuleIcon from "@mui/icons-material/Rule";
 import SettingsIcon from "@mui/icons-material/Settings";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import { useCliente } from "../../contexts/ClienteContext";
 
 // Área de configuração do cliente (PLANO_PRODUTO §3 e §4). Treino do perfil (D4) e
-// Relações entre tags (BACKLOG 45) já entram aqui; Regime (D7) chega numa próxima etapa.
+// Relações entre tags (BACKLOG 45) já entram aqui, com a Configuração técnica (importação); Regime (D7) chega numa próxima etapa.
 function Configuracao() {
     const { clienteId } = useCliente();
     const navigate = useNavigate();
@@ -56,6 +57,26 @@ function Configuracao() {
                                 <Typography color="text.secondary">
                                     Estimar uma tag a partir de outras e avisar quando o valor medido se afastar do
                                     estimado.
+                                </Typography>
+                            </CardContent>
+                        </CardActionArea>
+                    </Card>
+                </Grid>
+
+                <Grid size={{ xs: 12, md: 6 }}>
+                    <Card sx={{ backgroundColor: "#1F2937", borderRadius: 3, height: "100%" }}>
+                        <CardActionArea onClick={() => navigate("/configuracao/configuracao-tecnica")} sx={{ height: "100%" }}>
+                            <CardContent>
+                                <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1, color: "#60A5FA" }}>
+                                    <RuleIcon />
+                                    <Typography variant="h6" sx={{ color: "#F9FAFB" }}>
+                                        Configuração técnica
+                                    </Typography>
+                                </Box>
+
+                                <Typography color="text.secondary">
+                                    Importar de um arquivo as regras das tags (tipos, regimes, faixas, estados), com prévia antes
+                                    de gravar.
                                 </Typography>
                             </CardContent>
                         </CardActionArea>
