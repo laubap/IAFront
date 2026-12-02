@@ -328,6 +328,12 @@ function TreinoPerfil() {
                 icon={<ModelTrainingIcon />}
             />
 
+            <Box sx={{ mb: 2 }}>
+                <Button variant="outlined" size="small" component={RouterLink} to="/configuracao/treino-perfil/lote">
+                    Treinar várias tags (tabela, sem gráfico)
+                </Button>
+            </Box>
+
             {treinoPerfilModoFake && (
                 <Alert variant="outlined" severity="warning" sx={{ mb: 2, color: "text.primary" }}>
                     Modo de dados falsos: esta tela não chama a API; aplicar e voltar só mudam a memória desta aba.

@@ -1,4 +1,5 @@
 import type { PerfilTag, PontoSeriePerfil } from "../../../services/treinoPerfil";
+import { lerUnidade } from "../../../utils/unidade";
 
 // Faixa normal aproximada: valor típico ± K × variação normal (média ± 3σ).
 // K = AnomalyDetection:ZScoreThreshold (3,0 no appsettings da IAApi; a API não o devolve).
@@ -62,6 +63,16 @@ export function numeroSimples(valor: number): string {
 export function faixaEmTexto(faixa: Faixa, unidade?: string): string {
     const sufixo = unidade ? ` ${unidade}` : "";
     return `${numeroSimples(faixa.min)} e ${numeroSimples(faixa.max)}${sufixo}`;
+}
+
+// O mesmo em escala de engenharia: "% x10" divide por 10 e mostra "%" (utils/unidade). O perfil vem na escala
+// da leitura; só a tela converte.
+export function faixaEmEngenharia(faixa: Faixa, unidadeCatalogo?: string): string {
+    const { base, fator } = lerUnidade(unidadeCatalogo);
+    return faixaEmTexto(
+        { min: faixa.min / fator, max: faixa.max / fator, minSemCorte: faixa.minSemCorte / fator },
+        base || undefined
+    );
 }
 
 // Só para desenhar: períodos longos têm até ~10 mil pontos (7 dias, 1 por minuto).

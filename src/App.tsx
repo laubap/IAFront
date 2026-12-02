@@ -15,6 +15,7 @@ import CentralIA from "./pages/CentralIA/CentralIA";
 import BibliotecaConhecimento from "./pages/BibliotecaConhecimento/BibliotecaConhecimento";
 import Configuracao from "./pages/Configuracao/Configuracao";
 import TreinoPerfil from "./pages/Configuracao/TreinoPerfil/TreinoPerfil";
+import TreinoLote from "./pages/Configuracao/TreinoPerfil/TreinoLote";
 import ConfiguracaoTecnica from "./pages/Configuracao/ConfiguracaoTecnica/ConfiguracaoTecnica";
 import ConfiguracaoIA from "./pages/Configuracao/ConfiguracaoIA/ConfiguracaoIA";
 import RelacoesTags from "./pages/Configuracao/RelacoesTags/RelacoesTags";
@@ -37,6 +38,7 @@ function App() {
                 <Route path="central-ia" element={<CentralIA />} />
                 <Route path="configuracao" element={<Configuracao />} />
                 <Route path="configuracao/treino-perfil" element={<TreinoPerfil />} />
+                <Route path="configuracao/treino-perfil/lote" element={<TreinoLote />} />
                 <Route path="configuracao/relacoes-tags" element={<RelacoesTags />} />
                 <Route path="configuracao/configuracao-tecnica" element={<ConfiguracaoTecnica />} />
                 <Route path="configuracao/configuracao-ia" element={<ConfiguracaoIA />} />

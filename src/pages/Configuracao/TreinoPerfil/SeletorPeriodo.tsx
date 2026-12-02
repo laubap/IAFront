@@ -11,6 +11,9 @@ interface SeletorPeriodoProps {
     aoSimular: () => void;
     // Opcionais (Relações entre tags): texto do botão. Padrão: "Ver prévia".
     textoBotao?: string;
+    // Opcionais (treino em lote): texto durante a prévia e botão desabilitado (ex.: nenhuma tag escolhida).
+    textoProcessando?: string;
+    botaoDesabilitado?: boolean;
 }
 
 // Início e fim em horário local (datetime-local), com atalhos. Recorte [início, fim).
@@ -21,6 +24,8 @@ function SeletorPeriodo({
     aoMudar,
     aoSimular,
     textoBotao = "Ver prévia",
+    textoProcessando = "Preparando a prévia…",
+    botaoDesabilitado = false,
 }: SeletorPeriodoProps) {
     const preenchido = campoValido(periodo.inicio) && campoValido(periodo.fim);
     const horas = duracaoEmHoras(periodo);
@@ -72,11 +77,11 @@ function SeletorPeriodo({
 
             <Button
                 variant="contained"
-                disabled={simulando || !preenchido || invertido}
+                disabled={simulando || botaoDesabilitado || !preenchido || invertido}
                 onClick={aoSimular}
                 startIcon={simulando ? <CircularProgress size={16} color="inherit" /> : undefined}
             >
-                {simulando ? "Preparando a prévia…" : textoBotao}
+                {simulando ? textoProcessando : textoBotao}
             </Button>
 
             <Typography variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>

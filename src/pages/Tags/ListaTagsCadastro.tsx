@@ -1,4 +1,5 @@
 import { memo, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { Box, Button, Checkbox, Chip, TextField, Typography } from "@mui/material";
 
 import type { BridgeTag } from "../../contexts/ClienteContext";
@@ -24,9 +25,10 @@ interface LinhaTagProps {
     marcada: boolean;
     desabilitada: boolean;
     aoAlternar: (fullName: string) => void;
+    selos?: ReactNode;
 }
 
-const LinhaTag = memo(function LinhaTag({ tag, situacao, marcada, desabilitada, aoAlternar }: LinhaTagProps) {
+const LinhaTag = memo(function LinhaTag({ tag, situacao, marcada, desabilitada, aoAlternar, selos }: LinhaTagProps) {
     const cadastrada = situacao === "cadastrada";
     const clicavel = !cadastrada && !desabilitada;
 
@@ -68,6 +70,7 @@ const LinhaTag = memo(function LinhaTag({ tag, situacao, marcada, desabilitada, 
                 ))}
             </Box>
 
+            {selos}
             {cadastrada && <Chip size="small" label="já cadastrada" sx={{ flexShrink: 0 }} />}
             {situacao === "desativada" && (
                 <Chip
@@ -90,6 +93,8 @@ interface ListaTagsCadastroProps {
     aoAlternar: (fullName: string) => void;
     aoSelecionar: (fullNames: string[]) => void;
     aoLimpar: () => void;
+    // Opcional (treino em lote): selos no fim da linha (ex.: "sem perfil").
+    selosDe?: (tag: BridgeTag) => ReactNode;
 }
 
 // Catálogo do cliente com caixinhas. Mostra 100 por vez (o catálogo tem milhares); "visíveis" são as que estão na
@@ -102,6 +107,7 @@ function ListaTagsCadastro({
     aoAlternar,
     aoSelecionar,
     aoLimpar,
+    selosDe,
 }: ListaTagsCadastroProps) {
     const [busca, setBusca] = useState("");
     const [limite, setLimite] = useState(LIMITE_TAGS);
@@ -163,6 +169,7 @@ function ListaTagsCadastro({
                         marcada={selecionadas.has(tag.fullName)}
                         desabilitada={desabilitada}
                         aoAlternar={aoAlternar}
+                        selos={selosDe?.(tag)}
                     />
                 ))}
 
