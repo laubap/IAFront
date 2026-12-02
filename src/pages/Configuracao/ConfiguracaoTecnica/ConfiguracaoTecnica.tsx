@@ -240,7 +240,8 @@ function ConfiguracaoTecnica() {
 
             {previa && (
                 <Bloco titulo="2. Prévia" ajuda={AJUDA.previa}>
-                    <PreviaImportacao previa={previa} />
+                    {/* Prévia nova (outro hash) começa com tudo fechado. */}
+                    <PreviaImportacao key={previa.hash ?? "sem-hash"} previa={previa} />
                 </Bloco>
             )}
 

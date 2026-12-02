@@ -1,5 +1,24 @@
-import { Alert, AlertTitle, Box, Chip, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from "@mui/material";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import {
+    Accordion,
+    AccordionDetails,
+    AccordionSummary,
+    Alert,
+    AlertTitle,
+    Box,
+    Button,
+    Chip,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableRow,
+    Tooltip,
+    Typography,
+} from "@mui/material";
 
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 
 import type {
@@ -13,7 +32,7 @@ import type {
 import { tagCurta } from "../../../utils/nomeTag";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import { COR, RAIO } from "../TreinoPerfil/estilo";
-import { AJUDA, itens, nomeDaSecao, ondeEsta, ROTULO_SITUACAO } from "./textosImportacao";
+import { AJUDA, itens, nomeCurtoDaSecao, nomeDaSecao, ondeEsta, ROTULO_SITUACAO } from "./textosImportacao";
 
 const COR_SITUACAO: Record<SituacaoImportacao, "success" | "info" | "error"> = {
     entra: "success",
@@ -121,31 +140,84 @@ function Item({ item }: { item: ItemImportacao }) {
     );
 }
 
-function CartaoTag({ tag, avisos }: { tag: TagImportacao; avisos: AvisoImportacao[] }) {
-    return (
-        <Box sx={{ border: `1px solid ${COR.borda}`, borderRadius: RAIO, backgroundColor: COR.fundoBloco, p: 2 }}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1.5 }}>
-                <Tooltip
-                    title={
-                        tag.tagArquivo
-                            ? `${tag.tagName} (no arquivo: ${tag.tagArquivo})`
-                            : `${tag.tagName} (não está no arquivo)`
-                    }
-                    arrow
-                >
-                    <Typography component="h4" sx={{ fontWeight: 600, fontSize: 16 }}>
-                        {tagCurta(tag.tagName)}
-                        {tag.descricao && (
-                            <Box component="span" sx={{ fontWeight: 400, opacity: 0.85 }}>
-                                {" "}
-                                · {tag.descricao}
-                            </Box>
-                        )}
-                    </Typography>
-                </Tooltip>
-                <ChipSituacao situacao={tag.situacao} />
-            </Box>
+interface BlocoProps {
+    aberto: boolean;
+    aoAlternar: () => void;
+    // A linha que aparece com o bloco fechado.
+    resumo: ReactNode;
+    children: ReactNode;
+}
 
+// Bloco que abre e fecha: fechado, só a linha de resumo; aberto, os detalhes.
+function BlocoAbreFecha({ aberto, aoAlternar, resumo, children }: BlocoProps) {
+    return (
+        <Accordion
+            expanded={aberto}
+            onChange={aoAlternar}
+            disableGutters
+            elevation={0}
+            slotProps={{ transition: { unmountOnExit: true } }}
+            sx={{
+                backgroundColor: COR.fundoBloco,
+                border: `1px solid ${COR.borda}`,
+                borderRadius: `${RAIO} !important`,
+                "&::before": { display: "none" },
+            }}
+        >
+            <AccordionSummary
+                expandIcon={<ExpandMoreIcon sx={{ color: "text.secondary" }} />}
+                sx={{ "& .MuiAccordionSummary-content": { minWidth: 0 } }}
+            >
+                {resumo}
+            </AccordionSummary>
+            <AccordionDetails sx={{ color: "text.primary", pt: 0 }}>{children}</AccordionDetails>
+        </Accordion>
+    );
+}
+
+// "TAG22 · Nível do reservatório: faixa, balanço", com a situação e quantos avisos a tag tem.
+function ResumoTag({ tag, avisos }: { tag: TagImportacao; avisos: number }) {
+    const secoes = tag.itens.map((item) => nomeCurtoDaSecao(item.secao)).join(", ");
+
+    return (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", minWidth: 0 }}>
+            <Tooltip
+                title={
+                    tag.tagArquivo
+                        ? `${tag.tagName} (no arquivo: ${tag.tagArquivo})`
+                        : `${tag.tagName} (não está no arquivo)`
+                }
+                arrow
+            >
+                <Typography component="h4" sx={{ fontWeight: 600, fontSize: 16, ...semQuebra }}>
+                    {tagCurta(tag.tagName)}
+                    {tag.descricao && (
+                        <Box component="span" sx={{ fontWeight: 400, opacity: 0.85 }}>
+                            {" "}
+                            · {tag.descricao}
+                        </Box>
+                    )}
+                    {secoes && (
+                        <Box component="span" sx={{ fontWeight: 400, color: "text.secondary" }}>
+                            : {secoes}
+                        </Box>
+                    )}
+                </Typography>
+            </Tooltip>
+            <ChipSituacao situacao={tag.situacao} />
+            {avisos > 0 && (
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.25, color: "warning.main" }}>
+                    <WarningAmberIcon sx={{ fontSize: 16 }} />
+                    <Typography variant="body2">{avisos === 1 ? "1 aviso" : `${avisos} avisos`}</Typography>
+                </Box>
+            )}
+        </Box>
+    );
+}
+
+function DetalhesTag({ tag, avisos }: { tag: TagImportacao; avisos: AvisoImportacao[] }) {
+    return (
+        <Box>
             {avisos.map((aviso, indice) => (
                 <Box
                     key={`${aviso.codigo}-${indice}`}
@@ -167,10 +239,25 @@ function CartaoTag({ tag, avisos }: { tag: TagImportacao; avisos: AvisoImportaca
     );
 }
 
+const CHAVE_EQUIPAMENTOS = "secao:equipamentos";
+const chaveDaTag = (tag: TagImportacao) => `tag:${tag.tagName}`;
+
 // Prévia da importação (nada gravado): erros ou avisos em destaque, contagens, equipamentos e tag por tag.
 // As frases vêm prontas da API.
+// Cada tag (e a seção de equipamentos) é um bloco que abre e fecha, começando fechado.
 function PreviaImportacao({ previa }: { previa: Previa }) {
     const { resumo } = previa;
+    const [abertos, setAbertos] = useState<ReadonlySet<string>>(new Set());
+    const chaves = [
+        ...(previa.equipamentos.length > 0 ? [CHAVE_EQUIPAMENTOS] : []),
+        ...previa.tags.map(chaveDaTag),
+    ];
+    const alternar = (chave: string) =>
+        setAbertos((atual) => {
+            const novo = new Set(atual);
+            if (!novo.delete(chave)) novo.add(chave);
+            return novo;
+        });
     const avisosDaTag = (tag: TagImportacao) =>
         previa.avisos.filter(
             (aviso) => aviso.tag && tagCurta(aviso.tag).toUpperCase() === tagCurta(tag.tagName).toUpperCase()
@@ -230,33 +317,89 @@ function PreviaImportacao({ previa }: { previa: Previa }) {
                 <Numero rotulo="Fica de fora" ajuda={AJUDA.ignorado} valor={resumo.ignorado} cor="warning.main" />
             </Box>
 
-            {previa.equipamentos.length > 0 && (
-                <Box>
-                    <Titulo texto="Equipamentos" ajuda={AJUDA.equipamentos} />
-                    <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-                        {previa.equipamentos.map((equipamento) => (
-                            <Box key={equipamento.nome} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                <ChipSituacao situacao={equipamento.situacao as SituacaoImportacao} />
-                                <Typography>{equipamento.nome}</Typography>
-                            </Box>
-                        ))}
-                    </Box>
-                </Box>
-            )}
-
             <Box>
-                <Titulo texto={`Tag por tag (${resumo.tags.toLocaleString("pt-BR")})`} ajuda={AJUDA.previa} />
-                {previa.tags.length === 0 ? (
-                    <Typography sx={{ color: "text.secondary" }}>
-                        Nenhuma tag muda: o cadastro já está como no arquivo.
-                    </Typography>
-                ) : (
-                    <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-                        {previa.tags.map((tag) => (
-                            <CartaoTag key={tag.tagName} tag={tag} avisos={avisosDaTag(tag)} />
-                        ))}
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1 }}>
+                    <Box sx={{ flexGrow: 1 }}>
+                        <Titulo
+                            texto={
+                                previa.equipamentos.length > 0
+                                    ? `Equipamentos e tag por tag (${resumo.tags.toLocaleString("pt-BR")} tags)`
+                                    : `Tag por tag (${resumo.tags.toLocaleString("pt-BR")})`
+                            }
+                            ajuda={AJUDA.previa}
+                        />
                     </Box>
-                )}
+                    {chaves.length > 0 && (
+                        <>
+                            <Button
+                                size="small"
+                                variant="outlined"
+                                disabled={abertos.size === chaves.length}
+                                onClick={() => setAbertos(new Set(chaves))}
+                            >
+                                Abrir todos
+                            </Button>
+                            <Button
+                                size="small"
+                                color="inherit"
+                                disabled={abertos.size === 0}
+                                onClick={() => setAbertos(new Set())}
+                            >
+                                Fechar todos
+                            </Button>
+                        </>
+                    )}
+                </Box>
+
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                    {previa.equipamentos.length > 0 && (
+                        <BlocoAbreFecha
+                            aberto={abertos.has(CHAVE_EQUIPAMENTOS)}
+                            aoAlternar={() => alternar(CHAVE_EQUIPAMENTOS)}
+                            resumo={
+                                <Typography component="h4" sx={{ fontWeight: 600, fontSize: 16, ...semQuebra }}>
+                                    Equipamentos
+                                    <Box component="span" sx={{ fontWeight: 400, color: "text.secondary" }}>
+                                        : {previa.equipamentos.map((equipamento) => equipamento.nome).join(", ")}
+                                    </Box>
+                                </Typography>
+                            }
+                        >
+                            {/* A ajuda fica aqui: o cabeçalho do bloco já é um botão. */}
+                            <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
+                                {AJUDA.equipamentos}
+                            </Typography>
+                            <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+                                {previa.equipamentos.map((equipamento) => (
+                                    <Box key={equipamento.nome} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                        <ChipSituacao situacao={equipamento.situacao as SituacaoImportacao} />
+                                        <Typography>{equipamento.nome}</Typography>
+                                    </Box>
+                                ))}
+                            </Box>
+                        </BlocoAbreFecha>
+                    )}
+
+                    {previa.tags.length === 0 ? (
+                        <Typography sx={{ color: "text.secondary" }}>
+                            Nenhuma tag muda: o cadastro já está como no arquivo.
+                        </Typography>
+                    ) : (
+                        previa.tags.map((tag) => {
+                            const avisos = avisosDaTag(tag);
+                            return (
+                                <BlocoAbreFecha
+                                    key={tag.tagName}
+                                    aberto={abertos.has(chaveDaTag(tag))}
+                                    aoAlternar={() => alternar(chaveDaTag(tag))}
+                                    resumo={<ResumoTag tag={tag} avisos={avisos.length} />}
+                                >
+                                    <DetalhesTag tag={tag} avisos={avisos} />
+                                </BlocoAbreFecha>
+                            );
+                        })
+                    )}
+                </Box>
             </Box>
         </Box>
     );

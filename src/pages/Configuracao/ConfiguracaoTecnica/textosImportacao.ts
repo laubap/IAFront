@@ -38,6 +38,24 @@ export function nomeDaSecao(secao: string): string {
     return SECOES[secao] ?? secao;
 }
 
+// Na linha de resumo do bloco fechado da tag: "TAG22 · Nível do reservatório: faixa, balanço".
+const SECOES_CURTAS: Record<string, string> = {
+    tiposTag: "tipo",
+    equipamentosTag: "equipamento",
+    regimes: "regime",
+    contadorVida: "contador de vida",
+    estadoEquipamento: "estado do equipamento",
+    faixaValida: "faixa",
+    valorCongelado: "valor congelado",
+    somenteEvidenciaIndependente: "só regras",
+    balancoMassa: "balanço",
+    relacoesTags: "relações",
+};
+
+export function nomeCurtoDaSecao(secao: string): string {
+    return SECOES_CURTAS[secao] ?? nomeDaSecao(secao);
+}
+
 export const ROTULO_SITUACAO: Record<SituacaoImportacao, string> = { entra: "entra", muda: "muda", sai: "sai" };
 
 // "Faixa válida · item 1 · TAG22 · maximo": onde está o erro no arquivo (o índice da API começa em 0).
