@@ -15,15 +15,19 @@ function partesDaTag(tag: BridgeTag): string[] {
     return [descricao, descricaoComUnidade(tag) === descricao ? "" : unidade].filter(Boolean);
 }
 
+// nova: não está no cadastro; desativada: está, com o iaAtiva desligado (cadastrar de novo a reativa).
+export type SituacaoCadastro = "nova" | "cadastrada" | "desativada";
+
 interface LinhaTagProps {
     tag: BridgeTag;
-    cadastrada: boolean;
+    situacao: SituacaoCadastro;
     marcada: boolean;
     desabilitada: boolean;
     aoAlternar: (fullName: string) => void;
 }
 
-const LinhaTag = memo(function LinhaTag({ tag, cadastrada, marcada, desabilitada, aoAlternar }: LinhaTagProps) {
+const LinhaTag = memo(function LinhaTag({ tag, situacao, marcada, desabilitada, aoAlternar }: LinhaTagProps) {
+    const cadastrada = situacao === "cadastrada";
     const clicavel = !cadastrada && !desabilitada;
 
     return (
@@ -65,13 +69,22 @@ const LinhaTag = memo(function LinhaTag({ tag, cadastrada, marcada, desabilitada
             </Box>
 
             {cadastrada && <Chip size="small" label="já cadastrada" sx={{ flexShrink: 0 }} />}
+            {situacao === "desativada" && (
+                <Chip
+                    size="small"
+                    color="warning"
+                    variant="outlined"
+                    label="desativada: cadastrar reativa"
+                    sx={{ flexShrink: 0 }}
+                />
+            )}
         </Box>
     );
 });
 
 interface ListaTagsCadastroProps {
     tags: BridgeTag[];
-    jaCadastrada: (tag: BridgeTag) => boolean;
+    situacaoDe: (tag: BridgeTag) => SituacaoCadastro;
     selecionadas: ReadonlySet<string>;
     desabilitada: boolean;
     aoAlternar: (fullName: string) => void;
@@ -83,7 +96,7 @@ interface ListaTagsCadastroProps {
 // lista naquele momento, com a busca e o "Mostrar mais".
 function ListaTagsCadastro({
     tags,
-    jaCadastrada,
+    situacaoDe,
     selecionadas,
     desabilitada,
     aoAlternar,
@@ -101,7 +114,8 @@ function ListaTagsCadastro({
     const achadas = useMemo(() => buscarTags(ordenadas, busca), [ordenadas, busca]);
 
     const visiveis = achadas.slice(0, limite);
-    const selecionaveis = visiveis.filter((tag) => !jaCadastrada(tag)).map((tag) => tag.fullName);
+    // "Selecionar todas as visíveis" pega só as novas: a desativada (alguém tirou da IA) é marcada uma a uma.
+    const selecionaveis = visiveis.filter((tag) => situacaoDe(tag) === "nova").map((tag) => tag.fullName);
     const marcadasVisiveis = selecionaveis.filter((nome) => selecionadas.has(nome)).length;
     const foraDaLista = selecionadas.size - marcadasVisiveis;
 
@@ -145,7 +159,7 @@ function ListaTagsCadastro({
                     <LinhaTag
                         key={tag.fullName}
                         tag={tag}
-                        cadastrada={jaCadastrada(tag)}
+                        situacao={situacaoDe(tag)}
                         marcada={selecionadas.has(tag.fullName)}
                         desabilitada={desabilitada}
                         aoAlternar={aoAlternar}

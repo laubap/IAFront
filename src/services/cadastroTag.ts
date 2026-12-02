@@ -51,16 +51,17 @@ export async function listarTagsBridge(clienteId: string): Promise<BridgeTag[]> 
     return resposta.data;
 }
 
-// Nomes (em maiúsculas) das tags já configuradas para este cliente.
-export async function listarTagsCadastradas(clienteId: string): Promise<Set<string>> {
+// Tags já configuradas para este cliente, pelo nome em maiúsculas. O valor traz o cliente e o nome exatos da API,
+// que é o que reativar precisa enviar (POST /api/tags/configurar cria a tag se o nome não existir).
+export async function listarTagsCadastradas(clienteId: string): Promise<Map<string, TagIaConfig>> {
     const resposta = await requisitar<TagIaConfig[]>(clienteId, "get", "/tags", undefined, fakeCadastroTag);
 
     if (resposta.status !== 200) throw erroDaResposta(resposta);
 
-    return new Set(
+    return new Map(
         resposta.data
             .filter((config) => config.clienteId === clienteId)
-            .map((config) => config.tagName.toUpperCase())
+            .map((config) => [config.tagName.toUpperCase(), config])
     );
 }
 

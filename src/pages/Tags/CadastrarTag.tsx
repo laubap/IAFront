@@ -14,8 +14,10 @@ import {
 import { mensagemDeErro } from "../../services/treinoPerfil";
 import { useCliente } from "../../contexts/ClienteContext";
 import type { BridgeTag } from "../../contexts/ClienteContext";
+import type { TagIaConfig } from "../../services/treinoPerfil";
 import { tagCurta } from "../../utils/nomeTag";
 import ListaTagsCadastro from "./ListaTagsCadastro";
+import type { SituacaoCadastro } from "./ListaTagsCadastro";
 import ResumoCadastro from "./ResumoCadastro";
 import type { ResultadoLote } from "./ResumoCadastro";
 
@@ -31,7 +33,7 @@ function CadastrarTag() {
     const { clienteId, tags, carregandoTags, atualizarTags } = useCliente();
 
     // Tags já configuradas para este cliente (GET /api/tags), em maiúsculas. null = ainda não se sabe.
-    const [cadastradas, setCadastradas] = useState<Set<string> | null>(null);
+    const [cadastradas, setCadastradas] = useState<Map<string, TagIaConfig> | null>(null);
     const [erroCadastradas, setErroCadastradas] = useState(false);
 
     useEffect(() => {
@@ -58,8 +60,11 @@ function CadastrarTag() {
         if (resultado) resumoRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }, [resultado]);
 
-    function jaCadastrada(tag: BridgeTag) {
-        return cadastradas?.has(tag.fullName.toUpperCase()) ?? false;
+    // Desativada: tem caixinha, e cadastrar de novo a reativa.
+    function situacaoDe(tag: BridgeTag): SituacaoCadastro {
+        const config = cadastradas?.get(tag.fullName.toUpperCase());
+        if (!config) return "nova";
+        return config.iaAtiva ? "cadastrada" : "desativada";
     }
 
     const alternar = useCallback((fullName: string) => {
@@ -85,8 +90,8 @@ function CadastrarTag() {
         setResultado(null);
         setErro("");
 
-        // Lido de novo agora: gravar por cima de uma tag já cadastrada religaria a IA dela.
-        let existentes: Set<string>;
+        // Lido de novo agora: a que já está ativa fica como está, e a desativada é reativada pelo nome exato da API.
+        let existentes: Map<string, TagIaConfig>;
         try {
             existentes = await listarTagsCadastradas(clienteId);
         } catch (error) {
@@ -96,28 +101,40 @@ function CadastrarTag() {
             return;
         }
 
-        const lote: ResultadoLote = { cadastradas: [], jaExistiam: [], comErro: [] };
+        const lote: ResultadoLote = { cadastradas: [], reativadas: [], jaExistiam: [], comErro: [] };
 
         for (const [indice, tagName] of alvo.entries()) {
             setProgresso({ feitas: indice, total: alvo.length, atual: tagName });
 
-            if (existentes.has(tagName.toUpperCase())) {
+            const existente = existentes.get(tagName.toUpperCase());
+            if (existente?.iaAtiva) {
                 lote.jaExistiam.push(tagName);
                 continue;
             }
 
             try {
-                const situacao = await configurarTag(clienteId, tagName);
-                (situacao === "cadastrada" ? lote.cadastradas : lote.jaExistiam).push(tagName);
+                if (existente) {
+                    await configurarTag(existente.clienteId, existente.tagName, true);
+                    lote.reativadas.push(tagName);
+                } else {
+                    const situacao = await configurarTag(clienteId, tagName);
+                    (situacao === "cadastrada" ? lote.cadastradas : lote.jaExistiam).push(tagName);
+                }
             } catch (error) {
                 console.error(`Erro ao cadastrar a tag ${tagName}:`, error);
                 lote.comErro.push({ tagName, motivo: mensagemDeErro(error) });
             }
         }
 
-        setCadastradas(
-            new Set([...existentes, ...[...lote.cadastradas, ...lote.jaExistiam].map((nome) => nome.toUpperCase())])
-        );
+        const atualizadas = new Map(existentes);
+        for (const nome of [...lote.cadastradas, ...lote.reativadas, ...lote.jaExistiam]) {
+            const anterior = atualizadas.get(nome.toUpperCase());
+            atualizadas.set(nome.toUpperCase(), {
+                ...(anterior ?? { id: 0, clienteId, tagName: nome, dataConfiguracao: "" }),
+                iaAtiva: true,
+            });
+        }
+        setCadastradas(atualizadas);
         setSelecionadas(new Set(lote.comErro.map((item) => item.tagName)));
         setResultado(lote);
         setProgresso(null);
@@ -175,7 +192,7 @@ function CadastrarTag() {
                     {cadastradas !== null && tags.length > 0 && (
                         <ListaTagsCadastro
                             tags={tags}
-                            jaCadastrada={jaCadastrada}
+                            situacaoDe={situacaoDe}
                             selecionadas={selecionadas}
                             desabilitada={processando}
                             aoAlternar={alternar}
