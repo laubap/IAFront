@@ -46,3 +46,11 @@ export function podeAplicar(linha: LinhaLote, agora: number): boolean {
 export function precisaRefazer(linha: LinhaLote, agora: number): boolean {
     return linha.situacao === "mudou" || linha.situacao === "erro" || previaVencida(linha, agora);
 }
+
+// Treino em lote com estas tags já marcadas (?tag=A&tag=B): fim do cadastro e da configuração técnica.
+export function caminhoTreinoLote(tags: string[]): string {
+    const parametros = new URLSearchParams();
+    for (const tag of new Set(tags)) parametros.append("tag", tag);
+    const texto = parametros.toString();
+    return `/configuracao/treino-perfil/lote${texto ? `?${texto}` : ""}`;
+}

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link as RouterLink } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import {
     Alert,
     Box,
@@ -15,6 +15,7 @@ import {
 import ModelTrainingIcon from "@mui/icons-material/ModelTraining";
 
 import AvisoTrava from "../../../components/AvisoTrava/AvisoTrava";
+import ProximoPasso from "../../../components/ProximoPasso/ProximoPasso";
 import SectionTitle from "../../../components/SectionTitle/SectionTitle";
 import { useCliente } from "../../../contexts/ClienteContext";
 import type { BridgeTag } from "../../../contexts/ClienteContext";
@@ -79,9 +80,15 @@ function Titulo({ numero, texto }: { numero: number; texto: string }) {
 // Escolher tags e um período → "Gerar prévias" (uma chamada por tag, em sequência; nada é gravado) → aprovar na
 // tabela → "Aplicar N aprovadas" (muda a detecção; trava VITE_PERMITIR_GRAVAR_PERFIL e confirmação).
 // Gerar de novo uma tag troca só a linha dela: dá para refazer algumas tags com outro período.
+// ?tag=A&tag=B já abre com essas tags marcadas (vindo de Cadastrar tags ou da Configuração técnica).
 function TreinoLote() {
     const { clienteId, dadosDaTag } = useCliente();
     const periodoValidado = useMemo(() => periodoValidadoConfigurado(), []);
+
+    // Lidas só na abertura da tela, em maiúsculas; marcadas quando a lista chega (pelo nome exato da API).
+    const [parametros] = useSearchParams();
+    const pedidas = useRef(parametros.getAll("tag").map((tag) => tag.trim().toUpperCase()).filter(Boolean));
+    const [naoEncontradas, setNaoEncontradas] = useState<string[]>([]);
 
     const [tags, setTags] = useState<TagTreino[] | null>(null);
     const [erroTags, setErroTags] = useState<string | null>(null);
@@ -106,6 +113,19 @@ function TreinoLote() {
                 if (ativo) {
                     setTags(lista);
                     setErroTags(null);
+
+                    if (pedidas.current.length > 0) {
+                        // Sem o prefixo do cliente também vale ("TAG25").
+                        const achar = (pedida: string) =>
+                            lista.find((tag) => {
+                                const nome = tag.tagName.toUpperCase();
+                                return nome === pedida || (!pedida.includes(".") && tagCurta(nome) === pedida);
+                            });
+                        const achadas = pedidas.current.map(achar);
+                        setSelecionadas(new Set(achadas.flatMap((tag) => (tag ? [tag.tagName] : []))));
+                        setNaoEncontradas(pedidas.current.filter((_, indice) => !achadas[indice]));
+                        pedidas.current = [];
+                    }
                 }
             })
             .catch((error) => {
@@ -328,6 +348,12 @@ function TreinoLote() {
                                 Nenhuma tag configurada ou com perfil para este cliente.
                             </Typography>
                         )}
+                        {naoEncontradas.length > 0 && (
+                            <Alert variant="outlined" severity="warning" sx={{ mb: 1.5, color: "text.primary" }}>
+                                {naoEncontradas.length === 1 ? "Esta tag não está" : "Estas tags não estão"} na lista do
+                                treino (sem cadastro nem perfil): {naoEncontradas.map(tagCurta).join(", ")}.
+                            </Alert>
+                        )}
                         {tags && tags.length > 0 && (
                             <ListaTagsCadastro
                                 tags={opcoes}
@@ -498,6 +524,13 @@ function ResumoAplicacao({ resultado }: { resultado: ResultadoAplicacao }) {
                 nomes={comErro.map((item) => item.tagName)}
                 detalheDe={(indice) => `: ${comErro[indice].motivo}`}
             />
+            {aplicadas.length > 0 && (
+                <ProximoPasso
+                    texto="Relacionar tags"
+                    para="/configuracao/relacoes-tags"
+                    detalhe="Abre Relações entre tags: ensinar à IA como uma tag acompanha as outras."
+                />
+            )}
         </Alert>
     );
 }

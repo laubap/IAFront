@@ -8,6 +8,7 @@ import RuleIcon from "@mui/icons-material/Rule";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 
 import AvisoTrava from "../../../components/AvisoTrava/AvisoTrava";
+import ProximoPasso from "../../../components/ProximoPasso/ProximoPasso";
 import SectionTitle from "../../../components/SectionTitle/SectionTitle";
 import { useCliente } from "../../../contexts/ClienteContext";
 import type { ImportacaoAplicada, PreviaImportacao as Previa } from "../../../services/importacaoTecnica";
@@ -24,6 +25,7 @@ import Ajuda from "../TreinoPerfil/Ajuda";
 import ConfirmarAlteracaoDialog from "../TreinoPerfil/ConfirmarAlteracaoDialog";
 import { COR, RAIO } from "../TreinoPerfil/estilo";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
+import { caminhoTreinoLote } from "../TreinoPerfil/linhaLote";
 import PreviaImportacao from "./PreviaImportacao";
 import { AJUDA, itens, itensQueSaem, nadaMuda, resumoEmTexto } from "./textosImportacao";
 
@@ -92,6 +94,8 @@ function ConfiguracaoTecnica() {
     const [aplicando, setAplicando] = useState(false);
     const [erroAplicar, setErroAplicar] = useState<string | null>(null);
     const [aplicada, setAplicada] = useState<ImportacaoAplicada | null>(null);
+    // Tags do arquivo que a prévia aplicada listava (a API não lista as que ficaram iguais): vão marcadas no treino.
+    const [tagsAplicadas, setTagsAplicadas] = useState<string[]>([]);
 
     // O resultado do último Aplicar continua na tela: é dele que se baixa a configuração anterior.
     function limpar() {
@@ -136,6 +140,7 @@ function ConfiguracaoTecnica() {
         try {
             const resultado = await aplicarImportacao(clienteId, arquivo.texto, previa.hash);
             if (resultado.tipo === "aplicado") {
+                setTagsAplicadas(previa.tags.filter((tag) => tag.tagArquivo !== null).map((tag) => tag.tagName));
                 setPrevia(null);
                 setAplicada(resultado.resposta);
             } else {
@@ -312,6 +317,18 @@ function ConfiguracaoTecnica() {
                             ))}
                         </Box>
                     )}
+
+                    <ProximoPasso
+                        texto="Treinar as tags"
+                        para={caminhoTreinoLote(tagsAplicadas)}
+                        detalhe={
+                            tagsAplicadas.length === 0
+                                ? "Abre o treino em lote; escolha lá as tags."
+                                : `Abre o treino em lote com ${
+                                      tagsAplicadas.length === 1 ? "a tag" : `as ${tagsAplicadas.length} tags`
+                                  } do arquivo marcadas.`
+                        }
+                    />
                 </Alert>
             )}
 

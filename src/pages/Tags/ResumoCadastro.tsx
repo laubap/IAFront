@@ -1,6 +1,8 @@
 import { Link as RouterLink } from "react-router-dom";
-import { Alert, Box, Button, Typography } from "@mui/material";
+import { Alert, Button, Typography } from "@mui/material";
 
+import ProximoPasso from "../../components/ProximoPasso/ProximoPasso";
+import { caminhoTreinoLote } from "../Configuracao/TreinoPerfil/linhaLote";
 import GrupoTags from "./GrupoTags";
 
 export interface ResultadoLote {
@@ -28,12 +30,8 @@ function titulo(cadastradas: number, reativadas: number): string {
 function ResumoCadastro({ resultado }: { resultado: ResultadoLote }) {
     const { cadastradas, reativadas, jaExistiam, comErro } = resultado;
 
-    // Uma tag só: o treino já abre com ela escolhida.
+    // O treino em lote já abre com as tags do lote marcadas.
     const prontas = [...cadastradas, ...reativadas, ...jaExistiam];
-    const treino =
-        prontas.length === 1
-            ? `/configuracao/treino-perfil?tag=${encodeURIComponent(prontas[0])}`
-            : "/configuracao/treino-perfil";
 
     return (
         <Alert
@@ -61,14 +59,17 @@ function ResumoCadastro({ resultado }: { resultado: ResultadoLote }) {
             )}
 
             {prontas.length > 0 && (
-                <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", mt: 2 }}>
-                    <Button variant="contained" component={RouterLink} to="/configuracao/configuracao-tecnica">
-                        Importar configuração técnica
-                    </Button>
-                    <Button variant="outlined" component={RouterLink} to={treino}>
+                <ProximoPasso
+                    texto="Importar a configuração técnica"
+                    para="/configuracao/configuracao-tecnica"
+                    detalhe={`Depois, "Treinar tags" abre o treino em lote com ${
+                        prontas.length === 1 ? "esta tag marcada" : `estas ${prontas.length} tags marcadas`
+                    }.`}
+                >
+                    <Button variant="outlined" component={RouterLink} to={caminhoTreinoLote(prontas)}>
                         Treinar tags
                     </Button>
-                </Box>
+                </ProximoPasso>
             )}
         </Alert>
     );
