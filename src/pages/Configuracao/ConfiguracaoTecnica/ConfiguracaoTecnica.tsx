@@ -26,6 +26,7 @@ import ConfirmarAlteracaoDialog from "../TreinoPerfil/ConfirmarAlteracaoDialog";
 import { COR, RAIO } from "../TreinoPerfil/estilo";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
 import { caminhoTreinoLote } from "../TreinoPerfil/linhaLote";
+import AvisosImportacao from "./AvisosImportacao";
 import PreviaImportacao from "./PreviaImportacao";
 import { AJUDA, itens, itensQueSaem, nadaMuda, resumoEmTexto } from "./textosImportacao";
 
@@ -310,12 +311,8 @@ function ConfiguracaoTecnica() {
                         </>
                     )}
                     {aplicada.avisos.length > 0 && (
-                        <Box component="ul" sx={{ mt: 1.5, mb: 0, pl: 2.5 }}>
-                            {aplicada.avisos.map((aviso, indice) => (
-                                <Typography key={indice} component="li" variant="body2" sx={{ color: "warning.main" }}>
-                                    {aviso.mensagem}
-                                </Typography>
-                            ))}
+                        <Box sx={{ mt: 1.5, color: "warning.main", "& li": { fontSize: 14 } }}>
+                            <AvisosImportacao avisos={aplicada.avisos} mostrarSecao={false} />
                         </Box>
                     )}
 

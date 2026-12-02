@@ -32,7 +32,8 @@ import type {
 import { tagCurta } from "../../../utils/nomeTag";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import { COR, RAIO } from "../TreinoPerfil/estilo";
-import { AJUDA, itens, nomeCurtoDaSecao, nomeDaSecao, ondeEsta, ROTULO_SITUACAO } from "./textosImportacao";
+import AvisosImportacao from "./AvisosImportacao";
+import { agruparAvisos, AJUDA, itens, nomeCurtoDaSecao, ondeEsta, ROTULO_SITUACAO } from "./textosImportacao";
 
 const COR_SITUACAO: Record<SituacaoImportacao, "success" | "info" | "error"> = {
     entra: "success",
@@ -247,6 +248,7 @@ const chaveDaTag = (tag: TagImportacao) => `tag:${tag.tagName}`;
 // Cada tag (e a seção de equipamentos) é um bloco que abre e fecha, começando fechado.
 function PreviaImportacao({ previa }: { previa: Previa }) {
     const { resumo } = previa;
+    const linhasDeAviso = agruparAvisos(previa.avisos).length;
     const [abertos, setAbertos] = useState<ReadonlySet<string>>(new Set());
     const chaves = [
         ...(previa.equipamentos.length > 0 ? [CHAVE_EQUIPAMENTOS] : []),
@@ -296,16 +298,9 @@ function PreviaImportacao({ previa }: { previa: Previa }) {
             {previa.avisos.length > 0 && (
                 <Alert variant="outlined" severity="warning" sx={{ color: "text.primary" }}>
                     <AlertTitle sx={{ color: "warning.main" }}>
-                        {previa.avisos.length === 1 ? "1 aviso" : `${previa.avisos.length} avisos`}. Não impedem aplicar.
+                        {linhasDeAviso === 1 ? "1 aviso" : `${linhasDeAviso} avisos`}. Não impedem aplicar.
                     </AlertTitle>
-                    <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
-                        {previa.avisos.map((aviso, indice) => (
-                            <Typography key={indice} component="li" sx={{ mb: 0.5, ...semQuebra }}>
-                                {aviso.secao && <b>{nomeDaSecao(aviso.secao)}: </b>}
-                                {aviso.mensagem}
-                            </Typography>
-                        ))}
-                    </Box>
+                    <AvisosImportacao avisos={previa.avisos} />
                 </Alert>
             )}
 

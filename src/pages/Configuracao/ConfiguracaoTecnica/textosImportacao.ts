@@ -1,4 +1,9 @@
-import type { PreviaImportacao, ResumoImportacao, SituacaoImportacao } from "../../../services/importacaoTecnica";
+import type {
+    AvisoImportacao,
+    PreviaImportacao,
+    ResumoImportacao,
+    SituacaoImportacao,
+} from "../../../services/importacaoTecnica";
 import { tagCurta } from "../../../utils/nomeTag";
 
 // Textos da tela Configuração técnica.
@@ -101,4 +106,78 @@ export function itensQueSaem(previa: PreviaImportacao): string[] {
     return previa.tags.flatMap((tag) =>
         tag.itens.filter((item) => item.situacao === "sai").map((item) => `${tagCurta(tag.tagName)} · ${item.titulo}`)
     );
+}
+
+// Avisos repetidos (o mesmo código para várias tags) viram uma linha só; avisos diferentes continuam separados.
+// "20 tags ainda não treinadas (TAG22 … TAG45): a IA começa a avaliá-las depois do treino."
+export interface AvisoAgrupado {
+    chave: string;
+    secao: string | null;
+    // A tela põe a lista de nomes entre "antes" e "depois"; sem nomes, a frase é só "antes".
+    antes: string;
+    depois: string;
+    // Tags (nome curto) ou seções.
+    nomes: string[];
+    tipoNomes: "tags" | "secoes";
+}
+
+// Códigos com uma frase para o grupo (o texto da API traz o nome de uma tag só).
+const FRASES_GRUPO: Record<string, (quantidade: number, secao: string) => [string, string]> = {
+    tag_sem_perfil: (n) => [`${n} tags ainda não treinadas`, ": a IA começa a avaliá-las depois do treino."],
+    tag_nao_cadastrada: (n, secao) => [
+        `${n} tags não cadastradas`,
+        `: a entrada delas em ${secao} fica de fora; cadastre as tags e importe de novo.`,
+    ],
+    mapa_ignorado: (n) => [`${n} regimes com uma tag só`, ": o mapa deles não é usado e não é gravado."],
+};
+
+function semPontoFinal(texto: string): string {
+    return texto.trim().replace(/\.$/, "");
+}
+
+export function agruparAvisos(avisos: AvisoImportacao[]): AvisoAgrupado[] {
+    const grupos = new Map<string, AvisoImportacao[]>();
+
+    for (const aviso of avisos) {
+        const chave =
+            aviso.codigo === "secao_ausente"
+                ? aviso.codigo
+                : FRASES_GRUPO[aviso.codigo] && aviso.tag
+                  ? `${aviso.codigo}|${aviso.secao ?? ""}`
+                  : // Outros: só junta o que tem a mesma frase (ex.: o mesmo equipamento citado por várias tags).
+                    `${aviso.codigo}|${aviso.secao ?? ""}|${aviso.mensagem}`;
+        grupos.set(chave, [...(grupos.get(chave) ?? []), aviso]);
+    }
+
+    return [...grupos.entries()].map(([chave, grupo]) => {
+        const primeiro = grupo[0];
+        const sozinho: AvisoAgrupado = {
+            chave,
+            secao: primeiro.secao,
+            antes: primeiro.mensagem,
+            depois: "",
+            nomes: [],
+            tipoNomes: "tags",
+        };
+
+        if (primeiro.codigo === "secao_ausente") {
+            const secoes = [...new Set(grupo.flatMap((aviso) => (aviso.secao ? [nomeDaSecao(aviso.secao)] : [])))];
+            if (secoes.length < 2) return sozinho;
+            return {
+                ...sozinho,
+                secao: null,
+                antes: `O arquivo não tem ${secoes.length} seções`,
+                depois: ": o que já existe nelas fica como está.",
+                nomes: secoes,
+                tipoNomes: "secoes",
+            };
+        }
+
+        const tags = [...new Set(grupo.flatMap((aviso) => (aviso.tag ? [tagCurta(aviso.tag)] : [])))];
+        if (tags.length < 2) return sozinho;
+
+        const frase = FRASES_GRUPO[primeiro.codigo];
+        const [antes, depois] = frase ? frase(tags.length, nomeDaSecao(primeiro.secao ?? "")) : [semPontoFinal(primeiro.mensagem), "."];
+        return { ...sozinho, antes, depois, nomes: tags };
+    });
 }
