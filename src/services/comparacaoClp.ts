@@ -43,10 +43,20 @@ export interface EventoClp extends EventoBase {
     tags: string[];
 }
 
+// Onde o CLP alarma esta tag (arquivo técnico; opcional por tag).
+export interface LimiteClp {
+    valor: number;
+    sentido: "abaixo" | "acima";
+}
+
 export interface EventoIa extends EventoBase {
     origem: "IA";
     anomaliaId: number;
     tag: string;
+    // Opcionais: o valor da tag na anomalia e o limite do CLP para ela (null = sem limite no arquivo técnico).
+    valor?: number | null;
+    unidade?: string | null;
+    limiteClp?: LimiteClp | null;
 }
 
 export type EventoComparacao = EventoClp | EventoIa;

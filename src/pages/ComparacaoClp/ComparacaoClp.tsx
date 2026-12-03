@@ -23,6 +23,7 @@ import type { ComparacaoClp as Comparacao, EventoComparacao } from "../../servic
 import { comparacaoClpModoFake, lerComparacaoClp } from "../../services/comparacaoClp";
 import { mensagemDeErro } from "../../services/treinoPerfil";
 import { enderecoDoAviso } from "../../utils/episodiosAnomalia";
+import { formatarValor } from "../../utils/numero";
 import type { Periodo } from "../Configuracao/TreinoPerfil/formatar";
 import { duracaoEmHoras, formatarDataHora, periodoValidadoConfigurado, ultimas24Horas } from "../Configuracao/TreinoPerfil/formatar";
 import SeletorPeriodo from "../Configuracao/TreinoPerfil/SeletorPeriodo";
@@ -63,6 +64,15 @@ function textoDiferenca(evento: EventoComparacao): string {
     if (minutos === 0) return "ao mesmo tempo";
     const quantos = `${Math.abs(minutos).toLocaleString("pt-BR")} min`;
     return minutos > 0 ? `IA ${quantos} antes` : `CLP ${quantos} antes`;
+}
+
+// "1.253 mbar · CLP alarma abaixo de 450"; vazio sem limite do CLP (e nas linhas do CLP).
+function valorELimite(evento: EventoComparacao): string {
+    if (evento.origem !== "IA" || !evento.limiteClp) return "";
+    const limite = `CLP alarma ${evento.limiteClp.sentido} de ${formatarValor(evento.limiteClp.valor)}`;
+    if (evento.valor === null || evento.valor === undefined) return limite;
+    const valor = formatarValor(evento.valor) + (evento.unidade ? ` ${evento.unidade}` : "");
+    return `${valor} · ${limite}`;
 }
 
 function hora(texto: string): string {
@@ -278,7 +288,15 @@ function ComparacaoClp() {
                             <Table size="small">
                                 <TableHead>
                                     <TableRow>
-                                        {["Hora", "Origem", "Tag", "Descrição", "Par", "IA antes do CLP"].map((titulo) => (
+                                        {[
+                                            "Hora",
+                                            "Origem",
+                                            "Tag",
+                                            "Descrição",
+                                            "Valor / limite do CLP",
+                                            "Par",
+                                            "IA antes do CLP",
+                                        ].map((titulo) => (
                                             <TableCell key={titulo} sx={{ color: "text.secondary", fontWeight: 500 }}>
                                                 {titulo}
                                             </TableCell>
@@ -316,6 +334,7 @@ function ComparacaoClp() {
                                                         </Link>
                                                     )}
                                                 </TableCell>
+                                                <TableCell sx={{ minWidth: 160 }}>{valorELimite(evento)}</TableCell>
                                                 <TableCell sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>
                                                     {textoDoPar(evento.parId ? porId.get(evento.parId) : undefined)}
                                                 </TableCell>

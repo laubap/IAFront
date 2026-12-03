@@ -4,6 +4,7 @@
 // Cenário: o teste de 02/12/2026 (tags com o nome completo, montado com o cliente da tela: PK2.TAG23):
 //   falha 27  IA na TAG23 às 16:39 e o CLP com o código 18 às 16:39: par, ao mesmo tempo (0 min);
 //   falha 03  IA na TAG23 às 17:11 e o CLP não alarmou: só a IA viu.
+// Valor na anomalia: 2500 mbar na 27 (sem limite do CLP) e 1253 mbar na 03 (o CLP alarma abaixo de 450).
 // A tag e a descrição do alarme da falha 27 seguem o exemplo do contrato (código 18, "Falha de sensor", TAG23).
 // Os ids das anomalias são de exemplo; o fim dos eventos não é conhecido (null; a tela não o mostra).
 //   cliente VAZIO  configurado: false (sem tags de alarme do CLP no arquivo técnico), sem eventos.
@@ -40,6 +41,9 @@ const EVENTOS: EventoComparacao[] = [
         fim: null,
         anomaliaId: 127,
         tag: "{cliente}.TAG23",
+        valor: 2500,
+        unidade: "mbar",
+        limiteClp: null,
         descricao: "Anomalia na TAG23 (falha 27 do teste de 02/12).",
         parId: "clp-27",
         diferencaMin: 0,
@@ -51,6 +55,9 @@ const EVENTOS: EventoComparacao[] = [
         fim: null,
         anomaliaId: 103,
         tag: "{cliente}.TAG23",
+        valor: 1253,
+        unidade: "mbar",
+        limiteClp: { valor: 450, sentido: "abaixo" },
         descricao: "Anomalia na TAG23 (falha 03 do teste de 02/12).",
         parId: null,
         diferencaMin: null,
