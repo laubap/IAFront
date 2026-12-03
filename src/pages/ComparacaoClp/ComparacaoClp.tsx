@@ -56,14 +56,16 @@ function problemaDoPeriodo(periodo: Periodo): string | null {
     return null;
 }
 
-// diferencaMin: o mesmo número nas duas linhas do par (positivo = IA antes, negativo = CLP antes, 0 = juntos).
+// diferencaMin: positivo = IA antes, negativo = CLP antes, 0 = mesmo minuto. Na IA com vários alarmes, a
+// diferença é para o primeiro (o mais cedo).
 function textoDiferenca(evento: EventoComparacao): string {
     const minutos = evento.diferencaMin;
-    if (!evento.parId) return evento.origem === "IA" ? "só a IA viu" : "só o CLP viu";
+    if (evento.pares.length === 0) return evento.origem === "IA" ? "só a IA viu" : "só o CLP viu";
     if (minutos === null) return "—";
-    if (minutos === 0) return "ao mesmo tempo";
+    const doPrimeiro = evento.origem === "IA" && evento.pares.length > 1 ? " (1º alarme)" : "";
+    if (minutos === 0) return `ao mesmo tempo${doPrimeiro}`;
     const quantos = `${Math.abs(minutos).toLocaleString("pt-BR")} min`;
-    return minutos > 0 ? `IA ${quantos} antes` : `CLP ${quantos} antes`;
+    return (minutos > 0 ? `IA ${quantos} antes` : `CLP ${quantos} antes`) + doPrimeiro;
 }
 
 // "1.253 mbar · CLP alarma abaixo de 450"; sem limite do CLP, só "2.500 mbar". Vazio nas linhas do CLP.
@@ -150,10 +152,9 @@ function textoDoPar(par: EventoComparacao): string {
     return par.origem === "CLP" ? `CLP código ${codigoClp(par.codigo)} · ${hora(par.inicio)}` : `IA · ${hora(par.inicio)}`;
 }
 
-// Todos os pares do evento: o do parId dele e os que apontam para ele (uma anomalia da IA pode ser par de
-// mais de um alarme do CLP, e o contrato só tem um parId).
+// Os eventos dos pares, em ordem de tempo (uma anomalia da IA pode ser par de vários alarmes do CLP).
 function paresDo(evento: EventoComparacao, eventos: EventoComparacao[]): EventoComparacao[] {
-    return eventos.filter((outro) => outro.id !== evento.id && (outro.id === evento.parId || outro.parId === evento.id));
+    return eventos.filter((outro) => evento.pares.includes(outro.id));
 }
 
 // Menu IA → IA × Alarmes do CLP. Só leitura: o que a IA viu e o que o CLP alarmou no mesmo período, em pares.
@@ -319,8 +320,8 @@ function ComparacaoClp() {
                                 </TableHead>
                                 <TableBody>
                                     {eventos.map((evento) => {
-                                        const minutos = evento.parId ? evento.diferencaMin : null;
-                                        const soIa = evento.origem === "IA" && !evento.parId;
+                                        const minutos = evento.pares.length > 0 ? evento.diferencaMin : null;
+                                        const soIa = evento.origem === "IA" && evento.pares.length === 0;
                                         const pares = paresDo(evento, eventos);
 
                                         return (

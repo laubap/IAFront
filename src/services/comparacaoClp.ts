@@ -30,10 +30,11 @@ interface EventoBase {
     // null: ainda em aberto.
     fim: string | null;
     descricao: string;
-    // id do evento do outro lado; null sem par.
-    parId: string | null;
-    // Quanto a IA veio antes do CLP, em minutos, o MESMO número nas duas linhas do par:
-    // positivo = IA antes, negativo = CLP antes, 0 = mesmo minuto; null sem par.
+    // ids dos eventos do outro lado (uma anomalia da IA pode ser par de vários alarmes do CLP); vazio sem par.
+    pares: string[];
+    // Quanto a IA veio antes do CLP, em minutos: positivo = IA antes, negativo = CLP antes, 0 = mesmo minuto;
+    // null sem par. No evento da IA, em relação ao PRIMEIRO alarme do CLP dos pares (o mais cedo); no do
+    // CLP, a daquele par.
     diferencaMin: number | null;
 }
 

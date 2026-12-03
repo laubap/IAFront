@@ -5,10 +5,10 @@
 //   16:39  CLP código 18 "Falha de sensor (fora de faixa)" na TAG23 e IA na TAG23 (2500 mbar, sem limite do
 //          CLP): par, no mesmo minuto (0);
 //   17:11  IA na TAG23 (1253 mbar; o CLP alarma abaixo de 450);
-//   17:35  CLP código 02 "Falha Bomba B-02" (TAG23, TAG28) e código 01 "Falha Bomba B-01" (sem tags): os dois
-//          são par da IA das 17:11, com a IA 24 min antes.
-// Uma anomalia da IA pode ser par de mais de um alarme: parId dela aponta para um deles (o contrato só tem um);
-// cada alarme aponta para ela. O resumo conta cada anomalia uma vez só.
+//   17:35  CLP código 02 "Falha Bomba B-02" (TAG23, TAG28) e código 01 "Falha Bomba B-01" (TAG23, TAG27): os
+//          dois são par da IA das 17:11, com a IA 24 min antes.
+// pares em todos os eventos (a IA das 17:11 tem os dois alarmes). diferencaMin da IA: em relação ao primeiro
+// alarme do CLP dos pares (o mais cedo); do CLP: a daquele par. O resumo conta cada anomalia uma vez só.
 // Os ids das anomalias são de exemplo; o fim dos eventos não é conhecido (null; a tela não o mostra).
 //   cliente VAZIO  configurado: false (sem tags de alarme do CLP no arquivo técnico), sem eventos.
 // Só entram os eventos que começam dentro de [início, fim); o resumo é contado a partir deles.
@@ -34,7 +34,7 @@ const EVENTOS: EventoComparacao[] = [
         codigo: 18,
         descricao: "Falha de sensor (fora de faixa)",
         tags: ["{cliente}.TAG23"],
-        parId: "ia-1639",
+        pares: ["ia-1639"],
         diferencaMin: 0,
     },
     {
@@ -48,7 +48,7 @@ const EVENTOS: EventoComparacao[] = [
         unidade: "mbar",
         limiteClp: null,
         descricao: "Anomalia na TAG23 (teste de 02/12, 16:39).",
-        parId: "clp-18-1639",
+        pares: ["clp-18-1639"],
         diferencaMin: 0,
     },
     {
@@ -62,7 +62,7 @@ const EVENTOS: EventoComparacao[] = [
         unidade: "mbar",
         limiteClp: { valor: 450, sentido: "abaixo" },
         descricao: "Anomalia na TAG23 (teste de 02/12, 17:11).",
-        parId: "clp-02-1735",
+        pares: ["clp-02-1735", "clp-01-1735"],
         diferencaMin: 24,
     },
     {
@@ -73,7 +73,7 @@ const EVENTOS: EventoComparacao[] = [
         codigo: 2,
         descricao: "Falha Bomba B-02",
         tags: ["{cliente}.TAG23", "{cliente}.TAG28"],
-        parId: "ia-1711",
+        pares: ["ia-1711"],
         diferencaMin: 24,
     },
     {
@@ -83,8 +83,8 @@ const EVENTOS: EventoComparacao[] = [
         fim: null,
         codigo: 1,
         descricao: "Falha Bomba B-01",
-        tags: [],
-        parId: "ia-1711",
+        tags: ["{cliente}.TAG23", "{cliente}.TAG27"],
+        pares: ["ia-1711"],
         diferencaMin: 24,
     },
 ];
@@ -104,7 +104,7 @@ const VAZIO: ResumoComparacaoClp = {
 function resumoDe(eventos: EventoComparacao[]): ResumoComparacaoClp {
     const ia = eventos.filter((evento) => evento.origem === "IA");
     const clp = eventos.filter((evento) => evento.origem === "CLP");
-    const diferencas = ia.flatMap((evento) => (evento.parId ? [evento.diferencaMin ?? 0] : []));
+    const diferencas = ia.flatMap((evento) => (evento.pares.length > 0 ? [evento.diferencaMin ?? 0] : []));
 
     return {
         ...VAZIO,
@@ -113,8 +113,8 @@ function resumoDe(eventos: EventoComparacao[]): ResumoComparacaoClp {
         iaAntes: diferencas.filter((minutos) => minutos > 0).length,
         juntos: diferencas.filter((minutos) => minutos === 0).length,
         clpAntes: diferencas.filter((minutos) => minutos < 0).length,
-        soIa: ia.filter((evento) => !evento.parId).length,
-        soClp: clp.filter((evento) => !evento.parId).length,
+        soIa: ia.filter((evento) => evento.pares.length === 0).length,
+        soClp: clp.filter((evento) => evento.pares.length === 0).length,
     };
 }
 
@@ -158,12 +158,20 @@ export async function responderFake(
         const instante = new Date(evento.inicio).getTime();
         return inicio <= instante && instante < fim;
     });
-    const ids = new Set(dentro.map((evento) => evento.id));
-    // Par fora do período: o evento fica sem par. A IA fica com outro alarme que aponte para ela, se houver.
+    // Par fora do período sai dos pares; a diferença é refeita com os que ficaram (na IA, o alarme mais cedo).
+    const porId = new Map(dentro.map((evento) => [evento.id, evento]));
+    const minutos = (texto: string) => new Date(texto).getTime() / 60_000;
     const eventos = dentro.map((evento): EventoComparacao => {
-        if (!evento.parId || ids.has(evento.parId)) return evento;
-        const outro = evento.origem === "IA" ? dentro.find((item) => item.parId === evento.id) : undefined;
-        return outro ? { ...evento, parId: outro.id } : { ...evento, parId: null, diferencaMin: null };
+        const pares = evento.pares.filter((id) => porId.has(id));
+        const inicios = pares.map((id) => minutos(porId.get(id)!.inicio));
+        const outro = evento.origem === "IA" ? Math.min(...inicios) : inicios[0];
+        const diferencaMin =
+            pares.length === 0
+                ? null
+                : evento.origem === "IA"
+                  ? outro - minutos(evento.inicio)
+                  : minutos(evento.inicio) - outro;
+        return { ...evento, pares, diferencaMin: diferencaMin === 0 ? 0 : diferencaMin };
     });
 
     const corpo: ComparacaoClp = { resumo: resumoDe(eventos), eventos };
