@@ -1,11 +1,14 @@
 // Modo de dados falsos da tela IA × Alarmes do CLP (VITE_COMPARACAO_CLP_FAKE=1).
 // Responde no lugar da IAApi, no navegador, com o corpo do contrato proposto. Nenhuma chamada sai daqui.
 //
-// Cenário: o teste de 02/12/2026 (tags com o nome completo, montado com o cliente da tela: PK2.TAG23):
-//   falha 27  IA na TAG23 às 16:39 e o CLP com o código 18 às 16:39: par, ao mesmo tempo (0 min);
-//   falha 03  IA na TAG23 às 17:11 e o CLP não alarmou: só a IA viu.
-// Valor na anomalia: 2500 mbar na 27 (sem limite do CLP) e 1253 mbar na 03 (o CLP alarma abaixo de 450).
-// A tag e a descrição do alarme da falha 27 seguem o exemplo do contrato (código 18, "Falha de sensor", TAG23).
+// Cenário: o teste de 02/12/2026, conferido (tags com o nome completo, montado com o cliente da tela: PK2.TAG23):
+//   16:39  CLP código 18 "Falha de sensor (fora de faixa)" na TAG23 e IA na TAG23 (2500 mbar, sem limite do
+//          CLP): par, no mesmo minuto (0);
+//   17:11  IA na TAG23 (1253 mbar; o CLP alarma abaixo de 450);
+//   17:35  CLP código 02 "Falha Bomba B-02" (TAG23, TAG28) e código 01 "Falha Bomba B-01" (sem tags): os dois
+//          são par da IA das 17:11, com a IA 24 min antes.
+// Uma anomalia da IA pode ser par de mais de um alarme: parId dela aponta para um deles (o contrato só tem um);
+// cada alarme aponta para ela. O resumo conta cada anomalia uma vez só.
 // Os ids das anomalias são de exemplo; o fim dos eventos não é conhecido (null; a tela não o mostra).
 //   cliente VAZIO  configurado: false (sem tags de alarme do CLP no arquivo técnico), sem eventos.
 // Só entram os eventos que começam dentro de [início, fim); o resumo é contado a partir deles.
@@ -24,18 +27,18 @@ function esperar(ms: number) {
 // Tags com "{cliente}." no lugar do prefixo.
 const EVENTOS: EventoComparacao[] = [
     {
-        id: "clp-27",
+        id: "clp-18-1639",
         origem: "CLP",
         inicio: "2026-12-02T16:39:00",
         fim: null,
         codigo: 18,
-        descricao: "Falha de sensor",
+        descricao: "Falha de sensor (fora de faixa)",
         tags: ["{cliente}.TAG23"],
-        parId: "ia-27",
+        parId: "ia-1639",
         diferencaMin: 0,
     },
     {
-        id: "ia-27",
+        id: "ia-1639",
         origem: "IA",
         inicio: "2026-12-02T16:39:00",
         fim: null,
@@ -44,12 +47,12 @@ const EVENTOS: EventoComparacao[] = [
         valor: 2500,
         unidade: "mbar",
         limiteClp: null,
-        descricao: "Anomalia na TAG23 (falha 27 do teste de 02/12).",
-        parId: "clp-27",
+        descricao: "Anomalia na TAG23 (teste de 02/12, 16:39).",
+        parId: "clp-18-1639",
         diferencaMin: 0,
     },
     {
-        id: "ia-03",
+        id: "ia-1711",
         origem: "IA",
         inicio: "2026-12-02T17:11:00",
         fim: null,
@@ -58,9 +61,31 @@ const EVENTOS: EventoComparacao[] = [
         valor: 1253,
         unidade: "mbar",
         limiteClp: { valor: 450, sentido: "abaixo" },
-        descricao: "Anomalia na TAG23 (falha 03 do teste de 02/12).",
-        parId: null,
-        diferencaMin: null,
+        descricao: "Anomalia na TAG23 (teste de 02/12, 17:11).",
+        parId: "clp-02-1735",
+        diferencaMin: 24,
+    },
+    {
+        id: "clp-02-1735",
+        origem: "CLP",
+        inicio: "2026-12-02T17:35:00",
+        fim: null,
+        codigo: 2,
+        descricao: "Falha Bomba B-02",
+        tags: ["{cliente}.TAG23", "{cliente}.TAG28"],
+        parId: "ia-1711",
+        diferencaMin: 24,
+    },
+    {
+        id: "clp-01-1735",
+        origem: "CLP",
+        inicio: "2026-12-02T17:35:00",
+        fim: null,
+        codigo: 1,
+        descricao: "Falha Bomba B-01",
+        tags: [],
+        parId: "ia-1711",
+        diferencaMin: 24,
     },
 ];
 
@@ -75,11 +100,11 @@ const VAZIO: ResumoComparacaoClp = {
     configurado: true,
 };
 
+// Pares contados pela anomalia da IA, uma vez cada (mesmo sendo par de vários alarmes do CLP).
 function resumoDe(eventos: EventoComparacao[]): ResumoComparacaoClp {
     const ia = eventos.filter((evento) => evento.origem === "IA");
     const clp = eventos.filter((evento) => evento.origem === "CLP");
-    // Cada par uma vez (pelo lado do CLP); o número é o mesmo nas duas linhas.
-    const diferencas = clp.flatMap((evento) => (evento.parId ? [evento.diferencaMin ?? 0] : []));
+    const diferencas = ia.flatMap((evento) => (evento.parId ? [evento.diferencaMin ?? 0] : []));
 
     return {
         ...VAZIO,
@@ -134,10 +159,12 @@ export async function responderFake(
         return inicio <= instante && instante < fim;
     });
     const ids = new Set(dentro.map((evento) => evento.id));
-    // Par fora do período: o evento fica sem par.
-    const eventos = dentro.map((evento) =>
-        evento.parId && !ids.has(evento.parId) ? { ...evento, parId: null, diferencaMin: null } : evento
-    );
+    // Par fora do período: o evento fica sem par. A IA fica com outro alarme que aponte para ela, se houver.
+    const eventos = dentro.map((evento): EventoComparacao => {
+        if (!evento.parId || ids.has(evento.parId)) return evento;
+        const outro = evento.origem === "IA" ? dentro.find((item) => item.parId === evento.id) : undefined;
+        return outro ? { ...evento, parId: outro.id } : { ...evento, parId: null, diferencaMin: null };
+    });
 
     const corpo: ComparacaoClp = { resumo: resumoDe(eventos), eventos };
     return { status: 200, data: corpo };

@@ -66,13 +66,22 @@ function textoDiferenca(evento: EventoComparacao): string {
     return minutos > 0 ? `IA ${quantos} antes` : `CLP ${quantos} antes`;
 }
 
-// "1.253 mbar · CLP alarma abaixo de 450"; vazio sem limite do CLP (e nas linhas do CLP).
+// "1.253 mbar · CLP alarma abaixo de 450"; sem limite do CLP, só "2.500 mbar". Vazio nas linhas do CLP.
 function valorELimite(evento: EventoComparacao): string {
-    if (evento.origem !== "IA" || !evento.limiteClp) return "";
-    const limite = `CLP alarma ${evento.limiteClp.sentido} de ${formatarValor(evento.limiteClp.valor)}`;
-    if (evento.valor === null || evento.valor === undefined) return limite;
-    const valor = formatarValor(evento.valor) + (evento.unidade ? ` ${evento.unidade}` : "");
-    return `${valor} · ${limite}`;
+    if (evento.origem !== "IA") return "";
+    const partes: string[] = [];
+    if (evento.valor !== null && evento.valor !== undefined) {
+        partes.push(formatarValor(evento.valor) + (evento.unidade ? ` ${evento.unidade}` : ""));
+    }
+    if (evento.limiteClp) {
+        partes.push(`CLP alarma ${evento.limiteClp.sentido} de ${formatarValor(evento.limiteClp.valor)}`);
+    }
+    return partes.join(" · ");
+}
+
+// Código do alarme como no CLP: 2 dígitos ("02", "18").
+function codigoClp(codigo: number): string {
+    return String(codigo).padStart(2, "0");
 }
 
 function hora(texto: string): string {
@@ -134,12 +143,17 @@ function TagsDoEvento({ evento }: { evento: EventoComparacao }) {
 }
 
 function descricaoDoEvento(evento: EventoComparacao): string {
-    return evento.origem === "CLP" ? `Código ${evento.codigo} · ${evento.descricao}` : evento.descricao;
+    return evento.origem === "CLP" ? `Código ${codigoClp(evento.codigo)} · ${evento.descricao}` : evento.descricao;
 }
 
-function textoDoPar(par: EventoComparacao | undefined): string {
-    if (!par) return "—";
-    return par.origem === "CLP" ? `CLP código ${par.codigo} · ${hora(par.inicio)}` : `IA · ${hora(par.inicio)}`;
+function textoDoPar(par: EventoComparacao): string {
+    return par.origem === "CLP" ? `CLP código ${codigoClp(par.codigo)} · ${hora(par.inicio)}` : `IA · ${hora(par.inicio)}`;
+}
+
+// Todos os pares do evento: o do parId dele e os que apontam para ele (uma anomalia da IA pode ser par de
+// mais de um alarme do CLP, e o contrato só tem um parId).
+function paresDo(evento: EventoComparacao, eventos: EventoComparacao[]): EventoComparacao[] {
+    return eventos.filter((outro) => outro.id !== evento.id && (outro.id === evento.parId || outro.parId === evento.id));
 }
 
 // Menu IA → IA × Alarmes do CLP. Só leitura: o que a IA viu e o que o CLP alarmou no mesmo período, em pares.
@@ -191,11 +205,11 @@ function ComparacaoClp() {
     const eventos = useMemo(
         () =>
             [...(resultado?.eventos ?? [])].sort(
-                (a, b) => new Date(a.inicio).getTime() - new Date(b.inicio).getTime() || a.origem.localeCompare(b.origem)
+                (a, b) => new Date(a.inicio).getTime() - new Date(b.inicio).getTime() || a.origem.localeCompare(b.origem) ||
+                    a.id.localeCompare(b.id)
             ),
         [resultado]
     );
-    const porId = useMemo(() => new Map(eventos.map((evento) => [evento.id, evento])), [eventos]);
     const resumo = resultado?.resumo;
 
     return (
@@ -307,6 +321,7 @@ function ComparacaoClp() {
                                     {eventos.map((evento) => {
                                         const minutos = evento.parId ? evento.diferencaMin : null;
                                         const soIa = evento.origem === "IA" && !evento.parId;
+                                        const pares = paresDo(evento, eventos);
 
                                         return (
                                             <TableRow key={evento.id} sx={{ verticalAlign: "top" }}>
@@ -336,7 +351,9 @@ function ComparacaoClp() {
                                                 </TableCell>
                                                 <TableCell sx={{ minWidth: 160 }}>{valorELimite(evento)}</TableCell>
                                                 <TableCell sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>
-                                                    {textoDoPar(evento.parId ? porId.get(evento.parId) : undefined)}
+                                                    {pares.length === 0
+                                                        ? "—"
+                                                        : pares.map((par) => <Box key={par.id}>{textoDoPar(par)}</Box>)}
                                                 </TableCell>
                                                 <TableCell sx={{ minWidth: 140 }}>
                                                     <Typography
