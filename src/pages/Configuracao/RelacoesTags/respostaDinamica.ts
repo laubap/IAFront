@@ -29,7 +29,8 @@ export const ROTULOS_SENTIDO: Record<SentidoDescontinuidade, string> = {
     ambos: "Ambos",
 };
 
-function textoDoNumero(valor: number | null | undefined): string {
+// Número para o campo de texto ("44,8").
+export function textoDoNumero(valor: number | null | undefined): string {
     return valor === null || valor === undefined ? "" : String(valor).replace(".", ",");
 }
 

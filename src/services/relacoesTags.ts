@@ -247,6 +247,37 @@ const fakeRelacoes: CarregarFake = relacoesTagsModoFake
     ? async () => (await import("./relacoesTags.fake")).responderFake
     : null;
 
+// Sugerir τ (contrato PROPOSTO; a IAApi ainda não tem a rota): POST /relacoes/{clienteId}/sugerir-tau.
+// Só calcula: nada é gravado. Corpo com os campos da prévia.
+export interface SugerirTauPedido {
+    prevista: string;
+    entradas: string[];
+    condicao: ValorEstado[];
+    inicio: string;
+    fim: string;
+}
+
+export interface PontoCurvaTau {
+    tauMin: number;
+    erro: number;
+}
+
+export interface SugestaoTau {
+    // null só por segurança (o contrato mostra um número); a tela só o usa com confiavel = true.
+    tauSugeridoMin: number | null;
+    // false: curva sem mínimo claro; a tela mostra o motivo e não oferece "Usar este τ".
+    confiavel: boolean;
+    motivo: string;
+    curva: PontoCurvaTau[];
+}
+
+// VITE_SUGERIR_TAU_FAKE=1: a sugestão de τ é montada no navegador (sugerirTau.fake.ts), sem chamar a API.
+export const sugerirTauModoFake = import.meta.env.VITE_SUGERIR_TAU_FAKE === "1";
+
+const fakeSugerirTau: CarregarFake = sugerirTauModoFake
+    ? async () => (await import("./sugerirTau.fake")).responderFake
+    : null;
+
 // VITE_PERMITIR_GRAVAR_RELACAO=1: libera aplicar, voltar, ativar e desativar, que mudam a detecção.
 export const gravarRelacaoPermitido = import.meta.env.VITE_PERMITIR_GRAVAR_RELACAO === "1";
 
@@ -271,6 +302,19 @@ function mensagemDe(resposta: Resposta<unknown>): string {
 function erroDaResposta(resposta: Resposta<unknown>): Error {
     const corpo = resposta.data as { erro?: string } | null;
     return new Error(corpo?.erro || `A API respondeu ${resposta.status}.`);
+}
+
+// POST relacoes/{clienteId}/sugerir-tau. inicio e fim em horário local, sem fuso.
+export async function sugerirTau(clienteId: string, pedido: SugerirTauPedido): Promise<SugestaoTau> {
+    const resposta = await requisitar<SugestaoTau>(
+        clienteId,
+        "post",
+        `/relacoes/${encodeURIComponent(clienteId)}/sugerir-tau`,
+        pedido,
+        fakeSugerirTau
+    );
+    if (resposta.status === 200 && Array.isArray(resposta.data?.curva)) return resposta.data;
+    throw erroDaResposta(resposta);
 }
 
 // GET relacoes-tags/{clienteId}.

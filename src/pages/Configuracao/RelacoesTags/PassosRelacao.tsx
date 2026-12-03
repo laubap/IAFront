@@ -188,6 +188,7 @@ function PassosRelacao(props: PassosRelacaoProps) {
                         erroTagsEstado={props.erroTagsEstado}
                         periodoEstados={props.periodoEstados}
                         origemPeriodo={props.origemPeriodo}
+                        periodo={props.periodo}
                         dinamica={props.dinamica}
                         leituraDinamica={props.leituraDinamica}
                         problemas={props.problemasPasso2}

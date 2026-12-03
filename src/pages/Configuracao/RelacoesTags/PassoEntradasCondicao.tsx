@@ -4,7 +4,9 @@ import type { TagEstadoCadastrada } from "../../../services/relacoesTags";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import type { Periodo } from "../TreinoPerfil/formatar";
 import type { CamposDinamica, LeituraDinamica } from "./respostaDinamica";
+import { textoDoNumero } from "./respostaDinamica";
 import RespostaNoTempo from "./RespostaNoTempo";
+import SugerirTau from "./SugerirTau";
 import SeletorCondicao from "./SeletorCondicao";
 import SeletorEntradas from "./SeletorEntradas";
 import { AJUDA } from "./textosAjuda";
@@ -21,6 +23,8 @@ interface PassoEntradasCondicaoProps {
     erroTagsEstado: string | null;
     periodoEstados: Periodo;
     origemPeriodo: string;
+    // Período da prévia (passo ③), usado pelo "Sugerir τ".
+    periodo: Periodo;
     dinamica: CamposDinamica;
     leituraDinamica: LeituraDinamica;
     problemas: string[];
@@ -43,6 +47,7 @@ function PassoEntradasCondicao({
     erroTagsEstado,
     periodoEstados,
     origemPeriodo,
+    periodo,
     dinamica,
     leituraDinamica,
     problemas,
@@ -92,6 +97,17 @@ function PassoEntradasCondicao({
                     aoMudar={aoMudarDinamica}
                     aoLerDeNovo={aoLerDinamicaDeNovo}
                 />
+                {leituraDinamica.estado === "pronta" && (
+                    <SugerirTau
+                        clienteId={clienteId}
+                        prevista={prevista}
+                        entradas={entradas}
+                        condicao={condicao}
+                        periodo={periodo}
+                        desabilitado={ocupado}
+                        aoUsar={(tau) => aoMudarDinamica({ ...dinamica, tau: textoDoNumero(tau) })}
+                    />
+                )}
             </Box>
 
             {problemas.length > 0 && (
