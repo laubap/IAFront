@@ -47,6 +47,16 @@ export function precisaRefazer(linha: LinhaLote, agora: number): boolean {
     return linha.situacao === "mudou" || linha.situacao === "erro" || previaVencida(linha, agora);
 }
 
+// Treino de uma tag (com gráfico) já com a tag e o período da linha (?tag&inicio&fim, como nos campos).
+export function caminhoTreinoComGrafico(linha: LinhaLote): string {
+    const parametros = new URLSearchParams({
+        tag: linha.tagName,
+        inicio: linha.inicio.slice(0, 16),
+        fim: linha.fim.slice(0, 16),
+    });
+    return `/configuracao/treino-perfil?${parametros.toString()}`;
+}
+
 // Treino em lote com estas tags já marcadas (?tag=A&tag=B): fim do cadastro e da configuração técnica.
 export function caminhoTreinoLote(tags: string[]): string {
     const parametros = new URLSearchParams();

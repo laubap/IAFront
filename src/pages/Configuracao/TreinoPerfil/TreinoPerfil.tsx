@@ -40,7 +40,7 @@ import {
     TEXTO_CORTE_PERIODO,
 } from "./faixaNormal";
 import type { Periodo } from "./formatar";
-import { formatarDataHora, formatarNumero, periodoValidadoConfigurado } from "./formatar";
+import { campoValido, formatarDataHora, formatarNumero, periodoValidadoConfigurado } from "./formatar";
 import type { DescricaoTag } from "./ListaTagsTreino";
 import ListaTagsTreino from "./ListaTagsTreino";
 import type { ResultadoAplicar } from "./PassoAplicar";
@@ -69,11 +69,19 @@ function Subtitulo({ texto, ajuda }: { texto: string; ajuda?: string }) {
     );
 }
 
+// Período vindo na URL (?inicio&fim, como nos campos); vazio se faltar ou não for válido.
+function periodoDaUrl(parametros: URLSearchParams): Periodo {
+    const inicio = parametros.get("inicio")?.trim().slice(0, 16) ?? "";
+    const fim = parametros.get("fim")?.trim().slice(0, 16) ?? "";
+    return campoValido(inicio) && campoValido(fim) ? { inicio, fim } : { inicio: "", fim: "" };
+}
+
 // Configuração → Treino do perfil (PLANO_PRODUTO §3.1; BACKLOG 37, D4).
 // Uma coluna guiada: ① Tag → ② Período → ③ Prévia (nada é gravado) → ④ Aplicar (muda a detecção).
 // Só o passo atual fica aberto; os feitos viram uma linha de resumo; os próximos ficam apagados.
 // Aplicar e voltar só ficam habilitados com VITE_PERMITIR_GRAVAR_PERFIL=1.
 // ?tag=NOME já abre com a tag escolhida, no passo ② (ex.: vindo de Cadastrar tags).
+// ?inicio=AAAA-MM-DDTHH:mm&fim=... já preenche o período (ex.: "ver com gráfico" do treino em lote).
 function TreinoPerfil() {
     const { clienteId, dadosDaTag } = useCliente();
     const periodoValidado = useMemo(() => periodoValidadoConfigurado(), []);
@@ -94,7 +102,7 @@ function TreinoPerfil() {
     const [erroConsulta, setErroConsulta] = useState<string | null>(null);
     const [versaoConsulta, setVersaoConsulta] = useState(0);
 
-    const [periodo, setPeriodo] = useState<Periodo>({ inicio: "", fim: "" });
+    const [periodo, setPeriodo] = useState<Periodo>(() => periodoDaUrl(parametros));
     const [simulando, setSimulando] = useState(false);
     const [simulacao, setSimulacao] = useState<SimulacaoPerfil | null>(null);
     const [erroSimulacao, setErroSimulacao] = useState<string | null>(null);

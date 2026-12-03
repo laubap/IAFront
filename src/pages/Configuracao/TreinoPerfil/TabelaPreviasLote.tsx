@@ -18,7 +18,7 @@ import {
 import { tagCurta } from "../../../utils/nomeTag";
 import { faixaEmEngenharia, faixaNormal } from "./faixaNormal";
 import type { LinhaLote } from "./linhaLote";
-import { podeAplicar, previaVencida } from "./linhaLote";
+import { caminhoTreinoComGrafico, podeAplicar, previaVencida } from "./linhaLote";
 import { formatarDataHora } from "./formatar";
 import type { DescricaoTag } from "./ListaTagsTreino";
 import { textoAviso, tituloAviso } from "./textosAvisos";
@@ -250,7 +250,9 @@ function TabelaPreviasLote({
                                     </Typography>
                                     <Link
                                         component={RouterLink}
-                                        to={`/configuracao/treino-perfil?tag=${encodeURIComponent(linha.tagName)}`}
+                                        to={caminhoTreinoComGrafico(linha)}
+                                        target="_blank"
+                                        rel="noopener"
                                         variant="caption"
                                         color="text.secondary"
                                         sx={{ whiteSpace: "nowrap" }}
