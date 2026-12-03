@@ -51,9 +51,12 @@ function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props)
     const { dadosDaTag } = useCliente();
     const unidade = dadosDaTag(anomalia.tagName)?.unidade;
     const idDetalhe = episodio ? episodio.idAnomala : anomalia.id;
-    // O Detalhe técnico desenhou o gráfico dele; null = ainda lendo. Sem ele, vale a "Tendência da Tag".
+    // O Detalhe técnico desenhou o gráfico dele; null = ainda lendo.
     const [temGrafico, setTemGrafico] = useState<boolean | null>(null);
-    const mostrarTendencia = idDetalhe === null || temGrafico === false;
+    // Sem o detalhe com gráfico, valem os cards antigos: "Análise Inteligente", o quadro "Tendência" e a
+    // "Tendência da Tag". Com ele, ficam escondidos: a tendência calculada à parte podia contradizer o gráfico
+    // (ex.: "estável" com o gráfico em queda), e a mensagem já está no detalhe.
+    const cardsAntigos = idDetalhe === null || temGrafico === false;
 
     return (
         <Box
@@ -63,15 +66,17 @@ function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props)
                 borderLeft: "4px solid #EF4444",
             }}
         >
-            <AnaliseInteligenteCard
-                mensagem={anomalia.mensagem}
-                clienteId={anomalia.clienteId}
-                tagName={anomalia.tagName}
-                classificacao={anomalia.classificacaoRisco}
-                tipoTag={anomalia.tipoTag}
-                data={anomalia.dataDeteccao}
-                episodio={episodio}
-            />
+            {cardsAntigos && (
+                <AnaliseInteligenteCard
+                    mensagem={anomalia.mensagem}
+                    clienteId={anomalia.clienteId}
+                    tagName={anomalia.tagName}
+                    classificacao={anomalia.classificacaoRisco}
+                    tipoTag={anomalia.tipoTag}
+                    data={anomalia.dataDeteccao}
+                    episodio={episodio}
+                />
+            )}
 
             <IndicadoresIaCard
                 valor={anomalia.valor}
@@ -79,6 +84,7 @@ function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props)
                 score={anomalia.score}
                 risco={anomalia.riscoProcesso}
                 tendencia={anomalia.tendenciaValor}
+                mostrarTendencia={cardsAntigos}
             />
 
             <DetalheTecnico
@@ -91,7 +97,7 @@ function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props)
                 aoSaberDoGrafico={setTemGrafico}
             />
 
-            {mostrarTendencia && (
+            {cardsAntigos && (
                 <TendenciaAnomaliaCard
                     clienteId={anomalia.clienteId}
                     tagName={anomalia.tagName}

@@ -15,9 +15,13 @@ interface Props {
     score: number;
     risco: number;
     tendencia: string | null;
+    // false: esconde o quadro "Tendência" (com o gráfico do detalhe técnico, ele pode contradizê-lo).
+    mostrarTendencia?: boolean;
 }
 
-function IndicadoresIaCard({ valor, unidade, score, risco, tendencia }: Props) {
+function IndicadoresIaCard({ valor, unidade, score, risco, tendencia, mostrarTendencia = true }: Props) {
+    const quadros = 1 + (mostrarRiscoAnomalia ? 2 : 0) + (mostrarTendencia ? 1 : 0);
+
     return (
         <Box
             sx={{
@@ -25,7 +29,7 @@ function IndicadoresIaCard({ valor, unidade, score, risco, tendencia }: Props) {
                 display: "grid",
                 gridTemplateColumns: {
                     xs: "1fr",
-                    md: mostrarRiscoAnomalia ? "repeat(4, 1fr)" : "repeat(2, 1fr)",
+                    md: `repeat(${quadros}, 1fr)`,
                 },
                 gap: 2,
             }}
@@ -53,11 +57,13 @@ function IndicadoresIaCard({ valor, unidade, score, risco, tendencia }: Props) {
                 </>
             )}
 
-            <InfoBox
-                titulo="Tendência"
-                valor={tendencia ?? "não informada"}
-                icon={<TrendingUpIcon />}
-            />
+            {mostrarTendencia && (
+                <InfoBox
+                    titulo="Tendência"
+                    valor={tendencia ?? "não informada"}
+                    icon={<TrendingUpIcon />}
+                />
+            )}
         </Box>
     );
 }
