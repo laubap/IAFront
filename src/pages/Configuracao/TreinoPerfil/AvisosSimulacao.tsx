@@ -18,7 +18,8 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import type { AvisoTreinoPerfil } from "../../../services/treinoPerfil";
 import { COR } from "./estilo";
 import type { ContextoAviso } from "./textosAvisos";
-import { textoAviso, tituloAviso } from "./textosAvisos";
+import Ajuda from "./Ajuda";
+import { dicaAviso, textoAviso, tituloAviso } from "./textosAvisos";
 
 // Aviso com a tag a que se refere (relação entre tags: buraco, valor_congelado); opcional.
 type AvisoComTag = AvisoTreinoPerfil & { tag?: string | null };
@@ -31,6 +32,16 @@ interface AvisosProps {
 interface AvisosSimulacaoProps extends AvisosProps {
     // Textos da tela: "perfil" (padrão) ou "relacao".
     contexto?: ContextoAviso;
+}
+
+// (?) ao lado do título, com a frase que explica o que ele quer dizer; nada se o aviso não tiver dica.
+function DicaDoTitulo({ aviso, contexto }: { aviso: AvisoTreinoPerfil; contexto: ContextoAviso }) {
+    const dica = dicaAviso(aviso, contexto);
+    return dica ? (
+        <Box component="span" sx={{ ml: 0.5, verticalAlign: "middle" }}>
+            <Ajuda texto={dica} />
+        </Box>
+    ) : null;
 }
 
 // Pontos de atenção em linguagem simples. Não impedem aplicar nem mudam a detecção.
@@ -54,6 +65,7 @@ export function AvisosSimulacao({ avisos, informacoes, contexto = "perfil" }: Av
                     <AlertTitle sx={{ color: "warning.main" }}>
                         {tituloAviso(aviso, contexto)}
                         {aviso.tag ? ` · ${aviso.tag}` : ""}
+                        <DicaDoTitulo aviso={aviso} contexto={contexto} />
                     </AlertTitle>
                     {textoAviso(aviso, contexto)}
                 </Alert>
@@ -71,7 +83,10 @@ export function AvisosSimulacao({ avisos, informacoes, contexto = "perfil" }: Av
                         "& .MuiAlert-icon": { color: "text.secondary" },
                     }}
                 >
-                    <AlertTitle sx={{ color: "text.primary" }}>{tituloAviso(informacao, contexto)}</AlertTitle>
+                    <AlertTitle sx={{ color: "text.primary" }}>
+                        {tituloAviso(informacao, contexto)}
+                        <DicaDoTitulo aviso={informacao} contexto={contexto} />
+                    </AlertTitle>
                     {textoAviso(informacao, contexto)}
                 </Alert>
             ))}

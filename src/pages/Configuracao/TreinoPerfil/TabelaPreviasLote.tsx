@@ -15,13 +15,14 @@ import {
     Typography,
 } from "@mui/material";
 
+import type { AvisoTreinoPerfil } from "../../../services/treinoPerfil";
 import { tagCurta } from "../../../utils/nomeTag";
 import { faixaEmEngenharia, faixaNormal } from "./faixaNormal";
 import type { LinhaLote } from "./linhaLote";
 import { caminhoTreinoComGrafico, podeAplicar, previaVencida } from "./linhaLote";
 import { formatarDataHora } from "./formatar";
 import type { DescricaoTag } from "./ListaTagsTreino";
-import { textoAviso, tituloAviso } from "./textosAvisos";
+import { dicaAviso, textoAviso, tituloAviso } from "./textosAvisos";
 
 function hora(texto: string | null): string {
     if (!texto) return "—";
@@ -84,6 +85,17 @@ function FaixaDaLinha({ linha, unidade }: { linha: LinhaLote; unidade?: string }
     );
 }
 
+// Dica do mouse num aviso: a frase simples do que o título quer dizer (se houver) e o texto do aviso.
+function DicaAviso({ aviso }: { aviso: AvisoTreinoPerfil }) {
+    const dica = dicaAviso(aviso);
+    return (
+        <>
+            {dica && <Box sx={{ fontWeight: 600, mb: 0.5 }}>{dica}</Box>}
+            {textoAviso(aviso)}
+        </>
+    );
+}
+
 function AvisosDaLinha({ linha }: { linha: LinhaLote }) {
     const simulacao = linha.simulacao;
     const bloqueios = linha.situacao === "bloqueada" ? simulacao?.bloqueios ?? [] : [];
@@ -103,14 +115,18 @@ function AvisosDaLinha({ linha }: { linha: LinhaLote }) {
                 </Typography>
             )}
             {avisos.map((aviso, indice) => (
-                <Tooltip key={`a-${aviso.codigo}-${indice}`} title={textoAviso(aviso)} placement="top-start">
+                <Tooltip key={`a-${aviso.codigo}-${indice}`} title={<DicaAviso aviso={aviso} />} placement="top-start">
                     <Typography variant="body2" sx={{ color: "warning.main", cursor: "help", width: "fit-content" }}>
                         {tituloAviso(aviso)}
                     </Typography>
                 </Tooltip>
             ))}
             {informacoes.map((informacao, indice) => (
-                <Tooltip key={`i-${informacao.codigo}-${indice}`} title={textoAviso(informacao)} placement="top-start">
+                <Tooltip
+                    key={`i-${informacao.codigo}-${indice}`}
+                    title={<DicaAviso aviso={informacao} />}
+                    placement="top-start"
+                >
                     <Typography variant="body2" sx={{ color: "text.secondary", cursor: "help", width: "fit-content" }}>
                         {tituloAviso(informacao)}
                     </Typography>

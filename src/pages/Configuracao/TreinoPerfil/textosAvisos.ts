@@ -12,6 +12,8 @@ function n(valor: number | null, casas = 0): string | null {
 interface TextoAviso {
     titulo: string;
     texto: (aviso: AvisoTreinoPerfil) => string;
+    // Uma frase simples sobre o que o título quer dizer (dica do mouse); opcional.
+    dica?: string;
 }
 
 const TEXTOS: Record<string, TextoAviso> = {
@@ -39,6 +41,9 @@ const TEXTOS: Record<string, TextoAviso> = {
     },
     pontos_removidos: {
         titulo: "Leituras descartadas",
+        dica:
+            "Leituras muito fora do comum ficaram de fora do cálculo da faixa normal, para picos e falhas não a " +
+            "distorcerem.",
         texto: (a) =>
             `${n(a.valor) ? `${n(a.valor)} % das leituras foram descartadas` : "Muitas leituras foram descartadas"} ` +
             "por fugirem do padrão. Pode ser um comportamento normal ficando de fora, como o período da noite.",
@@ -57,12 +62,16 @@ const TEXTOS: Record<string, TextoAviso> = {
     },
     tag_com_estados: {
         titulo: "Liga e desliga",
+        dica: "A tag passa parte do tempo parada (em zero) e parte funcionando, como um equipamento que liga e desliga.",
         texto: (a) =>
             `A tag alterna entre funcionando e parada${n(a.valor) ? ` (em zero ${n(a.valor)} % do tempo)` : ""}. ` +
             "A faixa normal mistura os dois estados.",
     },
     regime_ativo: {
         titulo: "Regime operacional",
+        dica:
+            "A tag tem uma faixa normal própria para certas situações da planta (ex.: bomba ligada); nelas vale a " +
+            "faixa do regime, e não a deste perfil.",
         texto: () =>
             "Esta tag usa regime operacional: a faixa mostrada vale só quando o regime não se aplica.",
     },
@@ -131,6 +140,10 @@ function textoDe(aviso: AvisoTreinoPerfil, contexto: ContextoAviso): TextoAviso 
 
 export function tituloAviso(aviso: AvisoTreinoPerfil, contexto: ContextoAviso = "perfil"): string {
     return textoDe(aviso, contexto)?.titulo ?? "Atenção";
+}
+
+export function dicaAviso(aviso: AvisoTreinoPerfil, contexto: ContextoAviso = "perfil"): string | undefined {
+    return textoDe(aviso, contexto)?.dica;
 }
 
 export function textoAviso(aviso: AvisoTreinoPerfil, contexto: ContextoAviso = "perfil"): string {
