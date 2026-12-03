@@ -60,6 +60,7 @@ import MensagemIA from "../../components/MensagemIA/MensagemIA";
 import NomeTag from "../../components/NomeTag/NomeTag";
 import { separarMensagem } from "../../utils/mensagemIA";
 import { descricaoParaMostrar, tagComDescricao, tagCurta } from "../../utils/nomeTag";
+import { formatarValor } from "../../utils/numero";
 import { mensagemDeErro } from "../../services/treinoPerfil";
 import Ajuda from "../Configuracao/TreinoPerfil/Ajuda";
 
@@ -600,7 +601,7 @@ function Tags() {
 
                                                                         <Typography sx={{ mt: 2 }}>
                                                                             <strong>Valor atual:</strong>{" "}
-                                                                            {formatarNumero(tendencia.valorAtual)}
+                                                                            {formatarValor(tendencia.valorAtual)}
                                                                         </Typography>
 
                                                                         <Typography>

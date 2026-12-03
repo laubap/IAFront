@@ -18,6 +18,7 @@ import PriorityPanel from "../../components/PriorityPanel/PriorityPanel";
 import NomeTag from "../../components/NomeTag/NomeTag";
 import { mostrarRiscoAnomalia } from "../../services/anomalias";
 import { api } from "../../services/api";
+import { formatarValor } from "../../utils/numero";
 import { useCliente } from "../../contexts/ClienteContext";
 
 interface Anomalia {
@@ -180,7 +181,7 @@ function Dashboard() {
                                     </Box>
 
                                     <Typography color="text.secondary" sx={{ fontSize: 14, mt: 0.5 }}>
-                                        Valor: {anomalia.valor}
+                                        Valor: {formatarValor(anomalia.valor)}
                                         {mostrarRiscoAnomalia &&
                                             ` | Score: ${anomalia.score.toFixed(2)} | Risco: ${anomalia.riscoProcesso}/100`}
                                     </Typography>
