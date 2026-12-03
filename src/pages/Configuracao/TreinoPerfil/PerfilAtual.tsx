@@ -1,6 +1,7 @@
 import { Box, Typography } from "@mui/material";
 
 import type { PerfilTagConsulta } from "../../../services/treinoPerfil";
+import { formatarValor } from "../../../utils/numero";
 import DetalhesTecnicos from "./DetalhesTecnicos";
 import {
     faixaFoiCortada,
@@ -9,7 +10,7 @@ import {
     perfilSemNegativos,
     TEXTO_CORTE_PERFIL,
 } from "./faixaNormal";
-import { formatarDataHora, formatarNumero, formatarPercentual } from "./formatar";
+import { formatarDataHora, formatarPercentual } from "./formatar";
 
 // "Origem" diz qual operação substituiu o conteúdo guardado na versão.
 const ORIGENS: Record<string, string> = {
@@ -38,9 +39,9 @@ function PerfilAtual({ consulta }: { consulta: PerfilTagConsulta }) {
     return (
         <DetalhesTecnicos titulo="Perfil de hoje: detalhes técnicos">
             <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-                <Linha rotulo="Média" valor={formatarNumero(perfil.media)} />
-                <Linha rotulo="Desvio padrão" valor={formatarNumero(perfil.desvioPadrao)} />
-                <Linha rotulo="Variação mínima relevante (deadband)" valor={formatarNumero(perfil.variacaoMinimaRelevante)} />
+                <Linha rotulo="Média" valor={formatarValor(perfil.media)} />
+                <Linha rotulo="Desvio padrão" valor={formatarValor(perfil.desvioPadrao)} />
+                <Linha rotulo="Variação mínima relevante (deadband)" valor={formatarValor(perfil.variacaoMinimaRelevante)} />
                 <Linha rotulo="Confiança do deadband" valor={formatarPercentual(perfil.confiancaDeadband)} />
                 <Linha
                     rotulo="Pontos"
@@ -52,8 +53,8 @@ function PerfilAtual({ consulta }: { consulta: PerfilTagConsulta }) {
                     rotulo="Versão anterior"
                     valor={
                         versaoAnterior
-                            ? `id ${versaoAnterior.id}, média ${formatarNumero(versaoAnterior.media)}, desvio ` +
-                              `${formatarNumero(versaoAnterior.desvioPadrao)}, substituída por ` +
+                            ? `id ${versaoAnterior.id}, média ${formatarValor(versaoAnterior.media)}, desvio ` +
+                              `${formatarValor(versaoAnterior.desvioPadrao)}, substituída por ` +
                               `${ORIGENS[versaoAnterior.origem] ?? versaoAnterior.origem} em ` +
                               `${formatarDataHora(versaoAnterior.dataVersao)}`
                             : "nenhuma"
@@ -63,8 +64,8 @@ function PerfilAtual({ consulta }: { consulta: PerfilTagConsulta }) {
                 <Typography variant="caption" sx={{ mt: 1, color: "text.secondary" }}>
                     Os 4 primeiros são os campos que a detecção lê. {LEGENDA_APROXIMACAO}
                     {faixaFoiCortada(faixa)
-                        ? ` ${TEXTO_CORTE_PERFIL} (mínimo ${formatarNumero(perfil.minimo)}; sem o corte, ` +
-                          `${formatarNumero(faixa.minSemCorte)}).`
+                        ? ` ${TEXTO_CORTE_PERFIL} (mínimo ${formatarValor(perfil.minimo)}; sem o corte, ` +
+                          `${formatarValor(faixa.minSemCorte)}).`
                         : ""}
                 </Typography>
             </Box>

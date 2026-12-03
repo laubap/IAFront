@@ -2,7 +2,7 @@ import { Box, Table, TableBody, TableCell, TableHead, TableRow } from "@mui/mate
 
 import type { CandidatoRelacao, RelacaoTag, TagEstadoCadastrada } from "../../../services/relacoesTags";
 import Ajuda from "../TreinoPerfil/Ajuda";
-import { numeroSimples } from "../TreinoPerfil/faixaNormal";
+import { formatarValor } from "../../../utils/numero";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
 import { contaEmTexto, lerPares, r2EmTexto } from "./formatarRelacao";
 import { condicaoEmTextoRotulada } from "../../../utils/rotulosEstado";
@@ -52,8 +52,8 @@ function ComparacaoRelacoes({ atual, candidato, tagsEstado, unidade }: Comparaca
         {
             rotulo: "Tolerância",
             ajuda: AJUDA.tolerancia,
-            hoje: comUnidade(`± ${numeroSimples(atual.toleranciaDesvio)}`, unidade),
-            nova: comUnidade(`± ${numeroSimples(candidato.toleranciaDesvio)}`, unidade),
+            hoje: comUnidade(`± ${formatarValor(atual.toleranciaDesvio)}`, unidade),
+            nova: comUnidade(`± ${formatarValor(candidato.toleranciaDesvio)}`, unidade),
         },
         { rotulo: "R²", ajuda: AJUDA.r2, hoje: r2EmTexto(atual.r2), nova: r2EmTexto(candidato.r2) },
         {

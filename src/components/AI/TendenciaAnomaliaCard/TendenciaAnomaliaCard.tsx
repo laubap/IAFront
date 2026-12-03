@@ -15,6 +15,7 @@ import {
 
 import { lerHistoricoTag } from "../../../services/anomalias";
 import type { PontoHistorico } from "../../../services/anomalias";
+import { formatarValor } from "../../../utils/numero";
 
 // GET /api/tags/historico/{clienteId}/{tagName} (services/anomalias; modo falso VITE_ANOMALIAS_FAKE).
 type HistoricoItem = PontoHistorico;
@@ -174,6 +175,7 @@ function TendenciaAnomaliaCard({ clienteId, tagName, unidade, horas = 6, dataAno
 
                             <Tooltip
                                 labelFormatter={(rotulo) => new Date(String(rotulo)).toLocaleString("pt-BR")}
+                                formatter={(valor, nome) => [formatarValor(Number(valor)) + (unidade ? ` ${unidade}` : ""), nome]}
                                 contentStyle={{
                                     backgroundColor: "#111827",
                                     border: "1px solid #374151",
@@ -222,7 +224,7 @@ function TendenciaAnomaliaCard({ clienteId, tagName, unidade, horas = 6, dataAno
                             {pontoAnomalia ? (
                                 <Typography color="text.secondary">
                                     {new Date(pontoAnomalia.dataHora).toLocaleString("pt-BR")} — valor{" "}
-                                    {pontoAnomalia.valor.toFixed(2)}
+                                    {formatarValor(pontoAnomalia.valor)}
                                     {unidade ? ` ${unidade}` : ""}
                                 </Typography>
                             ) : (

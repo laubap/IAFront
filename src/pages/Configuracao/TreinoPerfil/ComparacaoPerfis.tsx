@@ -10,8 +10,9 @@ import {
 
 import type { PerfilTag } from "../../../services/treinoPerfil";
 import Ajuda from "./Ajuda";
-import { faixaEmTexto, faixaNormal, numeroSimples } from "./faixaNormal";
-import { formatarDataHora, formatarNumero, formatarPercentual } from "./formatar";
+import { formatarValor } from "../../../utils/numero";
+import { faixaEmTexto, faixaNormal } from "./faixaNormal";
+import { formatarDataHora, formatarPercentual } from "./formatar";
 import { AJUDA } from "./textosAjuda";
 
 interface Linha {
@@ -33,23 +34,23 @@ const LINHAS_SIMPLES: Linha[] = [
         ajuda: AJUDA.faixaNormal,
         valor: (p, u, cortar) => `entre ${faixaEmTexto(faixaNormal(p, cortar), u)}`,
     },
-    { rotulo: "Valor típico", ajuda: AJUDA.valorTipico, valor: (p, u) => comUnidade(numeroSimples(p.media), u) },
+    { rotulo: "Valor típico", ajuda: AJUDA.valorTipico, valor: (p, u) => comUnidade(formatarValor(p.media), u) },
     {
         rotulo: "Variação normal",
         ajuda: AJUDA.variacaoNormal,
-        valor: (p, u) => comUnidade(`± ${numeroSimples(p.desvioPadrao)}`, u),
+        valor: (p, u) => comUnidade(`± ${formatarValor(p.desvioPadrao)}`, u),
     },
     { rotulo: "Tempo em zero", ajuda: AJUDA.tempoEmZero, valor: (p) => formatarPercentual(p.percentualZeros) },
 ];
 
 // Visão completa ("Detalhes técnicos"): todas as colunas relevantes, com os 4 da detecção em destaque.
 const LINHAS_COMPLETAS: Linha[] = [
-    { rotulo: "Valor típico (média)", deteccao: true, valor: (p) => formatarNumero(p.media) },
-    { rotulo: "Variação normal (desvio padrão)", deteccao: true, valor: (p) => formatarNumero(p.desvioPadrao) },
-    { rotulo: "Variação mínima relevante (deadband)", deteccao: true, valor: (p) => formatarNumero(p.variacaoMinimaRelevante) },
+    { rotulo: "Valor típico (média)", deteccao: true, valor: (p) => formatarValor(p.media) },
+    { rotulo: "Variação normal (desvio padrão)", deteccao: true, valor: (p) => formatarValor(p.desvioPadrao) },
+    { rotulo: "Variação mínima relevante (deadband)", deteccao: true, valor: (p) => formatarValor(p.variacaoMinimaRelevante) },
     { rotulo: "Confiança do deadband", deteccao: true, valor: (p) => formatarPercentual(p.confiancaDeadband) },
-    { rotulo: "Mínimo", valor: (p) => formatarNumero(p.minimo) },
-    { rotulo: "Máximo", valor: (p) => formatarNumero(p.maximo) },
+    { rotulo: "Mínimo", valor: (p) => formatarValor(p.minimo) },
+    { rotulo: "Máximo", valor: (p) => formatarValor(p.maximo) },
     { rotulo: "% de zeros", valor: (p) => formatarPercentual(p.percentualZeros) },
     { rotulo: "Pontos recebidos", valor: (p) => String(p.totalRegistrosHistorico) },
     { rotulo: "Pontos usados", valor: (p) => String(p.totalRegistrosUsados) },

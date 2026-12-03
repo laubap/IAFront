@@ -11,6 +11,8 @@ import {
     YAxis,
 } from "recharts";
 
+import { formatarValor } from "../../utils/numero";
+
 interface HistoricoItem {
     dataHora: string;
     // null: minuto sem valor (a linha fica com um buraco).
@@ -103,7 +105,7 @@ function TagTrendChart({
                         formatter={(valor, nome) => [
                             valor === null || valor === undefined
                                 ? "—"
-                                : `${Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 3 })}` +
+                                : formatarValor(Number(valor)) +
                                   (unidade ? ` ${unidade}` : ""),
                             nome,
                         ]}

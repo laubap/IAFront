@@ -9,7 +9,8 @@ import Ajuda from "../TreinoPerfil/Ajuda";
 import { AvisosSimulacao, AvisosTecnicos } from "../TreinoPerfil/AvisosSimulacao";
 import DetalhesTecnicos from "../TreinoPerfil/DetalhesTecnicos";
 import { COR, RAIO } from "../TreinoPerfil/estilo";
-import { numeroSimples, reduzirSerie } from "../TreinoPerfil/faixaNormal";
+import { formatarValor } from "../../../utils/numero";
+import { reduzirSerie } from "../TreinoPerfil/faixaNormal";
 import { formatarDataHora, formatarNumero, formatarPercentual } from "../TreinoPerfil/formatar";
 import ComparacaoRelacoes from "./ComparacaoRelacoes";
 import { contaEmTexto, r2EmTexto } from "./formatarRelacao";
@@ -147,7 +148,7 @@ function PreviaRelacao({
     );
     const tau = candidato.tauMinutos ?? null;
     const descontinuidades = candidato.sentidoDescontinuidade ? (previa.descontinuidades ?? []) : null;
-    const textoTolerancia = comUnidade(`± ${numeroSimples(tolerancia)}`, unidade);
+    const textoTolerancia = comUnidade(`± ${formatarValor(tolerancia)}`, unidade);
 
     return (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
@@ -221,7 +222,7 @@ function PreviaRelacao({
                     Descontinuidades no período:{" "}
                     {descontinuidades
                         .slice(0, DESCONTINUIDADES_NA_TELA)
-                        .map((d) => `${formatarDataHora(d.dataHora)} (${formatarNumero(d.passo)} em 1 min)`)
+                        .map((d) => `${formatarDataHora(d.dataHora)} (${formatarValor(d.passo)} em 1 min)`)
                         .join("; ")}
                     {descontinuidades.length > DESCONTINUIDADES_NA_TELA &&
                         `; e mais ${descontinuidades.length - DESCONTINUIDADES_NA_TELA}`}
@@ -321,9 +322,9 @@ function PreviaRelacao({
                     <Typography variant="body2">
                         Intercepto {formatarNumero(candidato.intercepto)}; coeficientes{" "}
                         {candidato.coeficientes.map((c) => `${tagCurta(c.tag)} = ${formatarNumero(c.coeficiente)}`).join(", ")}.
-                        σ de 1 minuto {formatarNumero(candidato.sigma1Minuto)}; σ da janela{" "}
-                        {formatarNumero(candidato.sigmaJanela)}; tolerância ={" "}
-                        {formatarNumero(candidato.multiplicador)} × σ da janela = {formatarNumero(tolerancia)}.
+                        σ de 1 minuto {formatarValor(candidato.sigma1Minuto)}; σ da janela{" "}
+                        {formatarValor(candidato.sigmaJanela)}; tolerância ={" "}
+                        {formatarNumero(candidato.multiplicador)} × σ da janela = {formatarValor(tolerancia)}.
                     </Typography>
 
                     {tau !== null && (
@@ -334,7 +335,7 @@ function PreviaRelacao({
                                 candidato.multiplicadorDescontinuidade
                             )}
                             {candidato.limiteDescontinuidade != null &&
-                                `; limite ${formatarNumero(candidato.limiteDescontinuidade)} em 1 min`}
+                                `; limite ${formatarValor(candidato.limiteDescontinuidade)} em 1 min`}
                             .
                         </Typography>
                     )}

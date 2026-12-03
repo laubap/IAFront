@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { Box, Button, Typography } from "@mui/material";
 
 import type { SimulacaoRelacao, TagEstadoCadastrada } from "../../../services/relacoesTags";
-import { numeroSimples } from "../TreinoPerfil/faixaNormal";
+import { formatarValor } from "../../../utils/numero";
 import type { Periodo } from "../TreinoPerfil/formatar";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
 import type { ResultadoAplicar } from "../TreinoPerfil/PassoAplicar";
@@ -231,7 +231,7 @@ function PassosRelacao(props: PassosRelacaoProps) {
                     estado={estado(3)}
                     resumo={
                         previa &&
-                        `tolerância ± ${numeroSimples(previa.candidato.toleranciaDesvio)} · ` +
+                        `tolerância ± ${formatarValor(previa.candidato.toleranciaDesvio)} · ` +
                             `R² ${r2EmTexto(previa.candidato.r2)} · ` +
                             (previa.avisos.length === 0
                                 ? "nenhum ponto de atenção"

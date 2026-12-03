@@ -1,3 +1,4 @@
+import { formatarValor } from "../../../utils/numero";
 import type { PerfilTag, PontoSeriePerfil } from "../../../services/treinoPerfil";
 import { lerUnidade } from "../../../utils/unidade";
 
@@ -52,17 +53,9 @@ export const TEXTO_CORTE_PERIODO =
 export const TEXTO_CORTE_PERFIL =
     "O limite de baixo foi cortado em zero porque o mínimo do perfil (depois da limpeza) não é negativo";
 
-// Número para leigos: 3 algarismos significativos (52,09 → 52,1; 0,0412 → 0,0412).
-export function numeroSimples(valor: number): string {
-    if (!Number.isFinite(valor)) return "—";
-    if (Math.abs(valor) >= 1000) return valor.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
-
-    return valor.toLocaleString("pt-BR", { maximumSignificantDigits: 3 });
-}
-
 export function faixaEmTexto(faixa: Faixa, unidade?: string): string {
     const sufixo = unidade ? ` ${unidade}` : "";
-    return `${numeroSimples(faixa.min)} e ${numeroSimples(faixa.max)}${sufixo}`;
+    return `${formatarValor(faixa.min)} e ${formatarValor(faixa.max)}${sufixo}`;
 }
 
 // O mesmo em escala de engenharia: "% x10" divide por 10 e mostra "%" (utils/unidade). O perfil vem na escala

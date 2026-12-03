@@ -1,5 +1,6 @@
 // Unidade com escala no texto do catálogo: "% x10" = a leitura vem multiplicada por 10 (1000 = 100 %).
 // Só para mostrar: a leitura, as regras e o que vai para a API continuam na escala original.
+import { formatarValor } from "./numero";
 
 export interface UnidadeComEscala {
     // Unidade sem a escala ("%"); pode vir vazia ("x10").
@@ -18,12 +19,11 @@ export function lerUnidade(unidade: string | null | undefined): UnidadeComEscala
     return escala && fator > 0 ? { base: escala[1] ?? "", fator } : { base: texto, fator: 1 };
 }
 
-const numero = (valor: number) => valor.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
 // "628 % x10": a leitura como veio, com a unidade do catálogo.
 export function leituraComUnidade(valor: number, unidade: string | null | undefined): string {
     const texto = unidade?.trim();
-    return texto ? `${numero(valor)} ${texto}` : numero(valor);
+    return texto ? `${formatarValor(valor)} ${texto}` : formatarValor(valor);
 }
 
 // "62,8 %": já dividida pela escala da unidade; sem escala, igual à leitura.

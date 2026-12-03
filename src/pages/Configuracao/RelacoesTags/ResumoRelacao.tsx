@@ -6,7 +6,7 @@ import type { RelacaoTag, RelacaoTagConsulta, TagEstadoCadastrada } from "../../
 import Ajuda from "../TreinoPerfil/Ajuda";
 import ConfirmarAlteracaoDialog from "../TreinoPerfil/ConfirmarAlteracaoDialog";
 import { COR, RAIO } from "../TreinoPerfil/estilo";
-import { numeroSimples } from "../TreinoPerfil/faixaNormal";
+import { formatarValor } from "../../../utils/numero";
 import { formatarDataHora } from "../TreinoPerfil/formatar";
 import type { ResultadoVoltar } from "../TreinoPerfil/VoltarAnterior";
 import VoltarAnteriorDialog, { AvisoResultadoVoltar, BotaoVoltar } from "../TreinoPerfil/VoltarAnterior";
@@ -68,7 +68,7 @@ type Descrevivel = Pick<RelacaoTag, "toleranciaDesvio" | "r2" | "ativo" | "perio
 // O que a detecção usa: tolerância, R² e período (e a situação, quando pedida).
 function descricao(r: Descrevivel, u?: string, comSituacao = false) {
     return (
-        `tolerância ${comUnidade(`± ${numeroSimples(r.toleranciaDesvio)}`, u)}, R² ${r2EmTexto(r.r2)}` +
+        `tolerância ${comUnidade(`± ${formatarValor(r.toleranciaDesvio)}`, u)}, R² ${r2EmTexto(r.r2)}` +
         (comSituacao ? `, ${r.ativo ? "ativa" : "inativa"}` : "") +
         `, calibrada com ${periodoEmTexto(r.periodoInicio, r.periodoFim)}`
     );

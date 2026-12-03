@@ -1,4 +1,4 @@
-import { numeroSimples } from "../TreinoPerfil/faixaNormal";
+import { formatarValor } from "../../../utils/numero";
 import type { ResultadoAplicar } from "../TreinoPerfil/PassoAplicar";
 import PassoAplicar from "../TreinoPerfil/PassoAplicar";
 import NomeTag from "../../../components/NomeTag/NomeTag";
@@ -35,7 +35,7 @@ function PassoAplicarRelacao({
     aoRecarregarEGerar,
 }: PassoAplicarRelacaoProps) {
     const { candidato } = previa;
-    const tolerancia = numeroSimples(candidato.toleranciaDesvio);
+    const tolerancia = formatarValor(candidato.toleranciaDesvio);
     // Com τ na prévia ou na relação de hoje (tirar o τ também é mudança).
     const textoDinamica =
         candidato.tauMinutos != null || previa.atual?.tauMinutos != null ? `; ${dinamicaEmTexto(candidato)}` : "";
@@ -50,7 +50,7 @@ function PassoAplicarRelacao({
                     </b>{" "}
                     com
                     tolerância <b>± {tolerancia}</b>
-                    {previa.atual ? ` (hoje: ± ${numeroSimples(previa.atual.toleranciaDesvio)})` : ""}{textoDinamica}.{" "}
+                    {previa.atual ? ` (hoje: ± ${formatarValor(previa.atual.toleranciaDesvio)})` : ""}{textoDinamica}.{" "}
                     <b>{FRASE_APLICAR_LIGA}</b>
                 </>
             }

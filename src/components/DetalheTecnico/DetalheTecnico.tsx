@@ -10,6 +10,7 @@ import type { DetalheTecnico as Detalhe, EquipamentoDetalhe, ResultadoDetalhe } 
 import { lerDetalheTecnico, lerEquipamentoDaTag } from "../../services/detalheTecnico";
 import { mensagemDeErro } from "../../services/treinoPerfil";
 import { tagCurta, textoComTagsCurtas } from "../../utils/nomeTag";
+import { formatarValor } from "../../utils/numero";
 import GraficoDetalhe from "./GraficoDetalhe";
 import type { LinhaViu } from "./linhasDetalhe";
 import { duracaoEmTexto, equipamentoDoDetalhe, fraseDaFaixa, linhasDoQueViu, temGraficoNoDetalhe } from "./linhasDetalhe";
@@ -126,7 +127,7 @@ function LinhaDoQueViu({ linha, clienteId }: { linha: LinhaViu; clienteId: strin
                                 title={
                                     detalhe.leitura === null
                                         ? ""
-                                        : `Leitura: ${detalhe.leitura.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}`
+                                        : `Leitura: ${formatarValor(detalhe.leitura)}`
                                 }
                                 arrow
                             >

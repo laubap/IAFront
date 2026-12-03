@@ -9,6 +9,7 @@ import type { DadosDescricaoTag } from "../../utils/nomeTag";
 import { descricaoSemUnidade } from "../../utils/nomeTag";
 import { lerPares } from "../../utils/paresTagNumero";
 import { numeroDoEstado, rotuloNaLista } from "../../utils/rotulosEstado";
+import { formatarValor } from "../../utils/numero";
 import { leituraComUnidade, lerUnidade, valorConvertido } from "../../utils/unidade";
 
 // Conteúdo do bloco "Regras desta tag" (lista de Tags), só leitura.
@@ -33,7 +34,6 @@ const AJUDA = {
         "Entrada: esta tag ajuda a estimar outra.",
 };
 
-const numero = (valor: number) => valor.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
 // "Falha (4)"; sem rótulo, só o número.
 function estadoComNumero(valor: number, rotulo: string | null): string {
@@ -143,9 +143,9 @@ function RegrasTag({ regras, carregando, erro, unidade, dadosDe }: RegrasTagProp
 
             {contadorVida && (
                 <Item titulo="Contador de vida" ajuda={AJUDA.contadorVida} situacao={<Situacao ligada={contadorVida.ligada} />}>
-                    Sobe {numero(contadorVida.avancoEsperadoPorMinuto)} por minuto
+                    Sobe {formatarValor(contadorVida.avancoEsperadoPorMinuto)} por minuto
                     {contadorVida.valorMaximo !== null && contadorVida.valorMaximo !== undefined
-                        ? ` e volta a 0 depois de ${numero(contadorVida.valorMaximo)}`
+                        ? ` e volta a 0 depois de ${formatarValor(contadorVida.valorMaximo)}`
                         : ""}
                     .
                 </Item>
@@ -153,7 +153,7 @@ function RegrasTag({ regras, carregando, erro, unidade, dadosDe }: RegrasTagProp
 
             {valorCongelado && (
                 <Item titulo="Valor congelado" ajuda={AJUDA.valorCongelado} situacao={<Situacao ligada={valorCongelado.ligada} />}>
-                    Alerta se o valor ficar igual por {numero(valorCongelado.minimoMinutos)} min ou mais.
+                    Alerta se o valor ficar igual por {formatarValor(valorCongelado.minimoMinutos)} min ou mais.
                 </Item>
             )}
 
@@ -192,11 +192,11 @@ function RegrasTag({ regras, carregando, erro, unidade, dadosDe }: RegrasTagProp
 // "0 a 100 %" (unidade "% x10"); a dica do mouse mostra a faixa como vem na leitura. Sem escala, sem dica.
 function FaixaEmTexto({ minimo, maximo, unidade }: { minimo: number; maximo: number; unidade?: string }) {
     const { fator } = lerUnidade(unidade);
-    const faixa = `${numero(minimo / fator)} a ${valorConvertido(maximo, unidade)}`;
+    const faixa = `${formatarValor(minimo / fator)} a ${valorConvertido(maximo, unidade)}`;
     if (fator === 1) return <>{faixa}</>;
 
     return (
-        <Tooltip title={`Na leitura: ${numero(minimo)} a ${leituraComUnidade(maximo, unidade)}`}>
+        <Tooltip title={`Na leitura: ${formatarValor(minimo)} a ${leituraComUnidade(maximo, unidade)}`}>
             <span>{faixa}</span>
         </Tooltip>
     );

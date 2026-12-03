@@ -23,6 +23,7 @@ import {
     textoLocal,
     treinoPerfilModoFake,
 } from "../../../services/treinoPerfil";
+import { formatarValor } from "../../../utils/numero";
 import Ajuda from "./Ajuda";
 import { AvisosSimulacao, AvisosTecnicos, BloqueiosSimulacao } from "./AvisosSimulacao";
 import ComparacaoPerfis from "./ComparacaoPerfis";
@@ -40,7 +41,7 @@ import {
     TEXTO_CORTE_PERIODO,
 } from "./faixaNormal";
 import type { Periodo } from "./formatar";
-import { campoValido, formatarDataHora, formatarNumero, periodoValidadoConfigurado } from "./formatar";
+import { campoValido, formatarDataHora, periodoValidadoConfigurado } from "./formatar";
 import type { DescricaoTag } from "./ListaTagsTreino";
 import ListaTagsTreino from "./ListaTagsTreino";
 import type { ResultadoAplicar } from "./PassoAplicar";
@@ -568,8 +569,8 @@ function TreinoPerfil() {
                                         {LEGENDA_APROXIMACAO}{" "}
                                         {(faixaHoje && faixaFoiCortada(faixaHoje)) || faixaFoiCortada(faixaNova)
                                             ? `${TEXTO_CORTE_PERIODO}. Sem o corte, o limite de baixo seria ` +
-                                              (faixaHoje ? `${formatarNumero(faixaHoje.minSemCorte)} hoje e ` : "") +
-                                              `${formatarNumero(faixaNova.minSemCorte)} com este período.`
+                                              (faixaHoje ? `${formatarValor(faixaHoje.minSemCorte)} hoje e ` : "") +
+                                              `${formatarValor(faixaNova.minSemCorte)} com este período.`
                                             : cortarEmZero
                                               ? "A tag não teve valor negativo no período, mas nenhuma faixa precisou de corte em zero."
                                               : "A tag teve valor negativo no período: as faixas não são cortadas em zero."}

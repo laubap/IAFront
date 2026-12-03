@@ -13,6 +13,7 @@ import {
 } from "recharts";
 
 import type { SerieDetalhe } from "../../services/detalheTecnico";
+import { formatarValor } from "../../utils/numero";
 
 const COR = { medido: "#60A5FA", anomalia: "#EF4444", faixa: "#22C55E", inicio: "#F59E0B", grade: "#374151", eixo: "#9CA3AF" };
 const MINUTO = 60_000;
@@ -37,7 +38,6 @@ interface GraficoDetalheProps {
 }
 
 const instante = (texto: string) => new Date(texto).getTime();
-const numero = (valor: number) => valor.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
 function hora(t: number, comDia: boolean): string {
     return new Date(t).toLocaleString("pt-BR", {
@@ -170,13 +170,13 @@ function GraficoDetalhe({ serie, inicio, nome, degraus }: GraficoDetalheProps) {
                                         {new Date(ponto.t).toLocaleString("pt-BR")}
                                     </Typography>
                                     <Typography sx={{ fontWeight: 600 }}>
-                                        {numero(ponto.valor)}
+                                        {formatarValor(ponto.valor)}
                                         {unidade}
                                         {ponto.anomalo !== null && " · leitura anômala"}
                                     </Typography>
                                     {ponto.leitura !== null && ponto.leitura !== ponto.valor && (
                                         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                                            Leitura: {numero(ponto.leitura)}
+                                            Leitura: {formatarValor(ponto.leitura)}
                                         </Typography>
                                     )}
                                 </Box>
