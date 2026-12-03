@@ -19,7 +19,8 @@ function hora(texto: string, agora: number): string {
     return mesmoDia ? so : `${data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${so}`;
 }
 
-// Selo de uma relação (ou do balanço) pelo item do status. agora = quando o status foi lido.
+// Selo de uma tag prevista (ou do balanço) pelo item do status; vale para todas as relações da tag.
+// agora = quando o status foi lido.
 //   cinza    nenhuma tentativa: sem item, ou avaliadas = 0 e naoAvaliaveis = 0;
 //   amarelo  tentou e não conseguiu (último resultado não avaliável, ou avaliadas = 0 com naoAvaliaveis > 0),
 //            ou a última avaliação tem mais de 5 min;
@@ -32,7 +33,13 @@ export function situacaoAoVivo(item: ItemStatusRelacao | undefined, desde: strin
           `não avaliáveis desde ${inicio}.`
         : `Nenhuma avaliação desde ${inicio}.`;
     const ultimoMotivo = item?.ultimoDetalhe ? ` Último motivo: ${item.ultimoDetalhe}` : "";
-    const dica = contadores + ultimoMotivo;
+    // Tag com mais de uma relação: quantas valiam na última avaliação.
+    const aplicaveis =
+        item && item.relacoesTotal > 1 && item.ultimaAvaliacao
+            ? ` ${item.relacoesAplicaveis.toLocaleString("pt-BR")} de ${item.relacoesTotal.toLocaleString("pt-BR")} ` +
+              "relações desta tag aplicáveis na última avaliação."
+            : "";
+    const dica = contadores + aplicaveis + ultimoMotivo;
 
     if (!item || (item.avaliadas === 0 && item.naoAvaliaveis === 0)) {
         return { cor: "cinza", texto: `Ainda não avaliada desde ${inicio}`, dica };
@@ -43,7 +50,7 @@ export function situacaoAoVivo(item: ItemStatusRelacao | undefined, desde: strin
         return {
             cor: "amarelo",
             texto: `Não está rodando: ${item.ultimoDetalhe ?? "a última avaliação não foi possível"}`,
-            dica: contadores,
+            dica: contadores + aplicaveis,
         };
     }
 

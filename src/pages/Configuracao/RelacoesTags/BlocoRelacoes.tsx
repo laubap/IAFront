@@ -117,9 +117,14 @@ function BlocoRelacoes({
                         aoVivo
                             ? (relacao) =>
                                   // Inativa: sem selo (a coluna Situação já diz "inativa").
+                                  // A IAApi conta por tag prevista: as relações da mesma tag têm o mesmo selo.
                                   relacao.ativo
                                       ? selo(
-                                            itens.find((item) => item.tipo === "relacao" && item.relacaoId === relacao.id)
+                                            itens.find(
+                                                (item) =>
+                                                    item.tipo === "relacao" &&
+                                                    item.tagPrevista.toUpperCase() === relacao.tagPrevista.toUpperCase()
+                                            )
                                         )
                                       : null
                             : undefined

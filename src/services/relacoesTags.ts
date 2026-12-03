@@ -287,10 +287,9 @@ const fakeSugerirTau: CarregarFake = sugerirTauModoFake
 
 // Situação ao vivo (contrato PROPOSTO; a IAApi ainda não tem a rota): GET relacoes-tags/{clienteId}/status.
 // Contadores em memória na IAApi, desde que ela ligou (zeram ao reiniciar). Datas em horário local, sem fuso.
+// A IAApi conta por tag prevista (não por relação): todas as relações da tag mostram o mesmo selo.
 export interface ItemStatusRelacao {
     tipo: "relacao" | "balanco";
-    // null no balanço.
-    relacaoId: number | null;
     tagPrevista: string;
     avaliadas: number;
     naoAvaliaveis: number;
@@ -299,6 +298,9 @@ export interface ItemStatusRelacao {
     // Só quando não avaliável: código e texto pronto para mostrar.
     ultimoMotivo: string | null;
     ultimoDetalhe: string | null;
+    // Quantas relações desta tag valiam (condição de estado atendida) na última avaliação, de quantas existem.
+    relacoesAplicaveis: number;
+    relacoesTotal: number;
 }
 
 export interface StatusRelacoes {

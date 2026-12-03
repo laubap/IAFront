@@ -1,13 +1,17 @@
 // Modo de dados falsos da situação ao vivo das Relações entre tags (VITE_STATUS_RELACOES_FAKE=1).
 // Responde no lugar da IAApi, no navegador, com o corpo do contrato proposto (GET relacoes-tags/{cliente}/status).
+// A IAApi conta por tag prevista: um item por tag, que vale para todas as relações dela.
 //
-// Os ids têm de ser os da lista que está na tela: o falso lê a mesma lista (listarRelacoes: a da API, ou a falsa
-// com VITE_RELACOES_TAGS_FAKE=1) e escolhe a situação de cada relação pela tag prevista:
+// As tags têm de ser as da lista que está na tela: o falso lê a mesma lista (listarRelacoes: a da API, ou a falsa
+// com VITE_RELACOES_TAGS_FAKE=1) e escolhe a situação de cada tag prevista:
 //   TAG34 a TAG37   rodando ao vivo (avaliada há 1 min);
-//   1 relação       não está rodando: "Sem leitura de {cliente}.TAG27 em HH:MM; relação não avaliada" (de
-//                   preferência uma ativa que tenha a TAG27 nas entradas; senão a primeira ativa das outras);
-//   as demais       sem item: ainda não avaliadas (inativas não têm selo na tela);
+//   TAG25           rodando ao vivo, com 2 de 3 relações aplicáveis na última avaliação (as 3 da lista falsa);
+//   1 tag           não está rodando: "Sem leitura de {cliente}.TAG27 em HH:MM; relação não avaliada" (de
+//                   preferência uma com a TAG27 nas entradas, como a TAG38 da lista falsa; senão a primeira
+//                   das outras com relação ativa);
+//   as demais       sem item: ainda não avaliadas (TAG39 na lista falsa);
 //   balanço         TAG22, rodando ao vivo.
+// relacoesTotal = quantas relações a tag tem na lista; relacoesAplicaveis = todas, menos na TAG25 (uma a menos).
 // A IAApi "ligou" há 2 horas; os horários andam com o relógio, para o selo verde continuar verde.
 // O código do motivo ("sem_leitura") é só de exemplo: a IAApi define os códigos, e a tela nunca os mostra.
 //   cliente VAZIO  nenhum item.
@@ -18,7 +22,9 @@ import type { Metodo, Resposta } from "./treinoPerfil";
 import { textoLocal } from "./treinoPerfil";
 
 const ATRASO_MS = 300;
-const VERDES = ["TAG34", "TAG35", "TAG36", "TAG37"];
+const VERDES = ["TAG34", "TAG35", "TAG36", "TAG37", "TAG25"];
+// Tag com uma relação a menos aplicável na última avaliação.
+const COM_UMA_FORA = "TAG25";
 const MINUTO_MS = 60_000;
 
 function esperar(ms: number) {
@@ -49,40 +55,62 @@ export async function responderFake(
     const vazio: StatusRelacoes = { desde, itens: [] };
     if (clienteId.toUpperCase() === "VAZIO") return { status: 200, data: vazio };
 
-    const relacoes = await listarRelacoes(clienteId);
-    const verdes = relacoes.filter((relacao) => VERDES.includes(curta(relacao.tagPrevista)));
-    const outras = relacoes.filter((relacao) => !verdes.includes(relacao));
-    const ativas = outras.filter((relacao) => relacao.ativo);
-    const amarela = ativas.find((relacao) => temNasEntradas(relacao, "TAG27")) ?? ativas[0];
+    // Relações agrupadas pela tag prevista.
+    const porTag = new Map<string, RelacaoTagResumo[]>();
+    for (const relacao of await listarRelacoes(clienteId)) {
+        const chave = relacao.tagPrevista.toUpperCase();
+        porTag.set(chave, [...(porTag.get(chave) ?? []), relacao]);
+    }
+    const tags = [...porTag.values()];
+    const verdes = tags.filter((relacoes) => VERDES.includes(curta(relacoes[0].tagPrevista)));
+    const outras = tags.filter((relacoes) => !verdes.includes(relacoes) && relacoes.some((r) => r.ativo));
+    const amarela =
+        outras.find((relacoes) => relacoes.some((relacao) => temNasEntradas(relacao, "TAG27"))) ?? outras[0];
 
-    const rodando = (tipo: ItemStatusRelacao["tipo"], relacaoId: number | null, tagPrevista: string): ItemStatusRelacao => ({
-        tipo,
-        relacaoId,
-        tagPrevista,
+    const contagem = (relacoes: RelacaoTagResumo[]) => ({
+        relacoesTotal: relacoes.length,
+        relacoesAplicaveis: curta(relacoes[0].tagPrevista) === COM_UMA_FORA ? relacoes.length - 1 : relacoes.length,
+    });
+
+    const itens: ItemStatusRelacao[] = verdes.map((relacoes) => ({
+        tipo: "relacao",
+        tagPrevista: relacoes[0].tagPrevista,
         avaliadas: 118,
         naoAvaliaveis: 2,
         ultimaAvaliacao: textoLocal(ultima),
         ultimoResultado: "avaliada",
         ultimoMotivo: null,
         ultimoDetalhe: null,
-    });
+        ...contagem(relacoes),
+    }));
 
-    const itens: ItemStatusRelacao[] = verdes.map((relacao) => rodando("relacao", relacao.id, relacao.tagPrevista));
     if (amarela) {
         const hora = ultima.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
         itens.push({
             tipo: "relacao",
-            relacaoId: amarela.id,
-            tagPrevista: amarela.tagPrevista,
+            tagPrevista: amarela[0].tagPrevista,
             avaliadas: 95,
             naoAvaliaveis: 25,
             ultimaAvaliacao: textoLocal(ultima),
             ultimoResultado: "nao_avaliavel",
             ultimoMotivo: "sem_leitura",
             ultimoDetalhe: `Sem leitura de ${clienteId}.TAG27 em ${hora}; relação não avaliada`,
+            ...contagem(amarela),
         });
     }
-    itens.push(rodando("balanco", null, `${clienteId}.TAG22`));
+
+    itens.push({
+        tipo: "balanco",
+        tagPrevista: `${clienteId}.TAG22`,
+        avaliadas: 118,
+        naoAvaliaveis: 2,
+        ultimaAvaliacao: textoLocal(ultima),
+        ultimoResultado: "avaliada",
+        ultimoMotivo: null,
+        ultimoDetalhe: null,
+        relacoesAplicaveis: 1,
+        relacoesTotal: 1,
+    });
 
     const corpo: StatusRelacoes = { desde, itens };
     return { status: 200, data: corpo };

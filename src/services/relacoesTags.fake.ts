@@ -6,8 +6,9 @@
 // ativar e desativar mudam só essa memória. Recarregar a página zera tudo.
 //
 // Cenários (nomes montados com o cliente da tela, ex.: PK2.TAG25):
-//   lista       3 relações da TAG25 ← TAG33, TAG24 (uma por estado das bombas TAG42/TAG43) e 4 relações
-//               ativas, em qualquer estado, da TAG34 à TAG37 (para o selo "ao vivo": VITE_STATUS_RELACOES_FAKE);
+//   lista       3 relações da TAG25 ← TAG33, TAG24 (uma por estado das bombas TAG42/TAG43) e 6 relações
+//               ativas, em qualquer estado, da TAG34 à TAG39 (TAG38 ← TAG27), para o selo "ao vivo"
+//               (VITE_STATUS_RELACOES_FAKE: TAG34–37 e TAG25 verdes, TAG38 amarela, TAG39 cinza);
 //   estados     TAG42/TAG43 (bombas) e TAG45 (válvula) com os rótulos do PK2; TAG44 (regime) sem rótulos;
 //               a "só B-01" tem versão anterior guardada; a "as duas" está inativa
 //   cliente VAZIO  lista vazia (VITE_CLIENTE_ID=VAZIO)
@@ -162,12 +163,14 @@ function relacoesDo(clienteId: string): Map<number, EstadoRelacao> {
     mapa.set(2, { relacao: so2, anterior: null, origemAnterior: "", dataAnterior: "", versaoCarimbo: 1 });
     mapa.set(3, { relacao: duas, anterior: null, origemAnterior: "", dataAnterior: "", versaoCarimbo: 1 });
 
-    // TAG34 a TAG37, ids 4 a 7: uma entrada cada, qualquer estado.
+    // TAG34 a TAG39, ids 4 a 9: uma entrada cada, qualquer estado.
     const entradasAoVivo: [string, string][] = [
         ["TAG34", "TAG33"],
         ["TAG35", "TAG33"],
         ["TAG36", "TAG24"],
         ["TAG37", "TAG24"],
+        ["TAG38", "TAG27"],
+        ["TAG39", "TAG33"],
     ];
     entradasAoVivo.forEach(([prevista, entrada], indice) => {
         const id = 4 + indice;
