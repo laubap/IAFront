@@ -23,6 +23,7 @@ import {
     restaurarRelacaoAnterior,
     simularRelacao,
 } from "../../../services/relacoesTags";
+import { listarTagsCadastradas } from "../../../services/cadastroTag";
 import { estadosComDescricao } from "../../../utils/rotulosEstado";
 import { mensagemDeErro, textoLocal } from "../../../services/treinoPerfil";
 import { COR } from "../TreinoPerfil/estilo";
@@ -70,7 +71,7 @@ function condicaoDaRelacao(relacao: RelacaoTagResumo): ItemCondicao[] {
 // ?tag=NOME (ex.: vindo do Treino do perfil) já abre a "Nova relação" com a tag sugerida como prevista;
 // "Nova relação" depois também a sugere.
 function RelacoesTags() {
-    const { clienteId, tags: tagsBridge, dadosDaTag } = useCliente();
+    const { clienteId, dadosDaTag } = useCliente();
     const periodoValidado = useMemo(() => periodoValidadoConfigurado(), []);
 
     // Lido só na abertura da tela.
@@ -79,6 +80,9 @@ function RelacoesTags() {
 
     const [relacoes, setRelacoes] = useState<RelacaoTagResumo[] | null>(null);
     const [erroLista, setErroLista] = useState<string | null>(null);
+
+    // Tags monitoradas do cliente (GET /api/tags, só as com a IA ligada): as opções de tag prevista e entradas.
+    const [tagsMonitoradas, setTagsMonitoradas] = useState<string[]>([]);
 
     const [tagsEstado, setTagsEstado] = useState<TagEstadoCadastrada[] | null>(null);
     const [erroTagsEstado, setErroTagsEstado] = useState<string | null>(null);
@@ -146,6 +150,24 @@ function RelacoesTags() {
             ativo = false;
         };
     }, [clienteId, versaoLista]);
+
+    useEffect(() => {
+        let ativo = true;
+
+        listarTagsCadastradas(clienteId)
+            .then((cadastradas) => {
+                if (ativo) {
+                    setTagsMonitoradas(
+                        [...cadastradas.values()].filter((config) => config.iaAtiva).map((config) => config.tagName)
+                    );
+                }
+            })
+            .catch((error) => console.error("Erro ao listar as tags monitoradas:", error));
+
+        return () => {
+            ativo = false;
+        };
+    }, [clienteId]);
 
     useEffect(() => {
         let ativo = true;
@@ -219,22 +241,11 @@ function RelacoesTags() {
         };
     }, [clienteId, modo, versaoDinamica]);
 
-    // Tags oferecidas: as do Bridge, as das relações já cadastradas e as de estado.
-    // Dá para digitar outra (a API confere).
-    const opcoesTags = useMemo(() => {
-        const todas = new Map<string, string>();
-        const juntar = (tag: string) => {
-            if (tag.trim()) todas.set(tag.trim().toUpperCase(), tag.trim());
-        };
-        tagsBridge.forEach((tag) => juntar(tag.fullName));
-        (relacoes ?? []).forEach((relacao) => {
-            juntar(relacao.tagPrevista);
-            tagsDasEntradas(relacao.entradas).forEach(juntar);
-            lerPares(relacao.condicaoEstado).forEach((par) => juntar(par.tag));
-        });
-        (tagsEstado ?? []).forEach((item) => juntar(item.tag));
-        return [...todas.values()].sort((a, b) => a.localeCompare(b));
-    }, [tagsBridge, relacoes, tagsEstado]);
+    // Tags oferecidas: só as monitoradas do cliente (não o catálogo do Bridge). Dá para digitar outra (a API confere).
+    const opcoesTags = useMemo(
+        () => [...tagsMonitoradas].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true })),
+        [tagsMonitoradas]
+    );
 
     const nomeSugerido = sugerirNome(prevista, entradas, condicao, tagsEstado ?? []);
     const nome = nomeEditado ? nomeDigitado : nomeSugerido;
