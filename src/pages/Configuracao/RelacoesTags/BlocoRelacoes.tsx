@@ -116,7 +116,12 @@ function BlocoRelacoes({
                     seloDe={
                         aoVivo
                             ? (relacao) =>
-                                  selo(itens.find((item) => item.tipo === "relacao" && item.relacaoId === relacao.id))
+                                  // Inativa: sem selo (a coluna Situação já diz "inativa").
+                                  relacao.ativo
+                                      ? selo(
+                                            itens.find((item) => item.tipo === "relacao" && item.relacaoId === relacao.id)
+                                        )
+                                      : null
                             : undefined
                     }
                 />

@@ -5,11 +5,11 @@
 // com VITE_RELACOES_TAGS_FAKE=1) e escolhe a situação de cada relação pela tag prevista:
 //   TAG34 a TAG37   rodando ao vivo (avaliada há 1 min);
 //   1 relação       não está rodando: "Sem leitura de {cliente}.TAG27 em HH:MM; relação não avaliada" (de
-//                   preferência uma que tenha a TAG27 nas entradas; senão a primeira das outras);
-//   as demais       sem item: ainda não avaliadas;
+//                   preferência uma ativa que tenha a TAG27 nas entradas; senão a primeira ativa das outras);
+//   as demais       sem item: ainda não avaliadas (inativas não têm selo na tela);
 //   balanço         TAG22, rodando ao vivo.
 // A IAApi "ligou" há 2 horas; os horários andam com o relógio, para o selo verde continuar verde.
-// O código do motivo ("sem_leitura") é só de exemplo: o contrato ainda não lista os códigos.
+// O código do motivo ("sem_leitura") é só de exemplo: a IAApi define os códigos, e a tela nunca os mostra.
 //   cliente VAZIO  nenhum item.
 
 import type { ItemStatusRelacao, RelacaoTagResumo, StatusRelacoes } from "./relacoesTags";
@@ -52,7 +52,8 @@ export async function responderFake(
     const relacoes = await listarRelacoes(clienteId);
     const verdes = relacoes.filter((relacao) => VERDES.includes(curta(relacao.tagPrevista)));
     const outras = relacoes.filter((relacao) => !verdes.includes(relacao));
-    const amarela = outras.find((relacao) => temNasEntradas(relacao, "TAG27")) ?? outras[0];
+    const ativas = outras.filter((relacao) => relacao.ativo);
+    const amarela = ativas.find((relacao) => temNasEntradas(relacao, "TAG27")) ?? ativas[0];
 
     const rodando = (tipo: ItemStatusRelacao["tipo"], relacaoId: number | null, tagPrevista: string): ItemStatusRelacao => ({
         tipo,

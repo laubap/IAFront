@@ -20,9 +20,11 @@ function hora(texto: string, agora: number): string {
 }
 
 // Selo de uma relação (ou do balanço) pelo item do status. agora = quando o status foi lido.
-//   cinza    sem item, ou nenhuma avaliada;
-//   amarelo  o último resultado não foi avaliável, ou a última avaliação tem mais de 5 min;
+//   cinza    nenhuma tentativa: sem item, ou avaliadas = 0 e naoAvaliaveis = 0;
+//   amarelo  tentou e não conseguiu (último resultado não avaliável, ou avaliadas = 0 com naoAvaliaveis > 0),
+//            ou a última avaliação tem mais de 5 min;
 //   verde    avaliada nos últimos 5 min.
+// O motivo aparece pelo ultimoDetalhe (texto pronto da IAApi), nunca pelo código.
 export function situacaoAoVivo(item: ItemStatusRelacao | undefined, desde: string, agora: number): SituacaoAoVivo {
     const inicio = hora(desde, agora);
     const contadores = item
@@ -32,11 +34,12 @@ export function situacaoAoVivo(item: ItemStatusRelacao | undefined, desde: strin
     const ultimoMotivo = item?.ultimoDetalhe ? ` Último motivo: ${item.ultimoDetalhe}` : "";
     const dica = contadores + ultimoMotivo;
 
-    if (!item || item.avaliadas === 0) {
+    if (!item || (item.avaliadas === 0 && item.naoAvaliaveis === 0)) {
         return { cor: "cinza", texto: `Ainda não avaliada desde ${inicio}`, dica };
     }
 
-    if (item.ultimoResultado === "nao_avaliavel") {
+    // Tenta e nunca consegue não pode parecer "esperando".
+    if (item.ultimoResultado === "nao_avaliavel" || item.avaliadas === 0) {
         return {
             cor: "amarelo",
             texto: `Não está rodando: ${item.ultimoDetalhe ?? "a última avaliação não foi possível"}`,
