@@ -247,10 +247,10 @@ const fakeRelacoes: CarregarFake = relacoesTagsModoFake
     ? async () => (await import("./relacoesTags.fake")).responderFake
     : null;
 
-// Sugerir τ (contrato PROPOSTO; a IAApi ainda não tem a rota): POST /relacoes/{clienteId}/sugerir-tau.
-// Só calcula: nada é gravado. Corpo com os campos da prévia.
+// Sugerir τ (contrato PROPOSTO; a IAApi ainda não tem a rota): POST relacoes-tags/{clienteId}/sugerir-tau.
+// Só calcula: nada é gravado. Corpo com os campos da prévia. Pedido inválido: 400 { erro }.
 export interface SugerirTauPedido {
-    prevista: string;
+    tagPrevista: string;
     entradas: string[];
     condicao: ValorEstado[];
     inicio: string;
@@ -263,13 +263,20 @@ export interface PontoCurvaTau {
 }
 
 export interface SugestaoTau {
-    // null só por segurança (o contrato mostra um número); a tela só o usa com confiavel = true.
+    // null quando confiavel = false.
     tauSugeridoMin: number | null;
     // false: curva sem mínimo claro; a tela mostra o motivo e não oferece "Usar este τ".
     confiavel: boolean;
     motivo: string;
+    // erro = erro médio da previsão, na unidade da tag prevista (ex.: "°C").
+    unidade: string;
     curva: PontoCurvaTau[];
 }
+
+export type ResultadoSugestaoTau =
+    | { tipo: "lida"; sugestao: SugestaoTau }
+    // 400: a API recusou o pedido; erro é o texto dela.
+    | { tipo: "recusada"; erro: string };
 
 // VITE_SUGERIR_TAU_FAKE=1: a sugestão de τ é montada no navegador (sugerirTau.fake.ts), sem chamar a API.
 export const sugerirTauModoFake = import.meta.env.VITE_SUGERIR_TAU_FAKE === "1";
@@ -304,16 +311,20 @@ function erroDaResposta(resposta: Resposta<unknown>): Error {
     return new Error(corpo?.erro || `A API respondeu ${resposta.status}.`);
 }
 
-// POST relacoes/{clienteId}/sugerir-tau. inicio e fim em horário local, sem fuso.
-export async function sugerirTau(clienteId: string, pedido: SugerirTauPedido): Promise<SugestaoTau> {
+// POST relacoes-tags/{clienteId}/sugerir-tau. inicio e fim em horário local, sem fuso.
+export async function sugerirTau(clienteId: string, pedido: SugerirTauPedido): Promise<ResultadoSugestaoTau> {
     const resposta = await requisitar<SugestaoTau>(
         clienteId,
         "post",
-        `/relacoes/${encodeURIComponent(clienteId)}/sugerir-tau`,
+        caminho(clienteId, "sugerir-tau"),
         pedido,
         fakeSugerirTau
     );
-    if (resposta.status === 200 && Array.isArray(resposta.data?.curva)) return resposta.data;
+    if (resposta.status === 200 && Array.isArray(resposta.data?.curva)) {
+        return { tipo: "lida", sugestao: resposta.data };
+    }
+    const erro = (resposta.data as { erro?: string } | null)?.erro;
+    if (resposta.status === 400 && erro) return { tipo: "recusada", erro };
     throw erroDaResposta(resposta);
 }
 

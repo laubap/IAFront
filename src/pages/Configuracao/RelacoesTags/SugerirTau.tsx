@@ -40,7 +40,8 @@ interface SugerirTauProps {
 type Consulta =
     | { chave: string; estado: "lendo" }
     | { chave: string; estado: "pronta"; sugestao: SugestaoTau }
-    | { chave: string; estado: "erro"; mensagem: string };
+    // recusado: 400 da API (mostra o texto dela como veio).
+    | { chave: string; estado: "erro"; mensagem: string; recusado: boolean };
 
 // O que impede pedir a sugestão; null = pode.
 function impedimento(prevista: string, entradas: string[], condicao: ItemCondicao[], periodo: Periodo): string | null {
@@ -74,11 +75,14 @@ function erroNoTau(curva: PontoCurvaTau[], tau: number): number | null {
 function GraficoCurva({ sugestao }: { sugestao: SugestaoTau }) {
     const tau = sugestao.confiavel ? sugestao.tauSugeridoMin : null;
     const erroSugerido = tau === null ? null : erroNoTau(sugestao.curva, tau);
+    const unidade = sugestao.unidade?.trim();
+    const comUnidade = (valor: number) => formatarValor(valor) + (unidade ? ` ${unidade}` : "");
+    const rotuloErro = unidade ? `erro médio (${unidade})` : "erro médio";
 
     return (
         <Box sx={{ maxWidth: 480 }}>
             <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
-                Erro da conta × τ
+                Erro médio da previsão × τ
             </Typography>
             <Box sx={{ height: 170 }}>
                 <ResponsiveContainer width="100%" height="100%">
@@ -95,13 +99,22 @@ function GraficoCurva({ sugestao }: { sugestao: SugestaoTau }) {
                         <YAxis
                             stroke={COR.textoApagado}
                             tick={{ fontSize: 12 }}
-                            width={44}
+                            width={56}
                             tickFormatter={(valor: number) => formatarValor(valor)}
+                            label={{
+                                value: rotuloErro,
+                                angle: -90,
+                                position: "insideLeft",
+                                offset: 8,
+                                fontSize: 12,
+                                fill: "#9CA3AF",
+                                style: { textAnchor: "middle" },
+                            }}
                         />
                         <Tooltip
                             contentStyle={{ backgroundColor: "#111827", border: `1px solid ${COR.borda}`, color: "#E5E7EB" }}
                             labelFormatter={(valor) => `τ ${formatarValor(Number(valor))} min`}
-                            formatter={(valor) => [formatarValor(Number(valor)), "erro"]}
+                            formatter={(valor) => [comUnidade(Number(valor)), "erro médio"]}
                         />
                         <Line
                             type="monotone"
@@ -137,7 +150,7 @@ function GraficoCurva({ sugestao }: { sugestao: SugestaoTau }) {
     );
 }
 
-// "Sugerir τ": a IAApi calcula o erro da conta para vários τ no período da prévia e sugere o de menor erro.
+// "Sugerir τ": a IAApi calcula o erro médio da previsão para vários τ no período da prévia e sugere o de menor erro.
 // Só preenche o campo com "Usar este τ"; nada é gravado (a relação só muda ao aplicar, como sempre).
 function SugerirTau({ clienteId, prevista, entradas, condicao, periodo, desabilitado, aoUsar }: SugerirTauProps) {
     const [consulta, setConsulta] = useState<Consulta | null>(null);
@@ -152,17 +165,21 @@ function SugerirTau({ clienteId, prevista, entradas, condicao, periodo, desabili
         setConsulta({ chave, estado: "lendo" });
         setUsado(null);
         try {
-            const sugestao = await sugerirTau(clienteId, {
-                prevista: prevista.trim(),
+            const resultado = await sugerirTau(clienteId, {
+                tagPrevista: prevista.trim(),
                 entradas,
                 condicao: condicaoParaApi(condicao),
                 inicio: `${periodo.inicio}:00`,
                 fim: `${periodo.fim}:00`,
             });
-            setConsulta({ chave, estado: "pronta", sugestao });
+            setConsulta(
+                resultado.tipo === "lida"
+                    ? { chave, estado: "pronta", sugestao: resultado.sugestao }
+                    : { chave, estado: "erro", mensagem: resultado.erro, recusado: true }
+            );
         } catch (error) {
             console.error("Erro ao sugerir o τ:", error);
-            setConsulta({ chave, estado: "erro", mensagem: mensagemDeErro(error) });
+            setConsulta({ chave, estado: "erro", mensagem: mensagemDeErro(error), recusado: false });
         }
     }
 
@@ -192,7 +209,7 @@ function SugerirTau({ clienteId, prevista, entradas, condicao, periodo, desabili
 
             {atual?.estado === "erro" && (
                 <Alert variant="outlined" severity="error" sx={{ color: "text.primary" }}>
-                    Não foi possível sugerir o τ: {atual.mensagem}
+                    {atual.recusado ? atual.mensagem : `Não foi possível sugerir o τ: ${atual.mensagem}`}
                 </Alert>
             )}
 
