@@ -31,6 +31,8 @@ interface ListaRelacoesProps {
     aoSelecionar: (relacao: RelacaoTagResumo) => void;
     aoRecalibrar: (relacao: RelacaoTagResumo) => void;
     aoDuplicar: (relacao: RelacaoTagResumo) => void;
+    // Selo "ao vivo" da relação, embaixo do nome (sem status: nada).
+    seloDe?: (relacao: RelacaoTagResumo) => ReactNode;
 }
 
 // Janela estreita (notebook ou projetor, ~1280 px): colunas mais justas, para a tabela caber sem rolar.
@@ -94,6 +96,7 @@ function ListaRelacoes({
     aoSelecionar,
     aoRecalibrar,
     aoDuplicar,
+    seloDe,
 }: ListaRelacoesProps) {
     return (
         <Box sx={{ overflowX: "auto" }}>
@@ -122,6 +125,7 @@ function ListaRelacoes({
                         >
                             <TableCell sx={{ minWidth: 150, [JANELA_ESTREITA]: { minWidth: 110 } }}>
                                 <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{relacao.nome}</Typography>
+                                {seloDe && <Box sx={{ mt: 0.5 }}>{seloDe(relacao)}</Box>}
                             </TableCell>
                             <TableCell sx={{ minWidth: 150, [JANELA_ESTREITA]: { minWidth: 110 } }}>
                                 <NomeTag tag={relacao.tagPrevista} />

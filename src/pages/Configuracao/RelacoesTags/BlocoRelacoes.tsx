@@ -2,13 +2,22 @@ import { Alert, Box, Button, CircularProgress, Tooltip, Typography } from "@mui/
 
 import AddIcon from "@mui/icons-material/AddOutlined";
 
-import type { RelacaoTagResumo, TagEstadoCadastrada } from "../../../services/relacoesTags";
+import NomeTag from "../../../components/NomeTag/NomeTag";
+import type { RelacaoTagResumo, StatusRelacoes, TagEstadoCadastrada } from "../../../services/relacoesTags";
 import Ajuda from "../TreinoPerfil/Ajuda";
 import { COR, RAIO } from "../TreinoPerfil/estilo";
 import ListaRelacoes from "./ListaRelacoes";
+import SeloAoVivo from "./SeloAoVivo";
+import { situacaoAoVivo } from "./statusAoVivo";
 import { AJUDA } from "./textosAjuda";
 
 const TEXTO_OCUPADO = "Aguarde a ação em andamento terminar.";
+
+// Situação ao vivo lida da IAApi e quando foi lida (base dos "últimos 5 min").
+export interface AoVivo {
+    status: StatusRelacoes;
+    lidoEm: number;
+}
 
 interface BlocoRelacoesProps {
     clienteId: string;
@@ -22,6 +31,9 @@ interface BlocoRelacoesProps {
     aoSelecionar: (relacao: RelacaoTagResumo) => void;
     aoRecalibrar: (relacao: RelacaoTagResumo) => void;
     aoDuplicar: (relacao: RelacaoTagResumo) => void;
+    // null = ainda lendo ou indisponível (sem selos).
+    aoVivo: AoVivo | null;
+    erroAoVivo: string | null;
 }
 
 // Bloco "Relações cadastradas": botão Nova relação e a lista (lendo, erro, vazia ou com linhas).
@@ -36,7 +48,14 @@ function BlocoRelacoes({
     aoSelecionar,
     aoRecalibrar,
     aoDuplicar,
+    aoVivo,
+    erroAoVivo,
 }: BlocoRelacoesProps) {
+    const itens = aoVivo?.status.itens ?? [];
+    const selo = (item: (typeof itens)[number] | undefined) =>
+        aoVivo ? <SeloAoVivo situacao={situacaoAoVivo(item, aoVivo.status.desde, aoVivo.lidoEm)} /> : null;
+    const balancos = itens.filter((item) => item.tipo === "balanco");
+
     return (
         <Box
             component="section"
@@ -94,7 +113,31 @@ function BlocoRelacoes({
                     aoSelecionar={(relacao) => !ocupado && aoSelecionar(relacao)}
                     aoRecalibrar={aoRecalibrar}
                     aoDuplicar={aoDuplicar}
+                    seloDe={
+                        aoVivo
+                            ? (relacao) =>
+                                  selo(itens.find((item) => item.tipo === "relacao" && item.relacaoId === relacao.id))
+                            : undefined
+                    }
                 />
+            )}
+
+            {balancos.length > 0 && (
+                <Box sx={{ mt: 2, pt: 1.5, borderTop: `1px solid ${COR.borda}` }}>
+                    <Typography sx={{ fontWeight: 600, mb: 1 }}>Balanço de massa</Typography>
+                    {balancos.map((item) => (
+                        <Box key={item.tagPrevista} sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", mb: 0.5 }}>
+                            <NomeTag tag={item.tagPrevista} />
+                            {selo(item)}
+                        </Box>
+                    ))}
+                </Box>
+            )}
+
+            {erroAoVivo && (
+                <Typography variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>
+                    Situação ao vivo indisponível: {erroAoVivo}
+                </Typography>
             )}
         </Box>
     );

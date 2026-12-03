@@ -285,6 +285,35 @@ const fakeSugerirTau: CarregarFake = sugerirTauModoFake
     ? async () => (await import("./sugerirTau.fake")).responderFake
     : null;
 
+// Situação ao vivo (contrato PROPOSTO; a IAApi ainda não tem a rota): GET relacoes-tags/{clienteId}/status.
+// Contadores em memória na IAApi, desde que ela ligou (zeram ao reiniciar). Datas em horário local, sem fuso.
+export interface ItemStatusRelacao {
+    tipo: "relacao" | "balanco";
+    // null no balanço.
+    relacaoId: number | null;
+    tagPrevista: string;
+    avaliadas: number;
+    naoAvaliaveis: number;
+    ultimaAvaliacao: string | null;
+    ultimoResultado: "avaliada" | "nao_avaliavel" | null;
+    // Só quando não avaliável: código e texto pronto para mostrar.
+    ultimoMotivo: string | null;
+    ultimoDetalhe: string | null;
+}
+
+export interface StatusRelacoes {
+    // Quando a IAApi ligou.
+    desde: string;
+    itens: ItemStatusRelacao[];
+}
+
+// VITE_STATUS_RELACOES_FAKE=1: o status é montado no navegador (statusRelacoes.fake.ts), sem chamar a API.
+export const statusRelacoesModoFake = import.meta.env.VITE_STATUS_RELACOES_FAKE === "1";
+
+const fakeStatusRelacoes: CarregarFake = statusRelacoesModoFake
+    ? async () => (await import("./statusRelacoes.fake")).responderFake
+    : null;
+
 // VITE_PERMITIR_GRAVAR_RELACAO=1: libera aplicar, voltar, ativar e desativar, que mudam a detecção.
 export const gravarRelacaoPermitido = import.meta.env.VITE_PERMITIR_GRAVAR_RELACAO === "1";
 
@@ -309,6 +338,19 @@ function mensagemDe(resposta: Resposta<unknown>): string {
 function erroDaResposta(resposta: Resposta<unknown>): Error {
     const corpo = resposta.data as { erro?: string } | null;
     return new Error(corpo?.erro || `A API respondeu ${resposta.status}.`);
+}
+
+// GET relacoes-tags/{clienteId}/status. Só leitura.
+export async function lerStatusRelacoes(clienteId: string): Promise<StatusRelacoes> {
+    const resposta = await requisitar<StatusRelacoes>(
+        clienteId,
+        "get",
+        caminho(clienteId, "status"),
+        undefined,
+        fakeStatusRelacoes
+    );
+    if (resposta.status === 200 && Array.isArray(resposta.data?.itens)) return resposta.data;
+    throw erroDaResposta(resposta);
 }
 
 // POST relacoes-tags/{clienteId}/sugerir-tau. inicio e fim em horário local, sem fuso.

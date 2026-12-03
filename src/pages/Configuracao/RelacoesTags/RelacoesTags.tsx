@@ -18,6 +18,7 @@ import {
     gravarRelacaoPermitido,
     listarRelacoes,
     listarTagsEstado,
+    lerStatusRelacoes,
     mudarAtivacaoRelacao,
     relacoesTagsModoFake,
     restaurarRelacaoAnterior,
@@ -31,6 +32,7 @@ import type { Periodo } from "../TreinoPerfil/formatar";
 import { periodoValidadoConfigurado, ultimas24Horas } from "../TreinoPerfil/formatar";
 import type { ResultadoAplicar } from "../TreinoPerfil/PassoAplicar";
 import type { ResultadoVoltar } from "../TreinoPerfil/VoltarAnterior";
+import type { AoVivo } from "./BlocoRelacoes";
 import BlocoRelacoes from "./BlocoRelacoes";
 import { lerPares, tagsDasEntradas } from "./formatarRelacao";
 import PassosRelacao from "./PassosRelacao";
@@ -44,6 +46,9 @@ import type { ItemCondicao } from "./validarRelacao";
 import { condicaoParaApi, problemasDoPasso1, problemasDoPasso2, sugerirNome } from "./validarRelacao";
 
 const LARGURA_COLUNA = 1100;
+
+// De quanto em quanto tempo a situação ao vivo das relações é lida de novo.
+const SEGUNDOS_AO_VIVO = 60;
 
 // Relação escolhida lida da API (com o carimbo), marcada com o id e a versão da leitura.
 interface ConsultaLida {
@@ -85,6 +90,10 @@ function RelacoesTags() {
     const [tagsMonitoradas, setTagsMonitoradas] = useState<string[]>([]);
 
     const [tagsEstado, setTagsEstado] = useState<TagEstadoCadastrada[] | null>(null);
+
+    // Situação ao vivo de cada relação (GET relacoes-tags/{cliente}/status), lida de novo a cada 60 s.
+    const [aoVivo, setAoVivo] = useState<AoVivo | null>(null);
+    const [erroAoVivo, setErroAoVivo] = useState<string | null>(null);
     const [erroTagsEstado, setErroTagsEstado] = useState<string | null>(null);
 
     const [modo, setModo] = useState<Modo | null>(tagSugerida ? { tipo: "nova" } : null);
@@ -149,6 +158,32 @@ function RelacoesTags() {
         return () => {
             ativo = false;
         };
+    }, [clienteId, versaoLista]);
+
+    useEffect(() => {
+        let ativo = true;
+
+        function ler() {
+            lerStatusRelacoes(clienteId)
+                .then((status) => {
+                    if (!ativo) return;
+                    setAoVivo({ status, lidoEm: Date.now() });
+                    setErroAoVivo(null);
+                })
+                .catch((error) => {
+                    console.error("Erro ao ler a situação ao vivo das relações:", error);
+                    if (ativo) setErroAoVivo(mensagemDeErro(error));
+                });
+        }
+
+        ler();
+        const id = window.setInterval(ler, SEGUNDOS_AO_VIVO * 1000);
+
+        return () => {
+            ativo = false;
+            window.clearInterval(id);
+        };
+        // versaoLista: depois de gravar, lê de novo junto com a lista.
     }, [clienteId, versaoLista]);
 
     useEffect(() => {
@@ -525,6 +560,8 @@ function RelacoesTags() {
                 aoSelecionar={(relacao) => selecionar(relacao.id)}
                 aoRecalibrar={(relacao) => abrir({ tipo: "recalibrar", relacao })}
                 aoDuplicar={(relacao) => abrir({ tipo: "duplicar", relacao })}
+                aoVivo={aoVivo}
+                erroAoVivo={erroAoVivo}
             />
 
             {selecionada !== null && (
