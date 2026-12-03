@@ -18,6 +18,7 @@ import PrecisionManufacturingIcon from "@mui/icons-material/PrecisionManufacturi
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
 import WarningIcon from "@mui/icons-material/Warning";
+import CompareArrowsIcon from "@mui/icons-material/CompareArrows";
 import SettingsIcon from "@mui/icons-material/Settings";
 import CategoryIcon from "@mui/icons-material/Category";
 
@@ -41,6 +42,7 @@ const menuIndustrial = [
 
 const menuIA = [
     { label: "Anomalias", icon: <WarningIcon />, path: "/anomalias" },
+    { label: "IA × Alarmes do CLP", icon: <CompareArrowsIcon />, path: "/comparacao-clp" },
    { label: "Dashboard da IA", icon: <PsychologyIcon />, path: "/conhecimento-ia" },
     { label: "Biblioteca da IA", icon: <AutoStoriesIcon />, path: "/biblioteca-conhecimento" }
 ];

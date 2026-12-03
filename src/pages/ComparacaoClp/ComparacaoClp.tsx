@@ -1,0 +1,361 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
+import {
+    Alert,
+    Box,
+    Chip,
+    CircularProgress,
+    Link,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableRow,
+    Typography,
+} from "@mui/material";
+
+import CompareArrowsIcon from "@mui/icons-material/CompareArrows";
+
+import NomeTag from "../../components/NomeTag/NomeTag";
+import SectionTitle from "../../components/SectionTitle/SectionTitle";
+import { useCliente } from "../../contexts/ClienteContext";
+import type { ComparacaoClp as Comparacao, EventoComparacao } from "../../services/comparacaoClp";
+import { comparacaoClpModoFake, lerComparacaoClp } from "../../services/comparacaoClp";
+import { mensagemDeErro } from "../../services/treinoPerfil";
+import { enderecoDoAviso } from "../../utils/episodiosAnomalia";
+import type { Periodo } from "../Configuracao/TreinoPerfil/formatar";
+import { duracaoEmHoras, formatarDataHora, periodoValidadoConfigurado, ultimas24Horas } from "../Configuracao/TreinoPerfil/formatar";
+import SeletorPeriodo from "../Configuracao/TreinoPerfil/SeletorPeriodo";
+
+// Trava do período: até 7 dias, como nas outras telas que leem histórico.
+const DIAS_MAXIMOS = 7;
+
+// Só no modo de dados falsos: o caso do teste de 02/12 (comparacaoClp.fake.ts).
+const CASO_EXEMPLO: Periodo = { inicio: "2026-12-02T16:00", fim: "2026-12-02T18:00" };
+
+const TEXTO_SO_IA = "Pode ser previsão ou alarme falso; abra o diagnóstico.";
+
+const COR_ORIGEM = { IA: "#60A5FA", CLP: "#F59E0B" } as const;
+
+interface Resposta {
+    pedido: Periodo;
+    resultado: Comparacao | null;
+    erro: string | null;
+}
+
+// O que impede a consulta; null = pode consultar.
+function problemaDoPeriodo(periodo: Periodo): string | null {
+    const horas = duracaoEmHoras(periodo);
+    if (horas === null) return "Preencha o início e o fim.";
+    if (horas <= 0) return "O fim deve ser depois do início.";
+    if (horas > DIAS_MAXIMOS * 24) return `O período pode ter no máximo ${DIAS_MAXIMOS} dias.`;
+    if (new Date(periodo.fim).getTime() > Date.now() + 60_000) return "O fim não pode estar no futuro.";
+    return null;
+}
+
+// Nome completo para o link do diagnóstico (a lista de Anomalias compara o nome inteiro).
+function tagCompleta(tag: string, clienteId: string): string {
+    return tag.includes(".") ? tag : `${clienteId}.${tag}`;
+}
+
+// Minutos que a IA veio antes do CLP no par (positivo = IA antes); null sem par.
+// Lido da linha do CLP: no exemplo do contrato, a linha da IA traz o mesmo número com o sinal trocado.
+function minutosIaAntes(evento: EventoComparacao, porId: Map<string, EventoComparacao>): number | null {
+    if (!evento.parId) return null;
+    const clp = evento.origem === "CLP" ? evento : porId.get(evento.parId);
+    return clp && clp.origem === "CLP" ? clp.diferencaMin : null;
+}
+
+function textoDiferenca(evento: EventoComparacao, minutos: number | null): string {
+    if (!evento.parId) return evento.origem === "IA" ? "só a IA viu" : "só o CLP viu";
+    if (minutos === null) return "—";
+    if (minutos === 0) return "ao mesmo tempo";
+    const quantos = `${Math.abs(minutos).toLocaleString("pt-BR")} min`;
+    return minutos > 0 ? `IA ${quantos} antes` : `CLP ${quantos} antes`;
+}
+
+function hora(texto: string): string {
+    const data = new Date(texto);
+    return Number.isNaN(data.getTime())
+        ? texto
+        : data.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+function Cartao({ titulo, valor, destaque, nota }: { titulo: string; valor: number; destaque?: boolean; nota?: string }) {
+    return (
+        <Box
+            sx={{
+                p: 2,
+                borderRadius: 2,
+                backgroundColor: "#1F2937",
+                border: "1px solid",
+                borderColor: destaque ? COR_ORIGEM.IA : "#374151",
+            }}
+        >
+            <Typography sx={{ color: destaque ? COR_ORIGEM.IA : "#9CA3AF", fontSize: 13, fontWeight: destaque ? 600 : 400 }}>
+                {titulo}
+            </Typography>
+            <Typography sx={{ fontWeight: 800, fontSize: destaque ? 32 : 24, mt: 0.5 }}>
+                {valor.toLocaleString("pt-BR")}
+            </Typography>
+            {nota && (
+                <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
+                    {nota}
+                </Typography>
+            )}
+        </Box>
+    );
+}
+
+function Origem({ origem }: { origem: EventoComparacao["origem"] }) {
+    return (
+        <Chip
+            size="small"
+            label={origem}
+            variant="outlined"
+            sx={{ color: COR_ORIGEM[origem], borderColor: COR_ORIGEM[origem], fontWeight: 700 }}
+        />
+    );
+}
+
+function TagsDoEvento({ evento }: { evento: EventoComparacao }) {
+    const tags = evento.origem === "IA" ? [evento.tag] : evento.tags;
+    if (tags.length === 0) return <>—</>;
+    return (
+        <Box sx={{ display: "flex", flexDirection: "column" }}>
+            {tags.map((tag) => (
+                <span key={tag}>
+                    <NomeTag tag={tag} />
+                </span>
+            ))}
+        </Box>
+    );
+}
+
+function descricaoDoEvento(evento: EventoComparacao): string {
+    return evento.origem === "CLP" ? `Código ${evento.codigo} · ${evento.descricao}` : evento.descricao;
+}
+
+function textoDoPar(par: EventoComparacao | undefined): string {
+    if (!par) return "—";
+    return par.origem === "CLP" ? `CLP código ${par.codigo} · ${hora(par.inicio)}` : `IA · ${hora(par.inicio)}`;
+}
+
+// Anomalias → IA × Alarmes do CLP. Só leitura: o que a IA viu e o que o CLP alarmou no mesmo período, em pares.
+// Contrato proposto (services/comparacaoClp.ts); com VITE_COMPARACAO_CLP_FAKE=1, dados falsos do teste de 02/12.
+function ComparacaoClp() {
+    const { clienteId } = useCliente();
+    const periodoValidado = useMemo(() => periodoValidadoConfigurado(), []);
+
+    // O da tela (campos) e o da consulta pedida; abre já consultando as últimas 24 horas.
+    const [periodo, setPeriodo] = useState<Periodo>(() => ultimas24Horas());
+    const [pedido, setPedido] = useState<Periodo>(periodo);
+    const [resposta, setResposta] = useState<Resposta | null>(null);
+
+    const problema = problemaDoPeriodo(periodo);
+    // Vazio e fim antes do início o seletor já mostra; aqui só o resto da trava.
+    const horas = duracaoEmHoras(periodo);
+    const mostrarProblema = problema !== null && horas !== null && horas > 0;
+
+    useEffect(() => {
+        let ativo = true;
+
+        lerComparacaoClp(clienteId, `${pedido.inicio}:00`, `${pedido.fim}:00`)
+            .then((resultado) => {
+                if (ativo) setResposta({ pedido, resultado, erro: null });
+            })
+            .catch((error) => {
+                console.error("Erro ao ler a comparação com o CLP:", error);
+                if (ativo) setResposta({ pedido, resultado: null, erro: mensagemDeErro(error) });
+            });
+
+        return () => {
+            ativo = false;
+        };
+    }, [clienteId, pedido]);
+
+    // Enquanto a nova consulta não volta, a anterior continua na tela.
+    const carregando = resposta?.pedido !== pedido;
+    const resultado = resposta?.resultado ?? null;
+    const erro = carregando ? null : (resposta?.erro ?? null);
+    // O período da consulta que está na tela (o dos campos pode já ter mudado).
+    const consultado = resposta?.pedido ?? null;
+
+    const eventos = useMemo(
+        () =>
+            [...(resultado?.eventos ?? [])].sort(
+                (a, b) => new Date(a.inicio).getTime() - new Date(b.inicio).getTime() || a.origem.localeCompare(b.origem)
+            ),
+        [resultado]
+    );
+    const porId = useMemo(() => new Map(eventos.map((evento) => [evento.id, evento])), [eventos]);
+    const resumo = resultado?.resumo;
+
+    return (
+        <Box sx={{ color: "text.primary", maxWidth: 1100 }}>
+            <SectionTitle
+                titulo="IA × Alarmes do CLP"
+                subtitulo={`Cliente ${clienteId}. O que a IA viu e o que o CLP alarmou no mesmo período, lado a lado.`}
+                icon={<CompareArrowsIcon />}
+            />
+
+            {comparacaoClpModoFake && (
+                <Alert variant="outlined" severity="warning" sx={{ mb: 2, color: "text.primary" }}>
+                    Modo de dados falsos: nada vai para a API. Os eventos são os do teste de 02/12 (use o atalho
+                    "Caso de 02/12").
+                </Alert>
+            )}
+
+            <Box sx={{ mb: 3 }}>
+                <SeletorPeriodo
+                    periodo={periodo}
+                    periodoValidado={periodoValidado}
+                    simulando={carregando}
+                    aoMudar={setPeriodo}
+                    aoSimular={() => setPedido({ ...periodo })}
+                    textoBotao="Comparar"
+                    textoProcessando="Comparando…"
+                    botaoDesabilitado={problema !== null}
+                    legenda={null}
+                    atalho={comparacaoClpModoFake ? { rotulo: "Caso de 02/12", periodo: CASO_EXEMPLO } : null}
+                />
+                {mostrarProblema && (
+                    <Typography variant="body2" sx={{ color: "error.main", mt: 1 }}>
+                        {problema}
+                    </Typography>
+                )}
+            </Box>
+
+            {erro && (
+                <Alert variant="outlined" severity="error" sx={{ mb: 2, color: "text.primary" }}>
+                    Não foi possível ler a comparação: {erro}
+                </Alert>
+            )}
+
+            {carregando && !resultado && (
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1, color: "text.secondary" }}>
+                    <CircularProgress size={18} color="inherit" /> Lendo…
+                </Box>
+            )}
+
+            {resumo && consultado && !resumo.configurado && (
+                <Alert variant="outlined" severity="info" sx={{ color: "text.primary" }}>
+                    Este cliente ainda não tem as tags de alarme do CLP no arquivo técnico, então não há alarmes para
+                    comparar com a IA. Isso se configura na{" "}
+                    <Link component={RouterLink} to="/configuracao/configuracao-tecnica">
+                        Configuração técnica
+                    </Link>
+                    .
+                </Alert>
+            )}
+
+            {resumo && consultado && resumo.configurado && (
+                <>
+                    <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>
+                        De {formatarDataHora(consultado.inicio)} até {formatarDataHora(consultado.fim)}.
+                    </Typography>
+
+                    <Box
+                        sx={{
+                            display: "grid",
+                            gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" },
+                            gap: 2,
+                            mb: 2,
+                        }}
+                    >
+                        <Cartao titulo="IA viu antes do CLP" valor={resumo.iaAntes} destaque />
+                        <Cartao titulo="Só a IA viu" valor={resumo.soIa} destaque nota={TEXTO_SO_IA} />
+                    </Box>
+
+                    <Box
+                        sx={{
+                            display: "grid",
+                            gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, 1fr)" },
+                            gap: 2,
+                            mb: 3,
+                        }}
+                    >
+                        <Cartao titulo="Anomalias da IA" valor={resumo.anomaliasIa} />
+                        <Cartao titulo="Alarmes do CLP" valor={resumo.alarmesClp} />
+                        <Cartao titulo="CLP alarmou antes da IA" valor={resumo.clpAntes} />
+                        <Cartao titulo="Só o CLP viu" valor={resumo.soClp} />
+                    </Box>
+
+                    {eventos.length === 0 ? (
+                        <Typography color="text.secondary">Nenhuma anomalia nem alarme do CLP no período.</Typography>
+                    ) : (
+                        <Box sx={{ overflowX: "auto" }}>
+                            <Table size="small">
+                                <TableHead>
+                                    <TableRow>
+                                        {["Hora", "Origem", "Tag", "Descrição", "Par", "IA antes do CLP"].map((titulo) => (
+                                            <TableCell key={titulo} sx={{ color: "text.secondary", fontWeight: 500 }}>
+                                                {titulo}
+                                            </TableCell>
+                                        ))}
+                                    </TableRow>
+                                </TableHead>
+                                <TableBody>
+                                    {eventos.map((evento) => {
+                                        const minutos = minutosIaAntes(evento, porId);
+                                        const soIa = evento.origem === "IA" && !evento.parId;
+
+                                        return (
+                                            <TableRow key={evento.id} sx={{ verticalAlign: "top" }}>
+                                                <TableCell sx={{ whiteSpace: "nowrap" }}>{hora(evento.inicio)}</TableCell>
+                                                <TableCell>
+                                                    <Origem origem={evento.origem} />
+                                                </TableCell>
+                                                <TableCell>
+                                                    <TagsDoEvento evento={evento} />
+                                                </TableCell>
+                                                <TableCell sx={{ minWidth: 200 }}>
+                                                    {descricaoDoEvento(evento)}
+                                                    {evento.origem === "IA" && (
+                                                        <Link
+                                                            component={RouterLink}
+                                                            to={enderecoDoAviso(
+                                                                tagCompleta(evento.tag, clienteId),
+                                                                evento.inicio,
+                                                                evento.anomaliaId
+                                                            )}
+                                                            variant="body2"
+                                                            sx={{ display: "block", mt: 0.5 }}
+                                                        >
+                                                            abrir o diagnóstico
+                                                        </Link>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>
+                                                    {textoDoPar(evento.parId ? porId.get(evento.parId) : undefined)}
+                                                </TableCell>
+                                                <TableCell sx={{ minWidth: 140 }}>
+                                                    <Typography
+                                                        variant="body2"
+                                                        sx={{
+                                                            fontWeight: minutos !== null && minutos > 0 ? 700 : 400,
+                                                            color: minutos !== null && minutos > 0 ? COR_ORIGEM.IA : "inherit",
+                                                        }}
+                                                    >
+                                                        {textoDiferenca(evento, minutos)}
+                                                    </Typography>
+                                                    {soIa && (
+                                                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                                                            {TEXTO_SO_IA}
+                                                        </Typography>
+                                                    )}
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    })}
+                                </TableBody>
+                            </Table>
+                        </Box>
+                    )}
+                </>
+            )}
+        </Box>
+    );
+}
+
+export default ComparacaoClp;

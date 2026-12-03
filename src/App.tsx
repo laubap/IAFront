@@ -7,6 +7,7 @@ import DashboardEquipamento from "./pages/Equipamentos/DashboardEquipamento";
 import DashboardProcesso from "./pages/Processos/DashboardProcesso";
 import Processos from "./pages/Processos/Processos";
 import Anomalias from "./pages/Anomalias/Anomalias";
+import ComparacaoClp from "./pages/ComparacaoClp/ComparacaoClp";
 import Tags from "./pages/Tags/Tags";
 import CadastrarTag from "./pages/Tags/CadastrarTag";
 import CadastrarProcesso from "./pages/Processos/CadastrarProcesso";
@@ -31,6 +32,7 @@ function App() {
                 <Route path="processos" element={<Processos />} />
                 <Route path="processos/:id" element={<DashboardProcesso />} />
                 <Route path="anomalias" element={<Anomalias />} />
+                <Route path="comparacao-clp" element={<ComparacaoClp />} />
                 <Route path="tags" element={<Tags />} />
                 <Route path="tags/cadastrar" element={<CadastrarTag />} />
                 <Route path="processos/cadastrar" element={<CadastrarProcesso />} />

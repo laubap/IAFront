@@ -14,6 +14,9 @@ interface SeletorPeriodoProps {
     // Opcionais (treino em lote): texto durante a prévia e botão desabilitado (ex.: nenhuma tag escolhida).
     textoProcessando?: string;
     botaoDesabilitado?: boolean;
+    // Opcionais (IA × Alarmes do CLP): legenda embaixo do botão (null = nenhuma) e um atalho a mais.
+    legenda?: string | null;
+    atalho?: { rotulo: string; periodo: Periodo } | null;
 }
 
 // Início e fim em horário local (datetime-local), com atalhos. Recorte [início, fim).
@@ -26,6 +29,8 @@ function SeletorPeriodo({
     textoBotao = "Ver prévia",
     textoProcessando = "Preparando a prévia…",
     botaoDesabilitado = false,
+    legenda = "A prévia não muda nada na detecção.",
+    atalho = null,
 }: SeletorPeriodoProps) {
     const preenchido = campoValido(periodo.inicio) && campoValido(periodo.fim);
     const horas = duracaoEmHoras(periodo);
@@ -41,6 +46,12 @@ function SeletorPeriodo({
                 {periodoValidado && (
                     <Button size="small" variant="outlined" disabled={simulando} onClick={() => aoMudar(periodoValidado)}>
                         Período validado
+                    </Button>
+                )}
+
+                {atalho && (
+                    <Button size="small" variant="outlined" disabled={simulando} onClick={() => aoMudar(atalho.periodo)}>
+                        {atalho.rotulo}
                     </Button>
                 )}
             </Box>
@@ -84,9 +95,11 @@ function SeletorPeriodo({
                 {simulando ? textoProcessando : textoBotao}
             </Button>
 
-            <Typography variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>
-                A prévia não muda nada na detecção.
-            </Typography>
+            {legenda && (
+                <Typography variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>
+                    {legenda}
+                </Typography>
+            )}
         </Box>
     );
 }

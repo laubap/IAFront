@@ -7,6 +7,7 @@ const nomes: Record<string, string> = {
     processos: "Processos",
     tags: "Tags",
     anomalias: "Anomalias",
+    "comparacao-clp": "IA × Alarmes do CLP",
     configuracoes: "Configurações",
     configuracao: "Configuração",
     "treino-perfil": "Treino do perfil",
