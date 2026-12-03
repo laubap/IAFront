@@ -40,7 +40,9 @@ const COR_ORIGEM = { IA: "#60A5FA", CLP: "#F59E0B" } as const;
 interface Resposta {
     pedido: Periodo;
     resultado: Comparacao | null;
+    // Texto do 400 (período recusado pela API) ou da falha de leitura.
     erro: string | null;
+    periodoRecusado: boolean;
 }
 
 // O que impede a consulta; null = pode consultar.
@@ -53,20 +55,9 @@ function problemaDoPeriodo(periodo: Periodo): string | null {
     return null;
 }
 
-// Nome completo para o link do diagnóstico (a lista de Anomalias compara o nome inteiro).
-function tagCompleta(tag: string, clienteId: string): string {
-    return tag.includes(".") ? tag : `${clienteId}.${tag}`;
-}
-
-// Minutos que a IA veio antes do CLP no par (positivo = IA antes); null sem par.
-// Lido da linha do CLP: no exemplo do contrato, a linha da IA traz o mesmo número com o sinal trocado.
-function minutosIaAntes(evento: EventoComparacao, porId: Map<string, EventoComparacao>): number | null {
-    if (!evento.parId) return null;
-    const clp = evento.origem === "CLP" ? evento : porId.get(evento.parId);
-    return clp && clp.origem === "CLP" ? clp.diferencaMin : null;
-}
-
-function textoDiferenca(evento: EventoComparacao, minutos: number | null): string {
+// diferencaMin: o mesmo número nas duas linhas do par (positivo = IA antes, negativo = CLP antes, 0 = juntos).
+function textoDiferenca(evento: EventoComparacao): string {
+    const minutos = evento.diferencaMin;
     if (!evento.parId) return evento.origem === "IA" ? "só a IA viu" : "só o CLP viu";
     if (minutos === null) return "—";
     if (minutos === 0) return "ao mesmo tempo";
@@ -141,7 +132,7 @@ function textoDoPar(par: EventoComparacao | undefined): string {
     return par.origem === "CLP" ? `CLP código ${par.codigo} · ${hora(par.inicio)}` : `IA · ${hora(par.inicio)}`;
 }
 
-// Anomalias → IA × Alarmes do CLP. Só leitura: o que a IA viu e o que o CLP alarmou no mesmo período, em pares.
+// Menu IA → IA × Alarmes do CLP. Só leitura: o que a IA viu e o que o CLP alarmou no mesmo período, em pares.
 // Contrato proposto (services/comparacaoClp.ts); com VITE_COMPARACAO_CLP_FAKE=1, dados falsos do teste de 02/12.
 function ComparacaoClp() {
     const { clienteId } = useCliente();
@@ -161,12 +152,17 @@ function ComparacaoClp() {
         let ativo = true;
 
         lerComparacaoClp(clienteId, `${pedido.inicio}:00`, `${pedido.fim}:00`)
-            .then((resultado) => {
-                if (ativo) setResposta({ pedido, resultado, erro: null });
+            .then((lido) => {
+                if (!ativo) return;
+                setResposta(
+                    lido.tipo === "lido"
+                        ? { pedido, resultado: lido.comparacao, erro: null, periodoRecusado: false }
+                        : { pedido, resultado: null, erro: lido.erro, periodoRecusado: true }
+                );
             })
             .catch((error) => {
                 console.error("Erro ao ler a comparação com o CLP:", error);
-                if (ativo) setResposta({ pedido, resultado: null, erro: mensagemDeErro(error) });
+                if (ativo) setResposta({ pedido, resultado: null, erro: mensagemDeErro(error), periodoRecusado: false });
             });
 
         return () => {
@@ -178,6 +174,7 @@ function ComparacaoClp() {
     const carregando = resposta?.pedido !== pedido;
     const resultado = resposta?.resultado ?? null;
     const erro = carregando ? null : (resposta?.erro ?? null);
+    const periodoRecusado = resposta?.periodoRecusado ?? false;
     // O período da consulta que está na tela (o dos campos pode já ter mudado).
     const consultado = resposta?.pedido ?? null;
 
@@ -228,7 +225,7 @@ function ComparacaoClp() {
 
             {erro && (
                 <Alert variant="outlined" severity="error" sx={{ mb: 2, color: "text.primary" }}>
-                    Não foi possível ler a comparação: {erro}
+                    {periodoRecusado ? erro : `Não foi possível ler a comparação: ${erro}`}
                 </Alert>
             )}
 
@@ -252,32 +249,25 @@ function ComparacaoClp() {
             {resumo && consultado && resumo.configurado && (
                 <>
                     <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>
-                        De {formatarDataHora(consultado.inicio)} até {formatarDataHora(consultado.fim)}.
+                        De {formatarDataHora(consultado.inicio)} até {formatarDataHora(consultado.fim)}:{" "}
+                        {resumo.anomaliasIa.toLocaleString("pt-BR")}{" "}
+                        {resumo.anomaliasIa === 1 ? "anomalia da IA" : "anomalias da IA"} e{" "}
+                        {resumo.alarmesClp.toLocaleString("pt-BR")}{" "}
+                        {resumo.alarmesClp === 1 ? "alarme do CLP" : "alarmes do CLP"}.
                     </Typography>
 
                     <Box
                         sx={{
                             display: "grid",
-                            gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" },
-                            gap: 2,
-                            mb: 2,
-                        }}
-                    >
-                        <Cartao titulo="IA viu antes do CLP" valor={resumo.iaAntes} destaque />
-                        <Cartao titulo="Só a IA viu" valor={resumo.soIa} destaque nota={TEXTO_SO_IA} />
-                    </Box>
-
-                    <Box
-                        sx={{
-                            display: "grid",
-                            gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, 1fr)" },
+                            gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(5, 1fr)" },
                             gap: 2,
                             mb: 3,
                         }}
                     >
-                        <Cartao titulo="Anomalias da IA" valor={resumo.anomaliasIa} />
-                        <Cartao titulo="Alarmes do CLP" valor={resumo.alarmesClp} />
-                        <Cartao titulo="CLP alarmou antes da IA" valor={resumo.clpAntes} />
+                        <Cartao titulo="IA antes do CLP" valor={resumo.iaAntes} destaque />
+                        <Cartao titulo="Ao mesmo tempo" valor={resumo.juntos} />
+                        <Cartao titulo="CLP antes" valor={resumo.clpAntes} />
+                        <Cartao titulo="Só a IA viu" valor={resumo.soIa} destaque nota={TEXTO_SO_IA} />
                         <Cartao titulo="Só o CLP viu" valor={resumo.soClp} />
                     </Box>
 
@@ -297,7 +287,7 @@ function ComparacaoClp() {
                                 </TableHead>
                                 <TableBody>
                                     {eventos.map((evento) => {
-                                        const minutos = minutosIaAntes(evento, porId);
+                                        const minutos = evento.parId ? evento.diferencaMin : null;
                                         const soIa = evento.origem === "IA" && !evento.parId;
 
                                         return (
@@ -315,7 +305,7 @@ function ComparacaoClp() {
                                                         <Link
                                                             component={RouterLink}
                                                             to={enderecoDoAviso(
-                                                                tagCompleta(evento.tag, clienteId),
+                                                                evento.tag,
                                                                 evento.inicio,
                                                                 evento.anomaliaId
                                                             )}
@@ -337,7 +327,7 @@ function ComparacaoClp() {
                                                             color: minutos !== null && minutos > 0 ? COR_ORIGEM.IA : "inherit",
                                                         }}
                                                     >
-                                                        {textoDiferenca(evento, minutos)}
+                                                        {textoDiferenca(evento)}
                                                     </Typography>
                                                     {soIa && (
                                                         <Typography variant="caption" sx={{ color: "text.secondary" }}>

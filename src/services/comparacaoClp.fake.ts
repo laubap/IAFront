@@ -1,23 +1,26 @@
 // Modo de dados falsos da tela IA × Alarmes do CLP (VITE_COMPARACAO_CLP_FAKE=1).
 // Responde no lugar da IAApi, no navegador, com o corpo do contrato proposto. Nenhuma chamada sai daqui.
 //
-// Cenário: o teste de 02/12/2026 (tags sem o prefixo do cliente, como no exemplo do contrato):
+// Cenário: o teste de 02/12/2026 (tags com o nome completo, montado com o cliente da tela: PK2.TAG23):
 //   falha 27  IA na TAG23 às 16:39 e o CLP com o código 18 às 16:39: par, ao mesmo tempo (0 min);
 //   falha 03  IA na TAG23 às 17:11 e o CLP não alarmou: só a IA viu.
 // A tag e a descrição do alarme da falha 27 seguem o exemplo do contrato (código 18, "Falha de sensor", TAG23).
 // Os ids das anomalias são de exemplo; o fim dos eventos não é conhecido (null; a tela não o mostra).
 //   cliente VAZIO  configurado: false (sem tags de alarme do CLP no arquivo técnico), sem eventos.
 // Só entram os eventos que começam dentro de [início, fim); o resumo é contado a partir deles.
+// Período inválido (fim <= início, fim no futuro, mais de 7 dias): 400 { erro }, como a API.
 
 import type { ComparacaoClp, EventoComparacao, ResumoComparacaoClp } from "./comparacaoClp";
 import type { Metodo, Resposta } from "./treinoPerfil";
 
 const ATRASO_MS = 300;
+const DIAS_MAXIMOS = 7;
 
 function esperar(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// Tags com "{cliente}." no lugar do prefixo.
 const EVENTOS: EventoComparacao[] = [
     {
         id: "clp-27",
@@ -26,7 +29,7 @@ const EVENTOS: EventoComparacao[] = [
         fim: null,
         codigo: 18,
         descricao: "Falha de sensor",
-        tags: ["TAG23"],
+        tags: ["{cliente}.TAG23"],
         parId: "ia-27",
         diferencaMin: 0,
     },
@@ -36,7 +39,7 @@ const EVENTOS: EventoComparacao[] = [
         inicio: "2026-12-02T16:39:00",
         fim: null,
         anomaliaId: 127,
-        tag: "TAG23",
+        tag: "{cliente}.TAG23",
         descricao: "Anomalia na TAG23 (falha 27 do teste de 02/12).",
         parId: "clp-27",
         diferencaMin: 0,
@@ -47,7 +50,7 @@ const EVENTOS: EventoComparacao[] = [
         inicio: "2026-12-02T17:11:00",
         fim: null,
         anomaliaId: 103,
-        tag: "TAG23",
+        tag: "{cliente}.TAG23",
         descricao: "Anomalia na TAG23 (falha 03 do teste de 02/12).",
         parId: null,
         diferencaMin: null,
@@ -58,6 +61,7 @@ const VAZIO: ResumoComparacaoClp = {
     alarmesClp: 0,
     anomaliasIa: 0,
     iaAntes: 0,
+    juntos: 0,
     clpAntes: 0,
     soIa: 0,
     soClp: 0,
@@ -67,7 +71,7 @@ const VAZIO: ResumoComparacaoClp = {
 function resumoDe(eventos: EventoComparacao[]): ResumoComparacaoClp {
     const ia = eventos.filter((evento) => evento.origem === "IA");
     const clp = eventos.filter((evento) => evento.origem === "CLP");
-    // Pares contados pelo lado do CLP (lá o positivo é "IA antes", como no exemplo do contrato).
+    // Cada par uma vez (pelo lado do CLP); o número é o mesmo nas duas linhas.
     const diferencas = clp.flatMap((evento) => (evento.parId ? [evento.diferencaMin ?? 0] : []));
 
     return {
@@ -75,6 +79,7 @@ function resumoDe(eventos: EventoComparacao[]): ResumoComparacaoClp {
         alarmesClp: clp.length,
         anomaliasIa: ia.length,
         iaAntes: diferencas.filter((minutos) => minutos > 0).length,
+        juntos: diferencas.filter((minutos) => minutos === 0).length,
         clpAntes: diferencas.filter((minutos) => minutos < 0).length,
         soIa: ia.filter((evento) => !evento.parId).length,
         soClp: clp.filter((evento) => !evento.parId).length,
@@ -102,11 +107,22 @@ export async function responderFake(
 
     const inicio = new Date(endereco.searchParams.get("inicio") ?? "").getTime();
     const fim = new Date(endereco.searchParams.get("fim") ?? "").getTime();
-    if (Number.isNaN(inicio) || Number.isNaN(fim) || fim <= inicio) {
-        return { status: 400, data: { erro: "Período inválido: o fim deve ser depois do início." } };
+    if (Number.isNaN(inicio) || Number.isNaN(fim)) {
+        return { status: 400, data: { erro: "Informe o início e o fim do período." } };
+    }
+    if (fim <= inicio) return { status: 400, data: { erro: "O fim do período deve ser depois do início." } };
+    if (fim > Date.now()) return { status: 400, data: { erro: "O fim do período não pode estar no futuro." } };
+    if (fim - inicio > DIAS_MAXIMOS * 24 * 3_600_000) {
+        return { status: 400, data: { erro: `O período pode ter no máximo ${DIAS_MAXIMOS} dias.` } };
     }
 
-    const dentro = EVENTOS.filter((evento) => {
+    const doCliente = (tag: string) => tag.replace("{cliente}", clienteId);
+    const comNomes = EVENTOS.map((evento) =>
+        evento.origem === "IA"
+            ? { ...evento, tag: doCliente(evento.tag) }
+            : { ...evento, tags: evento.tags.map(doCliente) }
+    );
+    const dentro = comNomes.filter((evento) => {
         const instante = new Date(evento.inicio).getTime();
         return inicio <= instante && instante < fim;
     });
