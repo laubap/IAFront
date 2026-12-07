@@ -22,7 +22,7 @@ export const FRASE_APLICAR_LIGA = "Aplicar já liga a relação.";
 export const TEXTOS_APLICAR_RELACAO = {
     botao: "Aplicar esta relação",
     tituloConfirmar: "Aplicar a relação?",
-    tituloMudou: "A relação mudou, recarregue",
+    tituloMudou: "A relação mudou. Recarregue e tente de novo.",
     textoMudou:
         "A relação foi alterada depois da prévia (outra aplicação, um \"voltar ao anterior\", ativar ou " +
         "desativar). Nada foi aplicado. Recarregue para ver a relação de hoje e uma prévia nova.",
@@ -34,7 +34,7 @@ export const TEXTOS_VOLTAR_RELACAO = {
     voltou: (hora: string) =>
         `Versão anterior restaurada em ${hora}. A detecção passa a usá-la a partir da próxima avaliação. ` +
         'Para desfazer, use "Voltar ao anterior" de novo.',
-    tituloMudou: "A relação mudou, recarregue",
+    tituloMudou: "A relação mudou. Recarregue e tente de novo.",
     textoMudou: "A relação foi alterada depois que esta tela a leu. Nada foi alterado agora.",
     semAnterior: "Não há versão anterior para voltar nesta relação. Nada foi alterado.",
     tituloDialogo: "Voltar à versão anterior da relação?",
