@@ -29,6 +29,8 @@ interface PassoAplicarProps {
     resumo: ReactNode;
     // 1º parágrafo do diálogo de confirmação.
     resumoConfirmacao: ReactNode;
+    // Aviso em amarelo acima do resumo e no diálogo (ex.: a relação inativa volta a ficar ativa); opcional.
+    avisoAntes?: ReactNode;
     // Última linha do diálogo (como desfazer).
     textoDesfazer: string;
     // Avisos da prévia (com a tag, quando a API manda) e os textos da tela ("perfil" por padrão).
@@ -59,6 +61,7 @@ const alertaErro = { color: "text.primary", mb: 2 };
 function PassoAplicar({
     resumo,
     resumoConfirmacao,
+    avisoAntes,
     textoDesfazer,
     avisos,
     informacoes,
@@ -87,6 +90,12 @@ function PassoAplicar({
 
     return (
         <Box>
+            {avisoAntes && (
+                <Alert variant="outlined" severity="warning" sx={{ mb: 2, color: "text.primary" }}>
+                    {avisoAntes}
+                </Alert>
+            )}
+
             <Typography sx={{ mb: 2, color: "text.primary" }}>{resumo}</Typography>
 
             {resultado?.tipo === "previa_vencida" && (
@@ -168,6 +177,12 @@ function PassoAplicar({
                 aoConfirmar={confirmar}
                 aoCancelar={() => setConfirmando(false)}
             >
+                {avisoAntes && (
+                    <Alert variant="outlined" severity="warning" sx={{ mb: 2, color: "text.primary" }}>
+                        {avisoAntes}
+                    </Alert>
+                )}
+
                 <Typography sx={{ mb: 2 }}>{resumoConfirmacao}</Typography>
 
                 <Typography variant="subtitle2" sx={{ mb: 1 }}>

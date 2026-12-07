@@ -40,8 +40,19 @@ function PassoAplicarRelacao({
     const textoDinamica =
         candidato.tauMinutos != null || previa.atual?.tauMinutos != null ? `; ${dinamicaEmTexto(candidato)}` : "";
 
+    // Recalibrar uma relação inativa: a API aceita, e aplicar a deixa ativa de novo (a detecção volta a usá-la).
+    const inativaVoltaAtiva = previa.atual?.ativo === false;
+
     return (
         <PassoAplicar
+            avisoAntes={
+                inativaVoltaAtiva && (
+                    <>
+                        A relação <b>{nome}</b> está <b>inativa</b> hoje. Ao aplicar, ela volta a ficar <b>ativa</b> e a
+                        detecção passa a usá-la de novo. Para deixá-la desligada depois, use "Desativar".
+                    </>
+                )
+            }
             resumo={
                 <>
                     Ao aplicar, a relação <b>{nome}</b> passa a valer para a tag{" "}
