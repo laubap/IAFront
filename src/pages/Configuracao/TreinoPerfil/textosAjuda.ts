@@ -50,4 +50,8 @@ export const AJUDA = {
     variacaoNormal: "Quanto os valores costumam se afastar do valor típico (desvio padrão).",
     tempoEmZero: "Parte do tempo em que a tag ficou em zero, por exemplo com o equipamento parado.",
     pontosAtencao: "Coisas no período que merecem uma olhada antes de aplicar. Não impedem aplicar.",
+    estadosRegime:
+        "Quanto tempo a planta ficou em cada combinação de equipamentos e set-point no período, e como a tag se " +
+        "comportou em cada uma. Um estado com poucos exemplos, ou que não aparece, pode gerar alarmes quando a " +
+        "planta funcionar assim. Só informa: não muda o perfil.",
 };

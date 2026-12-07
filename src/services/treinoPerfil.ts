@@ -106,6 +106,37 @@ export interface SimulacaoPerfil {
     simulacaoId: string | null;
     validaAte: string | null;
     carimboPerfilAtual: string | null;
+    // CONTRATO_TELAS_DEMO §E. Só informa: não muda o candidato nem o que é gravado. Ausente (API sem o campo)
+    // ou null (tag sem regime ativo, ou simulação bloqueada): a tela não mostra a seção.
+    estadosRegime?: EstadosRegime | null;
+}
+
+// Um estado do regime no período: "TAG42=2|TAG43=0|TAG46=450" (valor do mapa; sem mapa, o valor lido).
+export interface EstadoRegimeTreino {
+    chave: string;
+    pontos: number;
+    minutos: number;
+    // Faixa da tag no estado, na escala da leitura (a mesma do candidato), antes do IQR.
+    p5: number;
+    mediana: number;
+    p95: number;
+    // Quantos pontos o IQR tiraria só neste estado; null com menos de 10 pontos.
+    pontosRemovidosIqr: number | null;
+    // estado_poucas_amostras quando pontos < minimoAmostrasPorRegime.
+    avisos: AvisoTreinoPerfil[];
+}
+
+export interface EstadosRegime {
+    // Tags de regime, na ordem (1 = a do cadastro do regime).
+    componentes: string[];
+    minimoAmostrasPorRegime: number;
+    pontosSemEstado: number;
+    // Do mais frequente para o menos.
+    estados: EstadoRegimeTreino[];
+    // estado_ausente: combinação dos mapas que não aparece no período (só quando todos os componentes têm mapa).
+    avisos: AvisoTreinoPerfil[];
+    // A seção não pôde ser calculada (estados e avisos vêm []); o resto da simulação vale.
+    erro: string | null;
 }
 
 // Linha da lista da tela: tags configuradas do cliente juntadas com os perfis.
@@ -119,6 +150,10 @@ export interface TagTreino {
 // VITE_TREINO_PERFIL_FAKE=1: respostas montadas no navegador, sem nenhuma chamada à API.
 // O módulo falso só é carregado (e só entra no build) com a variável ligada.
 export const treinoPerfilModoFake = import.meta.env.VITE_TREINO_PERFIL_FAKE === "1";
+
+// VITE_TREINO_ESTADOS_FAKE=1: a simulação (da API ou do modo falso) ganha estadosRegime de exemplo do PK2
+// quando vier sem o campo (a branch principal da IAApi ainda não tem). Só o campo é falso.
+export const treinoEstadosModoFake = import.meta.env.VITE_TREINO_ESTADOS_FAKE === "1";
 
 export interface Resposta<T> {
     status: number;
@@ -271,13 +306,24 @@ export async function simularPerfil(
         fim,
     });
 
-    if (resposta.status === 200) return resposta.data;
+    if (resposta.status === 200) return comEstadosFake(resposta.data);
 
     if (resposta.status === 400 && Array.isArray(resposta.data?.bloqueios)) {
         return resposta.data;
     }
 
     throw erroDaResposta(resposta);
+}
+
+// Com VITE_TREINO_ESTADOS_FAKE=1, preenche estadosRegime só quando a resposta veio sem ele.
+// Com a variável desligada, o import some do build (como nos outros modos falsos).
+const carregarEstadosFake = treinoEstadosModoFake ? () => import("./treinoEstados.fake") : null;
+
+async function comEstadosFake(simulacao: SimulacaoPerfil): Promise<SimulacaoPerfil> {
+    if (!carregarEstadosFake || simulacao.estadosRegime != null) return simulacao;
+
+    const { estadosRegimeFake } = await carregarEstadosFake();
+    return { ...simulacao, estadosRegime: estadosRegimeFake(simulacao) };
 }
 
 // VITE_PERMITIR_GRAVAR_PERFIL=1: libera "Aplicar" e "Voltar ao anterior", que mudam a detecção.

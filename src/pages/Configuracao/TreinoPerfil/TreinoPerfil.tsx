@@ -29,6 +29,7 @@ import { AvisosSimulacao, AvisosTecnicos, BloqueiosSimulacao } from "./AvisosSim
 import ComparacaoPerfis from "./ComparacaoPerfis";
 import ConclusaoPrevia from "./ConclusaoPrevia";
 import DetalhesTecnicos from "./DetalhesTecnicos";
+import EstadosRegimeTabela from "./EstadosRegimeTabela";
 import { COR } from "./estilo";
 import {
     faixaEmTexto,
@@ -525,6 +526,18 @@ function TreinoPerfil() {
                                     ]}
                                 />
                             </Box>
+
+                            {/* Estados da planta (só com estadosRegime; sem o campo, a tela fica como antes) */}
+                            {previa.estadosRegime && (
+                                <Box>
+                                    <Subtitulo texto="Estados da planta neste período" ajuda={AJUDA.estadosRegime} />
+                                    <EstadosRegimeTabela
+                                        estadosRegime={previa.estadosRegime}
+                                        pontosRemovidosPeriodo={previa.pontosRemovidos}
+                                        unidade={unidade}
+                                    />
+                                </Box>
+                            )}
 
                             {/* 3º os avisos */}
                             <Box>

@@ -15,8 +15,11 @@ import {
     Typography,
 } from "@mui/material";
 
+import WarningAmberIcon from "@mui/icons-material/WarningAmber";
+
 import type { AvisoTreinoPerfil } from "../../../services/treinoPerfil";
 import { tagCurta } from "../../../utils/nomeTag";
+import { estadosComPoucasAmostras } from "./estadosRegime";
 import { faixaEmEngenharia, faixaNormal } from "./faixaNormal";
 import type { LinhaLote } from "./linhaLote";
 import { caminhoTreinoComGrafico, podeAplicar, previaVencida } from "./linhaLote";
@@ -93,6 +96,25 @@ function DicaAviso({ aviso }: { aviso: AvisoTreinoPerfil }) {
             {dica && <Box sx={{ fontWeight: 600, mb: 0.5 }}>{dica}</Box>}
             {textoAviso(aviso)}
         </>
+    );
+}
+
+// Ícone ao lado da tag quando algum estado da planta teve poucos exemplos no período (estadosRegime da prévia).
+// Os detalhes ficam no treino da tag ("ver com gráfico"); sem o campo, nada aparece.
+function IconeEstadosPoucos({ linha }: { linha: LinhaLote }) {
+    if (linha.situacao === "bloqueada") return null;
+    const quantos = estadosComPoucasAmostras(linha.simulacao?.estadosRegime).length;
+    if (quantos === 0) return null;
+
+    const texto =
+        (quantos === 1 ? "Um estado da planta teve" : `${quantos} estados da planta tiveram`) +
+        " poucos exemplos neste período: a IA pode estranhar quando a planta funcionar assim. " +
+        'Veja os estados em "ver com gráfico".';
+
+    return (
+        <Tooltip title={texto} placement="top-start">
+            <WarningAmberIcon color="warning" aria-label={texto} sx={{ fontSize: 18, cursor: "help" }} />
+        </Tooltip>
     );
 }
 
@@ -261,9 +283,12 @@ function TabelaPreviasLote({
                         return (
                             <TableRow key={linha.tagName} data-linha={linha.tagName} sx={{ verticalAlign: "top" }}>
                                 <TableCell>
-                                    <Typography sx={{ fontWeight: 600, color: "text.primary" }}>
-                                        {tagCurta(linha.tagName)}
-                                    </Typography>
+                                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                                        <Typography sx={{ fontWeight: 600, color: "text.primary" }}>
+                                            {tagCurta(linha.tagName)}
+                                        </Typography>
+                                        <IconeEstadosPoucos linha={linha} />
+                                    </Box>
                                     <Link
                                         component={RouterLink}
                                         to={caminhoTreinoComGrafico(linha)}
