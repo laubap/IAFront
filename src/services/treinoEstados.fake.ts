@@ -8,7 +8,7 @@
 // Os minutos acompanham o tamanho do período; a faixa de cada estado sai da média e do desvio do candidato,
 // para ficar na escala da tag. Prévia bloqueada ou sem candidato: null (como na API).
 
-import type { AvisoTreinoPerfil, EstadoRegimeTreino, EstadosRegime, SimulacaoPerfil } from "./treinoPerfil";
+import type { AvisoEstadoRegime, EstadoRegimeTreino, EstadosRegime, SimulacaoPerfil } from "./treinoPerfil";
 
 const MINIMO = 30;
 const SEM_ESTADO = 8;
@@ -59,11 +59,12 @@ export function estadosRegimeFake(simulacao: SimulacaoPerfil): EstadosRegime | n
         const pontos = e.pontos ?? Math.round(repartir * (e.parte ?? 0));
         const centro = media + e.deslocamento * desvio;
         const meia = 0.9 * desvio;
-        const avisos: AvisoTreinoPerfil[] =
+        const avisos: AvisoEstadoRegime[] =
             pontos < MINIMO
                 ? [
                       {
                           codigo: "estado_poucas_amostras",
+                          chave: chave(e),
                           mensagem:
                               `O estado ${chave(e)} tem ${pontos} pontos no período; a detecção exige ${MINIMO} ` +
                               "nas últimas 24 h para usar o regime.",
@@ -93,6 +94,7 @@ export function estadosRegimeFake(simulacao: SimulacaoPerfil): EstadosRegime | n
         avisos: [
             {
                 codigo: "estado_ausente",
+                chave: chave(AUSENTE),
                 mensagem:
                     `O estado ${chave(AUSENTE)} não aparece no período. Se ele acontecer na operação, este treino ` +
                     "não tem referência para ele.",

@@ -8,7 +8,7 @@ import type { TagEstadoCadastrada } from "../../../services/relacoesTags";
 import { listarTagsEstado } from "../../../services/relacoesTags";
 import type { EstadoRegimeTreino, EstadosRegime } from "../../../services/treinoPerfil";
 import { formatarValor } from "../../../utils/numero";
-import { chaveNaMensagem, estadoRegimeEmTexto, estadosAusentes, POUCAS_AMOSTRAS } from "./estadosRegime";
+import { avisoPoucasAmostras, estadoRegimeEmTexto, estadosAusentes } from "./estadosRegime";
 
 const TEXTO_POUCAS_AMOSTRAS = "poucos exemplos deste estado: a IA pode estranhar quando a planta funcionar assim";
 const TEXTO_AUSENTE = "este estado não aparece no período";
@@ -74,7 +74,7 @@ function EstadosRegimeTabela({ estadosRegime, pontosRemovidosPeriodo, unidade }:
     const sufixo = unidade ? ` ${unidade}` : "";
 
     const linhaEstado = (estado: EstadoRegimeTreino) => {
-        const avisoPoucas = estado.avisos.find((aviso) => aviso.codigo === POUCAS_AMOSTRAS);
+        const avisoPoucas = avisoPoucasAmostras(estado);
 
         return (
             <TableRow key={estado.chave} sx={{ verticalAlign: "top" }}>
@@ -131,12 +131,12 @@ function EstadosRegimeTabela({ estadosRegime, pontosRemovidosPeriodo, unidade }:
                     </TableHead>
                     <TableBody>
                         {estadosRegime.estados.map(linhaEstado)}
-                        {ausentes.map((aviso, indice) => {
-                            const chave = chaveNaMensagem(aviso);
+                        {ausentes.map((aviso) => {
+                            const chave = aviso.chave;
                             return (
-                                <TableRow key={`ausente-${indice}`} sx={{ verticalAlign: "top" }}>
+                                <TableRow key={`ausente-${chave}`} sx={{ verticalAlign: "top" }}>
                                     <TableCell>
-                                        <Tooltip title={chave ?? aviso.mensagem} placement="top-start">
+                                        <Tooltip title={chave || aviso.mensagem} placement="top-start">
                                             <Typography
                                                 variant="body2"
                                                 sx={{ color: "text.secondary", cursor: "help", width: "fit-content" }}

@@ -1,6 +1,6 @@
 import type { BridgeTag } from "../../../contexts/ClienteContext";
 import type { TagEstadoCadastrada } from "../../../services/relacoesTags";
-import type { AvisoTreinoPerfil, EstadoRegimeTreino, EstadosRegime } from "../../../services/treinoPerfil";
+import type { AvisoEstadoRegime, EstadoRegimeTreino, EstadosRegime } from "../../../services/treinoPerfil";
 import { descricaoSemUnidade, tagCurta } from "../../../utils/nomeTag";
 import { numeroDoEstado, rotuloNaLista } from "../../../utils/rotulosEstado";
 import { valorConvertido } from "../../../utils/unidade";
@@ -69,14 +69,13 @@ export function estadoRegimeEmTexto(
         .join(", ");
 }
 
-// O aviso estado_ausente não traz a chave num campo próprio: ela vem na mensagem ("O estado TAG42=2|... não aparece").
-export function chaveNaMensagem(aviso: AvisoTreinoPerfil): string | null {
-    const achada = aviso.mensagem.match(/[^\s|=]+=[^\s|]+(?:\|[^\s|=]+=[^\s|]+)*/);
-    return achada ? achada[0].replace(/[.,;:]+$/, "") : null;
+// O aviso de poucas amostras deste estado (pelo campo chave do aviso).
+export function avisoPoucasAmostras(estado: EstadoRegimeTreino): AvisoEstadoRegime | undefined {
+    return estado.avisos.find((aviso) => aviso.codigo === POUCAS_AMOSTRAS && aviso.chave === estado.chave);
 }
 
 export function temPoucasAmostras(estado: EstadoRegimeTreino): boolean {
-    return estado.avisos.some((aviso) => aviso.codigo === POUCAS_AMOSTRAS);
+    return avisoPoucasAmostras(estado) !== undefined;
 }
 
 // Estados com poucas amostras (o ícone da linha no treino em lote). Sem o campo: nenhum.
@@ -84,6 +83,6 @@ export function estadosComPoucasAmostras(estadosRegime: EstadosRegime | null | u
     return (estadosRegime?.estados ?? []).filter(temPoucasAmostras);
 }
 
-export function estadosAusentes(estadosRegime: EstadosRegime): AvisoTreinoPerfil[] {
+export function estadosAusentes(estadosRegime: EstadosRegime): AvisoEstadoRegime[] {
     return estadosRegime.avisos.filter((aviso) => aviso.codigo === ESTADO_AUSENTE);
 }

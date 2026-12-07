@@ -123,7 +123,12 @@ export interface EstadoRegimeTreino {
     // Quantos pontos o IQR tiraria só neste estado; null com menos de 10 pontos.
     pontosRemovidosIqr: number | null;
     // estado_poucas_amostras quando pontos < minimoAmostrasPorRegime.
-    avisos: AvisoTreinoPerfil[];
+    avisos: AvisoEstadoRegime[];
+}
+
+// Aviso da seção estadosRegime: o da simulação mais a chave do estado a que se refere (sempre preenchida).
+export interface AvisoEstadoRegime extends AvisoTreinoPerfil {
+    chave: string;
 }
 
 export interface EstadosRegime {
@@ -134,7 +139,7 @@ export interface EstadosRegime {
     // Do mais frequente para o menos.
     estados: EstadoRegimeTreino[];
     // estado_ausente: combinação dos mapas que não aparece no período (só quando todos os componentes têm mapa).
-    avisos: AvisoTreinoPerfil[];
+    avisos: AvisoEstadoRegime[];
     // A seção não pôde ser calculada (estados e avisos vêm []); o resto da simulação vale.
     erro: string | null;
 }
