@@ -118,8 +118,8 @@ function RelacoesTags() {
     const [consultaLida, setConsultaLida] = useState<ConsultaLida | null>(null);
     const [versaoConsulta, setVersaoConsulta] = useState(0);
     const [processandoResumo, setProcessandoResumo] = useState<"voltar" | "ativacao" | "apagar" | null>(null);
-    // Nome da relação recém-apagada (aviso acima da lista de passos); null = nenhum.
-    const [apagada, setApagada] = useState<string | null>(null);
+    // Aviso depois de apagar (acima da relação escolhida): apagada agora, ou já não existia (404); null = nenhum.
+    const [avisoLista, setAvisoLista] = useState<{ tipo: "apagada" | "ja_nao_existe"; nome: string } | null>(null);
     const [resultadoVoltar, setResultadoVoltar] = useState<ResultadoVoltar | null>(null);
     const [resultadoAtivacao, setResultadoAtivacao] = useState<ResultadoAtivacao | null>(null);
     const [aplicando, setAplicando] = useState(false);
@@ -301,7 +301,7 @@ function RelacoesTags() {
 
     function selecionar(id: number) {
         setSelecionada(id);
-        setApagada(null);
+        setAvisoLista(null);
         setResultadoVoltar(null);
         setResultadoAtivacao(null);
     }
@@ -450,7 +450,7 @@ function RelacoesTags() {
         }
     }
 
-    // Apagar relação inativa (contrato proposto; hoje só no modo falso, que não chama a API).
+    // Apagar relação inativa (CONTRATO_TELAS_DEMO §F). No modo falso não chama a API (sem trava).
     async function apagar() {
         if (!consulta || !(gravarRelacaoPermitido || apagarRelacaoModoFake)) return;
         const { id, nome } = consulta.relacao;
@@ -460,23 +460,38 @@ function RelacoesTags() {
         setResultadoAtivacao(null);
 
         try {
-            const resultado = await apagarRelacao(clienteId, id);
-            if (resultado.tipo === "apagada") {
-                if (modo?.tipo === "recalibrar" && modo.relacao.id === id) fechar();
-                setSelecionada(null);
-                setApagada(nome);
-                setVersaoLista((versao) => versao + 1);
-            } else {
-                setResultadoAtivacao({
-                    tipo: "erro",
-                    mensagem:
-                        "apagar: " +
-                        (resultado.mensagem ||
-                            (resultado.tipo === "ativa"
-                                ? "a relação está ativa; desative antes."
-                                : "a relação não existe mais.")) +
-                        " Recarregue a lista.",
-                });
+            const resultado = await apagarRelacao(clienteId, id, consulta.carimbo);
+            switch (resultado.tipo) {
+                case "apagada":
+                case "inexistente":
+                    // 404: já não existe (apagada em outra aba ou por outra pessoa). Some da tela do mesmo jeito.
+                    if (modo?.tipo === "recalibrar" && modo.relacao.id === id) fechar();
+                    setSelecionada(null);
+                    setAvisoLista(
+                        resultado.tipo === "apagada"
+                            ? { tipo: "apagada", nome }
+                            : { tipo: "ja_nao_existe", nome }
+                    );
+                    setVersaoLista((versao) => versao + 1);
+                    break;
+                case "mudou":
+                    // 409 relacao_mudou: lê a relação e a lista de novo e avisa.
+                    recarregar();
+                    setResultadoAtivacao({ tipo: "mudou", mensagem: resultado.mensagem });
+                    break;
+                case "ativa":
+                    recarregar();
+                    setResultadoAtivacao({
+                        tipo: "erro",
+                        mensagem: "apagar: a relação está ativa. Desative primeiro e depois apague.",
+                    });
+                    break;
+                case "invalido":
+                    setResultadoAtivacao({
+                        tipo: "erro",
+                        mensagem: "apagar: o pedido foi recusado pela API. Recarregue a relação e tente de novo.",
+                    });
+                    break;
             }
         } catch (error) {
             console.error("Erro ao apagar a relação:", error);
@@ -606,15 +621,25 @@ function RelacoesTags() {
                 erroAoVivo={erroAoVivo}
             />
 
-            {apagada && (
+            {avisoLista && (
                 <Alert
                     variant="outlined"
-                    severity="success"
+                    severity={avisoLista.tipo === "apagada" ? "success" : "info"}
                     sx={{ color: "text.primary", mb: 2 }}
-                    onClose={() => setApagada(null)}
+                    onClose={() => setAvisoLista(null)}
                 >
-                    Relação <b>{apagada}</b> apagada{apagarRelacaoModoFake ? " (dados de exemplo: só nesta aba)" : ""}.
-                    O nome fica livre; o histórico das anomalias antigas é mantido.
+                    {avisoLista.tipo === "apagada" ? (
+                        <>
+                            Relação <b>{avisoLista.nome}</b> apagada
+                            {apagarRelacaoModoFake ? " (dados de exemplo: só nesta aba)" : ""}. O nome fica livre; o
+                            histórico das anomalias antigas é mantido.
+                        </>
+                    ) : (
+                        <>
+                            A relação <b>{avisoLista.nome}</b> não existe mais: já tinha sido apagada. A lista foi
+                            atualizada.
+                        </>
+                    )}
                 </Alert>
             )}
 

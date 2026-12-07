@@ -316,12 +316,17 @@ const fakeStatusRelacoes: CarregarFake = statusRelacoesModoFake
     ? async () => (await import("./statusRelacoes.fake")).responderFake
     : null;
 
-// Apagar relação (contrato PROPOSTO; a IAApi ainda não tem a rota): DELETE relacoes-tags/{clienteId}/{id}.
-// Só relação inativa (409 se ativa). A relação sai da lista e o nome fica livre; o histórico das anomalias fica.
+// Apagar relação (CONTRATO_TELAS_DEMO §F, branch feat/apagar-relacao da IAApi, sem merge):
+// DELETE relacoes-tags/{clienteId}/{id}?carimboAtual=... Só relação inativa. A relação sai da lista, o nome fica
+// livre e a linha vai para o histórico de versões (origem "apagada"); a detecção não muda.
 // VITE_APAGAR_RELACAO_FAKE=1: o DELETE é respondido no navegador (apagarRelacao.fake.ts), sem chamar a API, e as
-// relações apagadas somem da lista nesta aba. Sem o modo falso a rota não existe e o botão fica escondido.
+// relações apagadas somem da lista nesta aba. Não depende da trava (não grava nada).
+// VITE_APAGAR_RELACAO_DISPONIVEL=1: a IAApi tem a rota (ligar depois do merge). Aí o botão aparece e, como as
+// outras ações que gravam, só fica habilitado com VITE_PERMITIR_GRAVAR_RELACAO=1.
+// Sem nenhuma das duas, o botão fica escondido.
 export const apagarRelacaoModoFake = import.meta.env.VITE_APAGAR_RELACAO_FAKE === "1";
-export const apagarRelacaoDisponivel = apagarRelacaoModoFake;
+export const apagarRelacaoDisponivel =
+    apagarRelacaoModoFake || import.meta.env.VITE_APAGAR_RELACAO_DISPONIVEL === "1";
 
 // Com a variável desligada, o import some do build.
 const carregarApagarFake = apagarRelacaoModoFake ? () => import("./apagarRelacao.fake") : null;
@@ -524,28 +529,38 @@ export async function mudarAtivacaoRelacao(
 
 export type ResultadoApagarRelacao =
     | { tipo: "apagada"; mensagem: string }
-    // 409: a relação está ativa (desative antes).
+    // 409 relacao_ativa: desativar antes.
     | { tipo: "ativa"; mensagem: string }
-    // 404: a relação não existe mais.
-    | { tipo: "inexistente"; mensagem: string };
+    // 409 relacao_mudou: o carimbo não é o atual (a relação mudou desde a leitura).
+    | { tipo: "mudou"; mensagem: string }
+    // 404 relacao_inexistente: de outro cliente, inexistente ou já apagada.
+    | { tipo: "inexistente"; mensagem: string }
+    // 400: sem carimboAtual.
+    | { tipo: "invalido"; mensagem: string };
 
-// DELETE relacoes-tags/{clienteId}/{id} (contrato proposto). Só relação inativa: a detecção já não a usa.
-// 200/204 apagada; 409 ativa; 404 inexistente; outro 4xx vira erro.
-export async function apagarRelacao(clienteId: string, id: number): Promise<ResultadoApagarRelacao> {
+// DELETE relacoes-tags/{clienteId}/{id}?carimboAtual=... (§F). Só relação inativa: a detecção já não a usa.
+// carimboAtual = o carimbo da consulta que a tela mostrou. 5xx e rede lançam erro.
+export async function apagarRelacao(
+    clienteId: string,
+    id: number,
+    carimboAtual: string
+): Promise<ResultadoApagarRelacao> {
     const fake: CarregarFake = carregarApagarFake
         ? async () => (await carregarApagarFake()).responderFake
-        : fakeRelacoes;
-    const resposta = await requisitar<{ mensagem?: string; erro?: string } | null>(
+        : null;
+    const resposta = await requisitar<{ mensagem?: string; erro?: string; motivo?: string } | null>(
         clienteId,
         "delete",
-        caminho(clienteId, id),
+        `${caminho(clienteId, id)}?carimboAtual=${encodeURIComponent(carimboAtual)}`,
         undefined,
         fake
     );
     const mensagem = resposta.data?.mensagem ?? resposta.data?.erro ?? "";
+    const motivo = motivoDe(resposta);
 
     if (resposta.status === 200 || resposta.status === 204) return { tipo: "apagada", mensagem };
-    if (resposta.status === 409) return { tipo: "ativa", mensagem };
+    if (resposta.status === 409) return { tipo: motivo === "relacao_mudou" ? "mudou" : "ativa", mensagem };
     if (resposta.status === 404) return { tipo: "inexistente", mensagem };
+    if (resposta.status === 400) return { tipo: "invalido", mensagem };
     throw erroDaResposta(resposta);
 }

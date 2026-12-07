@@ -1,5 +1,7 @@
-// Modo de dados falsos do apagar relação (VITE_APAGAR_RELACAO_FAKE=1). Contrato PROPOSTO:
-// DELETE /api/relacoes-tags/{clienteId}/{id}: 200 apagada; 409 relacao_ativa; 404 relacao_inexistente.
+// Modo de dados falsos do apagar relação (VITE_APAGAR_RELACAO_FAKE=1). CONTRATO_TELAS_DEMO §F:
+// DELETE /api/relacoes-tags/{clienteId}/{id}?carimboAtual=...: 200 apagada; 400 sem carimboAtual;
+// 404 relacao_inexistente; 409 relacao_ativa. O 409 relacao_mudou não é simulado: o falso não conhece o carimbo
+// da lista real.
 // Responde no navegador, sem chamar a API. Lê a lista que está na tela (listarRelacoes: a da API, ou a falsa com
 // VITE_RELACOES_TAGS_FAKE=1) para saber se a relação existe e se está ativa. As apagadas ficam na memória da aba:
 // somem da lista e da consulta até recarregar a página. Nada muda na IAApi.
@@ -36,7 +38,11 @@ export async function responderFake(
 
     if (metodo !== "delete") return { status: 405, data: { erro: "Só DELETE no modo falso do apagar." } };
 
-    const id = Number(url.split("/").pop());
+    const [caminho, consulta = ""] = url.split("?");
+    const id = Number(caminho.split("/").pop());
+    const carimbo = new URLSearchParams(consulta).get("carimboAtual")?.trim();
+
+    if (!carimbo) return { status: 400, data: { erro: "Informe carimboAtual." } };
     const relacao = (await listarRelacoes(clienteId)).find((item) => item.id === id);
 
     if (!relacao) {
@@ -57,9 +63,13 @@ export async function responderFake(
     return {
         status: 200,
         data: {
-            mensagem: `Relação "${relacao.nome}" apagada (simulado). O nome fica livre; o histórico das anomalias é mantido.`,
+            mensagem: "Relação apagada. O registro fica guardado no histórico.",
+            acao: "apagado",
             clienteId,
             id,
+            tagName: relacao.tagPrevista,
+            nome: relacao.nome,
+            versaoId: 900 + id,
         },
     };
 }
