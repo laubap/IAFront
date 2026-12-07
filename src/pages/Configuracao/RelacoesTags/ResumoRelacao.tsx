@@ -33,16 +33,24 @@ interface ResumoRelacaoProps {
     permitido: boolean;
     // Outra gravação ou prévia em andamento.
     desabilitado: boolean;
-    processando: "voltar" | "ativacao" | null;
+    processando: "voltar" | "ativacao" | "apagar" | null;
     resultadoVoltar: ResultadoVoltar | null;
     resultadoAtivacao: ResultadoAtivacao | null;
     aoVoltar: () => Promise<void>;
     aoMudarAtivacao: (ativar: boolean) => Promise<void>;
+    // Apagar (só relação inativa). A rota existe (hoje só no modo falso); sem ela, o botão não aparece.
+    apagarDisponivel: boolean;
+    // Trava do apagar (no modo falso não chama a API: fica liberado).
+    permitidoApagar: boolean;
+    aoApagar: () => Promise<void>;
     aoRecarregar: () => void;
     aoFechar: () => void;
 }
 
-type Dialogo = "voltar" | "ativar" | "desativar" | null;
+type Dialogo = "voltar" | "ativar" | "desativar" | "apagar" | null;
+
+export const TEXTO_APAGAR_RELACAO =
+    "A relação sai da lista e o nome fica livre. O histórico das anomalias antigas é mantido.";
 
 // O que acontece ao confirmar ativar/desativar (ou que nada muda, se já está assim).
 function textoDialogoAtivacao(relacao: RelacaoTag, ativar: boolean, nomeDaTag: string): string {
@@ -128,6 +136,9 @@ function ResumoRelacao({
     resultadoAtivacao,
     aoVoltar,
     aoMudarAtivacao,
+    apagarDisponivel,
+    permitidoApagar,
+    aoApagar,
     aoRecarregar,
     aoFechar,
 }: ResumoRelacaoProps) {
@@ -238,6 +249,20 @@ function ResumoRelacao({
                             aoClicar={() => setDialogo(relacao.ativo ? "desativar" : "ativar")}
                         />
                         <Ajuda texto={AJUDA_GRAVACAO.ativacao} />
+
+                        {/* Apagar: só nas inativas (a API recusa a ativa com 409). */}
+                        {apagarDisponivel && !relacao.ativo && (
+                            <>
+                                <Box sx={{ width: 12 }} />
+                                <BotaoGravar
+                                    texto="Apagar"
+                                    motivo={permitidoApagar ? null : motivoTrava}
+                                    desabilitado={ocupado}
+                                    aoClicar={() => setDialogo("apagar")}
+                                />
+                                <Ajuda texto={TEXTO_APAGAR_RELACAO} />
+                            </>
+                        )}
                     </Box>
 
                     {!permitido && <AvisoTrava trava={TRAVA_RELACAO} />}
@@ -300,6 +325,23 @@ function ResumoRelacao({
                     aoConfirmar={() => void aoVoltar().then(() => setDialogo(null))}
                     aoFechar={() => setDialogo(null)}
                 />
+            )}
+
+            {relacao && dialogo === "apagar" && (
+                <ConfirmarAlteracaoDialog
+                    aberto
+                    titulo="Apagar a relação?"
+                    textoConfirmar="Sim, apagar"
+                    processando={processando === "apagar"}
+                    aviso="Não dá para desfazer: para ter a relação de novo, crie outra."
+                    aoConfirmar={() => void aoApagar().then(() => setDialogo(null))}
+                    aoCancelar={() => setDialogo(null)}
+                >
+                    <Typography sx={{ mb: 1 }}>
+                        Apagar a relação <b>{relacao.nome}</b> (inativa)?
+                    </Typography>
+                    <Typography>{TEXTO_APAGAR_RELACAO}</Typography>
+                </ConfirmarAlteracaoDialog>
             )}
 
             {relacao && (dialogo === "ativar" || dialogo === "desativar") && (

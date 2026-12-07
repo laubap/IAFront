@@ -13,6 +13,9 @@ import type {
     TagEstadoCadastrada,
 } from "../../../services/relacoesTags";
 import {
+    apagarRelacao,
+    apagarRelacaoDisponivel,
+    apagarRelacaoModoFake,
     aplicarRelacao,
     consultarRelacao,
     gravarRelacaoPermitido,
@@ -114,7 +117,9 @@ function RelacoesTags() {
     const [selecionada, setSelecionada] = useState<number | null>(null);
     const [consultaLida, setConsultaLida] = useState<ConsultaLida | null>(null);
     const [versaoConsulta, setVersaoConsulta] = useState(0);
-    const [processandoResumo, setProcessandoResumo] = useState<"voltar" | "ativacao" | null>(null);
+    const [processandoResumo, setProcessandoResumo] = useState<"voltar" | "ativacao" | "apagar" | null>(null);
+    // Nome da relação recém-apagada (aviso acima da lista de passos); null = nenhum.
+    const [apagada, setApagada] = useState<string | null>(null);
     const [resultadoVoltar, setResultadoVoltar] = useState<ResultadoVoltar | null>(null);
     const [resultadoAtivacao, setResultadoAtivacao] = useState<ResultadoAtivacao | null>(null);
     const [aplicando, setAplicando] = useState(false);
@@ -296,6 +301,7 @@ function RelacoesTags() {
 
     function selecionar(id: number) {
         setSelecionada(id);
+        setApagada(null);
         setResultadoVoltar(null);
         setResultadoAtivacao(null);
     }
@@ -444,6 +450,42 @@ function RelacoesTags() {
         }
     }
 
+    // Apagar relação inativa (contrato proposto; hoje só no modo falso, que não chama a API).
+    async function apagar() {
+        if (!consulta || !(gravarRelacaoPermitido || apagarRelacaoModoFake)) return;
+        const { id, nome } = consulta.relacao;
+
+        setProcessandoResumo("apagar");
+        setResultadoVoltar(null);
+        setResultadoAtivacao(null);
+
+        try {
+            const resultado = await apagarRelacao(clienteId, id);
+            if (resultado.tipo === "apagada") {
+                if (modo?.tipo === "recalibrar" && modo.relacao.id === id) fechar();
+                setSelecionada(null);
+                setApagada(nome);
+                setVersaoLista((versao) => versao + 1);
+            } else {
+                setResultadoAtivacao({
+                    tipo: "erro",
+                    mensagem:
+                        "apagar: " +
+                        (resultado.mensagem ||
+                            (resultado.tipo === "ativa"
+                                ? "a relação está ativa; desative antes."
+                                : "a relação não existe mais.")) +
+                        " Recarregue a lista.",
+                });
+            }
+        } catch (error) {
+            console.error("Erro ao apagar a relação:", error);
+            setResultadoAtivacao({ tipo: "erro", mensagem: `apagar: ${mensagemDeErro(error)}` });
+        } finally {
+            setProcessandoResumo(null);
+        }
+    }
+
     // MUDA A DETECÇÃO: ativar ou desativar (desativar é o rollback de uma relação nova).
     async function mudarAtivacao(ativar: boolean) {
         if (!consulta || !gravarRelacaoPermitido) return;
@@ -564,6 +606,18 @@ function RelacoesTags() {
                 erroAoVivo={erroAoVivo}
             />
 
+            {apagada && (
+                <Alert
+                    variant="outlined"
+                    severity="success"
+                    sx={{ color: "text.primary", mb: 2 }}
+                    onClose={() => setApagada(null)}
+                >
+                    Relação <b>{apagada}</b> apagada{apagarRelacaoModoFake ? " (dados de exemplo: só nesta aba)" : ""}.
+                    O nome fica livre; o histórico das anomalias antigas é mantido.
+                </Alert>
+            )}
+
             {selecionada !== null && (
                 <ResumoRelacao
                     consulta={consulta}
@@ -577,6 +631,9 @@ function RelacoesTags() {
                     resultadoAtivacao={resultadoAtivacao}
                     aoVoltar={voltar}
                     aoMudarAtivacao={mudarAtivacao}
+                    apagarDisponivel={apagarRelacaoDisponivel}
+                    permitidoApagar={gravarRelacaoPermitido || apagarRelacaoModoFake}
+                    aoApagar={apagar}
                     aoRecarregar={recarregar}
                     aoFechar={() => {
                         setSelecionada(null);
