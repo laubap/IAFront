@@ -27,7 +27,7 @@ function AppBreadcrumbs() {
     if (partes.length === 0) return null;
 
     return (
-        <Breadcrumbs sx={{ mb: 3, color: "#9CA3AF" }}>
+        <Breadcrumbs separator="›" sx={{ mb: 3, color: "text.secondary" }}>
             <Link
                 underline="hover"
                 color="inherit"

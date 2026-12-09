@@ -24,6 +24,7 @@ import CategoryIcon from "@mui/icons-material/Category";
 
 import Header from "../components/Header/Header";
 import { ALTURA_TOPO_PX } from "../services/modoFake";
+import { superficie } from "../theme/theme";
 import AppBreadcrumbs from "../components/Breadcrumbs/AppBreadcrumbs";
 import PsychologyIcon from "@mui/icons-material/Psychology";
 import AutoStoriesIcon from "@mui/icons-material/AutoStories";
@@ -69,25 +70,23 @@ function MainLayout() {
                     key={item.label}
                     onClick={() => navigate(item.path)}
                     sx={{
-                        borderRadius: 2,
-                        mb: 0.7,
-                        py: 1.2,
-                        backgroundColor: ativo ? "#2563EB" : "transparent",
-                        color: ativo ? "#FFFFFF" : "#E5E7EB",
-                        transition: "all 0.2s ease",
-                        transform: ativo ? "translateX(4px)" : "translateX(0)",
+                        borderRadius: "12px",
+                        mb: 0.5,
+                        py: 1,
+                        backgroundColor: ativo ? "primary.main" : "transparent",
+                        color: ativo ? "#FFFFFF" : "text.secondary",
                         "&:hover": {
-                            backgroundColor: ativo ? "#2563EB" : "#374151",
-                            transform: "translateX(6px) scale(1.02)",
+                            backgroundColor: ativo ? "primary.main" : superficie.hover,
+                            color: ativo ? "#FFFFFF" : "text.primary",
                         },
                     }}
                 >
                     <ListItemIcon
                         sx={{
-                            color: ativo ? "#FFFFFF" : "#9CA3AF",
-                            minWidth: 46,
+                            color: "inherit",
+                            minWidth: 40,
                             "& svg": {
-                                fontSize: 28,
+                                fontSize: 22,
                             },
                         }}
                     >
@@ -96,7 +95,7 @@ function MainLayout() {
 
                     <ListItemText
                         primary={
-                            <Typography sx={{ fontWeight: ativo ? 700 : 500 }}>
+                            <Typography sx={{ fontWeight: ativo ? 600 : 500, fontSize: 14 }}>
                                 {item.label}
                             </Typography>
                         }
@@ -118,8 +117,10 @@ function MainLayout() {
                     [`& .MuiDrawer-paper`]: {
                         width: drawerWidth,
                         boxSizing: "border-box",
-                        backgroundColor: "#1F2937",
-                        borderRight: "1px solid #374151",
+                        backgroundColor: "background.paper",
+                        backgroundImage: "none",
+                        borderRight: "1px solid",
+                        borderColor: "divider",
                     },
                 }}
             >
@@ -161,7 +162,7 @@ function MainLayout() {
                     // Encolhe até a janela: tabela larga rola dentro dela, não a página.
                     minWidth: 0,
                     p: 3,
-                    backgroundColor: "#111827",
+                    backgroundColor: "background.default",
                     minHeight: "100vh",
                 }}
             >
@@ -177,9 +178,9 @@ function MainLayout() {
 }
 
 const sectionTitleStyle = {
-    color: "#9CA3AF",
-    fontSize: 12,
-    fontWeight: 700,
+    color: "text.disabled",
+    fontSize: 11,
+    fontWeight: 600,
     px: 2,
     mb: 1,
     letterSpacing: 1,

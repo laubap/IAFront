@@ -17,7 +17,6 @@ import {
 import Alert from "@mui/material/Alert";
 
 import SmartToyIcon from "@mui/icons-material/SmartToy";
-import CircleIcon from "@mui/icons-material/Circle";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 
 import { useCliente } from "../../contexts/ClienteContext";
@@ -28,6 +27,7 @@ import { leituraComUnidade } from "../../utils/unidade";
 import { listarNotificacoes, mostrarRiscoAnomalia } from "../../services/anomalias";
 import type { NotificacaoAnomalia } from "../../services/anomalias";
 import { enderecoDoAviso } from "../../utils/episodiosAnomalia";
+import { superficie } from "../../theme/theme";
 
 type Notificacao = NotificacaoAnomalia;
 
@@ -108,8 +108,10 @@ function Header() {
                 position="fixed"
                 sx={{
                     zIndex: 1201,
-                    backgroundColor: "#111827",
-                    borderBottom: "1px solid #374151",
+                    backgroundColor: "background.default",
+                    backgroundImage: "none",
+                    borderBottom: "1px solid",
+                    borderColor: "divider",
                     boxShadow: "none",
                 }}
             >
@@ -125,8 +127,8 @@ function Header() {
                             sx={{
                                 width: 44,
                                 height: 44,
-                                borderRadius: 2,
-                                backgroundColor: "#2563EB",
+                                borderRadius: "10px",
+                                backgroundColor: "primary.main",
                                 display: "flex",
                                 alignItems: "center",
                                 justifyContent: "center",
@@ -165,10 +167,6 @@ function Header() {
                                     sx: {
                                         width: 460,
                                         maxHeight: 520,
-                                        backgroundColor: "#1F2937",
-                                        color: "#E5E7EB",
-                                        border: "1px solid #374151",
-                                        borderRadius: 3,
                                     },
                                 },
                             }}
@@ -201,11 +199,12 @@ function Header() {
                                         sx={{
                                             display: "block",
                                             whiteSpace: "normal",
-                                            borderTop: "1px solid #374151",
+                                            borderTop: "1px solid",
+                                            borderColor: "divider",
                                             py: 1.5,
                                             px: 2,
                                             "&:hover": {
-                                                backgroundColor: "#111827",
+                                                backgroundColor: superficie.hover,
                                             },
                                         }}
                                     >
@@ -253,7 +252,7 @@ function Header() {
                                             sx={{
                                                 mt: 1,
                                                 fontSize: 13,
-                                                color: "#60A5FA",
+                                                color: "primary.light",
                                                 fontWeight: 700,
                                             }}
                                         >
@@ -266,17 +265,12 @@ function Header() {
 
                         <Chip
                             label={`Cliente: ${clienteId}`}
-                            sx={{
-                                backgroundColor: "#1F2937",
-                                color: "#E5E7EB",
-                            }}
-                        />
-
-                        <Chip
-                            icon={<CircleIcon sx={{ fontSize: 12 }} />}
-                            label="Sistema Online"
-                            color="success"
                             variant="outlined"
+                            sx={{
+                                borderColor: superficie.bordaCampo,
+                                color: "text.primary",
+                                height: 32,
+                            }}
                         />
 
                         <Box sx={{ textAlign: "right" }}>
