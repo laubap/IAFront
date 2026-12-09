@@ -1,6 +1,7 @@
 import { Box, Typography } from "@mui/material";
 import HistoryEduIcon from "@mui/icons-material/HistoryEdu";
 
+import { superficie, texto } from "../../../theme/theme";
 interface FeedbackSemelhante {
     totalOcorrencias: number;
     motivoMaisComum: string;
@@ -21,8 +22,8 @@ function ConhecimentoIaCard({ feedback }: Props) {
                 mt: 3,
                 p: 3,
                 borderRadius: 3,
-                backgroundColor: "#1F2937",
-                border: "1px solid #374151",
+                backgroundColor: superficie.card,
+                border: `1px solid ${superficie.borda}`,
             }}
         >
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
@@ -63,13 +64,13 @@ function InfoBox({ titulo, valor }: { titulo: string; valor: string | number }) 
     return (
         <Box
             sx={{
-                backgroundColor: "#111827",
-                border: "1px solid #374151",
+                backgroundColor: superficie.pagina,
+                border: `1px solid ${superficie.borda}`,
                 borderRadius: 2,
                 p: 2,
             }}
         >
-            <Typography sx={{ color: "#9CA3AF", fontSize: 13 }}>
+            <Typography sx={{ color: texto.secundario, fontSize: 13 }}>
                 {titulo}
             </Typography>
 

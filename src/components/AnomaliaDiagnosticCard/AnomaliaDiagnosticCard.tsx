@@ -9,6 +9,7 @@ import FeedbackHistoricoCard from "../AI/FeedbackHistoricoCard";
 import DetalheTecnico from "../DetalheTecnico/DetalheTecnico";
 import { useCliente } from "../../contexts/ClienteContext";
 
+import { superficie, severidade } from "../../theme/theme";
 interface FeedbackSemelhante {
     totalOcorrencias: number;
     motivoMaisComum: string;
@@ -62,8 +63,11 @@ function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props)
         <Box
             sx={{
                 p: 3,
-                backgroundColor: "#111827",
-                borderLeft: "4px solid #EF4444",
+                my: 1.5,
+                backgroundColor: superficie.pagina,
+                border: `1px solid ${superficie.borda}`,
+                borderLeft: `4px solid ${severidade.alta.cor}`,
+                borderRadius: "12px",
             }}
         >
             {cardsAntigos && (

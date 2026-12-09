@@ -15,7 +15,8 @@ import {
 import type { SerieDetalhe } from "../../services/detalheTecnico";
 import { formatarValor } from "../../utils/numero";
 
-const COR = { medido: "#60A5FA", anomalia: "#EF4444", faixa: "#22C55E", inicio: "#F59E0B", grade: "#374151", eixo: "#9CA3AF" };
+import { superficie, texto, indigo, severidade } from "../../theme/theme";
+const COR = { medido: indigo.claro, anomalia: severidade.alta.cor, faixa: severidade.baixa.cor, inicio: severidade.media.cor, grade: superficie.borda, eixo: texto.secundario };
 const MINUTO = 60_000;
 // Acima disso os pontos anômalos viram só a linha vermelha.
 const MAXIMO_MARCADORES = 200;
@@ -165,7 +166,7 @@ function GraficoDetalhe({ serie, inicio, nome, degraus }: GraficoDetalheProps) {
                             const ponto = payload?.[0]?.payload as PontoGrafico | undefined;
                             if (!active || !ponto || ponto.valor === null) return null;
                             return (
-                                <Box sx={{ backgroundColor: "#111827", border: `1px solid ${COR.grade}`, p: 1 }}>
+                                <Box sx={{ backgroundColor: superficie.pagina, border: `1px solid ${COR.grade}`, p: 1 }}>
                                     <Typography variant="body2" sx={{ color: "text.secondary" }}>
                                         {new Date(ponto.t).toLocaleString("pt-BR")}
                                     </Typography>
@@ -204,7 +205,7 @@ function GraficoDetalhe({ serie, inicio, nome, degraus }: GraficoDetalheProps) {
                             stroke={COR.inicio}
                             strokeWidth={2}
                             strokeDasharray="5 4"
-                            label={{ value: "Início", position: "top", fill: "#E5E7EB", fontSize: 12 }}
+                            label={{ value: "Início", position: "top", fill: texto.principal, fontSize: 12 }}
                         />
                     )}
 

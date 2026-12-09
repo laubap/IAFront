@@ -13,6 +13,7 @@ import {
 
 import { formatarValor } from "../../utils/numero";
 
+import { superficie, texto, indigo, severidade } from "../../theme/theme";
 interface HistoricoItem {
     dataHora: string;
     // null: minuto sem valor (a linha fica com um buraco).
@@ -86,10 +87,10 @@ function TagTrendChart({
         <Box>
             <ResponsiveContainer width="100%" height={altura}>
                 <LineChart data={dados}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                    <XAxis dataKey="hora" stroke="#9CA3AF" minTickGap={40} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={superficie.borda} />
+                    <XAxis dataKey="hora" stroke={texto.secundario} minTickGap={40} />
                     <YAxis
-                        stroke="#9CA3AF"
+                        stroke={texto.secundario}
                         domain={dominioY}
                         tickFormatter={(valor: number) => valor.toLocaleString("pt-BR", { maximumSignificantDigits: 4 })}
                     />
@@ -98,9 +99,9 @@ function TagTrendChart({
                         // Ordem fixa: a 1ª linha (ex.: medido) antes da 2ª (estimado).
                         itemSorter={(item) => (item.dataKey === "valor" ? 0 : 1)}
                         contentStyle={{
-                            backgroundColor: "#111827",
-                            border: "1px solid #374151",
-                            color: "#E5E7EB",
+                            backgroundColor: superficie.pagina,
+                            border: `1px solid ${superficie.borda}`,
+                            color: texto.principal,
                         }}
                         formatter={(valor, nome) => [
                             valor === null || valor === undefined
@@ -127,18 +128,18 @@ function TagTrendChart({
                     ))}
 
                     {faixaEsperadaMin !== null && (
-                        <ReferenceLine y={faixaEsperadaMin} stroke="#22C55E" strokeDasharray="4 4" />
+                        <ReferenceLine y={faixaEsperadaMin} stroke={severidade.baixa.cor} strokeDasharray="4 4" />
                     )}
 
                     {faixaEsperadaMax !== null && (
-                        <ReferenceLine y={faixaEsperadaMax} stroke="#EF4444" strokeDasharray="4 4" />
+                        <ReferenceLine y={faixaEsperadaMax} stroke={severidade.alta.cor} strokeDasharray="4 4" />
                     )}
 
                     <Line
                         type="monotone"
                         dataKey="valor"
                         name={rotuloLinha ?? "Valor"}
-                        stroke="#60A5FA"
+                        stroke={indigo.claro}
                         strokeWidth={denso ? 1.5 : 3}
                         dot={false}
                         isAnimationActive={!denso}
@@ -161,7 +162,7 @@ function TagTrendChart({
 
             {(faixas.length > 0 || segundaLinha) && (
                 <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", mt: 1, justifyContent: "center" }}>
-                    <Legenda cor="#60A5FA" rotulo={rotuloLinha ?? "Valores do período"} linha />
+                    <Legenda cor={indigo.claro} rotulo={rotuloLinha ?? "Valores do período"} linha />
                     {segundaLinha && (
                         <Legenda
                             cor={segundaLinha.cor}

@@ -17,6 +17,7 @@ import { lerHistoricoTag } from "../../../services/anomalias";
 import type { PontoHistorico } from "../../../services/anomalias";
 import { formatarValor } from "../../../utils/numero";
 
+import { superficie, texto, indigo, severidade } from "../../../theme/theme";
 // GET /api/tags/historico/{clienteId}/{tagName} (services/anomalias; modo falso VITE_ANOMALIAS_FAKE).
 type HistoricoItem = PontoHistorico;
 
@@ -126,7 +127,7 @@ function TendenciaAnomaliaCard({ clienteId, tagName, unidade, horas = 6, dataAno
                 cx={cx}
                 cy={cy}
                 r={7}
-                fill="#EF4444"
+                fill={severidade.alta.cor}
                 stroke="#FEE2E2"
                 strokeWidth={3}
             />
@@ -139,8 +140,8 @@ function TendenciaAnomaliaCard({ clienteId, tagName, unidade, horas = 6, dataAno
                 mt: 3,
                 p: 3,
                 borderRadius: 3,
-                backgroundColor: "#1F2937",
-                border: "1px solid #374151",
+                backgroundColor: superficie.card,
+                border: `1px solid ${superficie.borda}`,
             }}
         >
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
@@ -167,30 +168,30 @@ function TendenciaAnomaliaCard({ clienteId, tagName, unidade, horas = 6, dataAno
                 <>
                     <ResponsiveContainer width="100%" height={260}>
                         <LineChart data={dadosGrafico}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                            <CartesianGrid strokeDasharray="3 3" stroke={superficie.borda} />
 
-                            <XAxis dataKey="dataHora" tickFormatter={formatarEixo} stroke="#9CA3AF" />
+                            <XAxis dataKey="dataHora" tickFormatter={formatarEixo} stroke={texto.secundario} />
 
-                            <YAxis stroke="#9CA3AF" />
+                            <YAxis stroke={texto.secundario} />
 
                             <Tooltip
                                 labelFormatter={(rotulo) => new Date(String(rotulo)).toLocaleString("pt-BR")}
                                 formatter={(valor, nome) => [formatarValor(Number(valor)) + (unidade ? ` ${unidade}` : ""), nome]}
                                 contentStyle={{
-                                    backgroundColor: "#111827",
-                                    border: "1px solid #374151",
-                                    color: "#E5E7EB",
+                                    backgroundColor: superficie.pagina,
+                                    border: `1px solid ${superficie.borda}`,
+                                    color: texto.principal,
                                 }}
                             />
 
                             {pontoAnomalia && (
                                 <ReferenceLine
                                     x={pontoAnomalia.dataHora}
-                                    stroke="#EF4444"
+                                    stroke={severidade.alta.cor}
                                     strokeDasharray="4 4"
                                     label={{
                                         value: "Anomalia",
-                                        fill: "#EF4444",
+                                        fill: severidade.alta.cor,
                                         fontSize: 12,
                                     }}
                                 />
@@ -199,7 +200,7 @@ function TendenciaAnomaliaCard({ clienteId, tagName, unidade, horas = 6, dataAno
                             <Line
                                 type="monotone"
                                 dataKey="valor"
-                                stroke="#60A5FA"
+                                stroke={indigo.claro}
                                 strokeWidth={3}
                                 dot={renderDot}
                                 activeDot={{ r: 6 }}
@@ -213,11 +214,11 @@ function TendenciaAnomaliaCard({ clienteId, tagName, unidade, horas = 6, dataAno
                                 mt: 2,
                                 p: 2,
                                 borderRadius: 2,
-                                backgroundColor: "#111827",
-                                border: "1px solid #374151",
+                                backgroundColor: superficie.pagina,
+                                border: `1px solid ${superficie.borda}`,
                             }}
                         >
-                            <Typography sx={{ fontWeight: 800, color: "#EF4444" }}>
+                            <Typography sx={{ fontWeight: 800, color: severidade.alta.cor }}>
                                 Momento da anomalia
                             </Typography>
 

@@ -15,7 +15,8 @@ import GraficoDetalhe from "./GraficoDetalhe";
 import type { LinhaViu } from "./linhasDetalhe";
 import { duracaoEmTexto, equipamentoDoDetalhe, fraseDaFaixa, linhasDoQueViu, temGraficoNoDetalhe } from "./linhasDetalhe";
 
-const BORDA = "1px solid #374151";
+import { superficie } from "../../theme/theme";
+const BORDA = `1px solid ${superficie.borda}`;
 const quebrar = { overflowWrap: "anywhere" } as const;
 
 interface DetalheTecnicoProps {
@@ -340,7 +341,7 @@ function DetalheTecnico({ id, clienteId, tagName, escopo, inicio, fim, aoSaberDo
         <Box
             component="section"
             aria-label="Detalhe técnico"
-            sx={{ mt: 3, p: 3, borderRadius: 3, backgroundColor: "#1F2937", border: BORDA }}
+            sx={{ mt: 3, p: 3, borderRadius: 3, backgroundColor: superficie.card, border: BORDA }}
         >
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
                 <TroubleshootIcon color="primary" />

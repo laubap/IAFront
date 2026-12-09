@@ -8,6 +8,7 @@ import NomeTag, { LegendaTags } from "../../NomeTag/NomeTag";
 import { tagsNoTexto } from "../../../utils/nomeTag";
 import { mostrarRiscoAnomalia } from "../../../services/anomalias";
 
+import { superficie } from "../../../theme/theme";
 interface Props {
     mensagem: string;
     // Cliente da anomalia: os nomes de tag dele aparecem curtos na mensagem.
@@ -53,8 +54,8 @@ function AnaliseInteligenteCard({
     return (
         <Box
             sx={{
-                backgroundColor: "#1F2937",
-                border: "1px solid #374151",
+                backgroundColor: superficie.card,
+                border: `1px solid ${superficie.borda}`,
                 borderRadius: 3,
                 p: 3,
             }}

@@ -5,6 +5,7 @@ import { listarFeedbacksAnomalia } from "../../../services/anomalias";
 import type { FeedbackAnomalia } from "../../../services/anomalias";
 
 
+import { superficie, texto, severidade } from "../../../theme/theme";
 interface Props {
     anomaliaId: number;
     onRegistrarNovo: () => void;
@@ -29,8 +30,8 @@ function FeedbackHistoricoCard({ anomaliaId, onRegistrarNovo }: Props) {
                 mt: 3,
                 p: 3,
                 borderRadius: 3,
-                backgroundColor: "#1F2937",
-                border: "1px solid #374151",
+                backgroundColor: superficie.card,
+                border: `1px solid ${superficie.borda}`,
             }}
         >
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
@@ -69,21 +70,21 @@ function FeedbackHistoricoCard({ anomaliaId, onRegistrarNovo }: Props) {
                                 mb: 2,
                                 p: 2,
                                 borderRadius: 2,
-                                backgroundColor: "#111827",
-                                border: "1px solid #374151",
+                                backgroundColor: superficie.pagina,
+                                border: `1px solid ${superficie.borda}`,
                             }}
                         >
                             <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mb: 2 }}>
                                 <Chip
                                     label={feedback.categoriaFalha ?? "Categoria não informada"}
                                     size="small"
-                                    sx={{ backgroundColor: "#1E3A8A", color: "#E5E7EB" }}
+                                    sx={{ backgroundColor: "rgba(91, 95, 214, 0.25)", color: texto.principal }}
                                 />
 
                                 <Chip
                                     label={feedback.tipoFalha ?? "Tipo de falha não informado"}
                                     size="small"
-                                    sx={{ backgroundColor: "#92400E", color: "#E5E7EB" }}
+                                    sx={{ backgroundColor: severidade.media.fundo, color: texto.principal }}
                                 />
                             </Box>
 
@@ -103,7 +104,7 @@ function FeedbackHistoricoCard({ anomaliaId, onRegistrarNovo }: Props) {
                                 {feedback.acaoTomada || "Nenhuma ação informada."}
                             </Typography>
 
-                            <Typography sx={{ fontSize: 13, color: "#9CA3AF" }}>
+                            <Typography sx={{ fontSize: 13, color: texto.secundario }}>
                                 Registrado em{" "}
                                 {new Date(feedback.dataRegistro).toLocaleString("pt-BR")}
                             </Typography>

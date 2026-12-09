@@ -8,6 +8,7 @@ import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import { leituraComUnidade, temEscala, valorConvertido } from "../../../utils/unidade";
 import { mostrarRiscoAnomalia } from "../../../services/anomalias";
 
+import { superficie, texto } from "../../../theme/theme";
 interface Props {
     valor: number;
     // Unidade da tag (catálogo do Bridge). Com escala ("% x10"), mostra também o valor convertido.
@@ -82,8 +83,8 @@ function InfoBox({
     return (
         <Box
             sx={{
-                backgroundColor: "#1F2937",
-                border: "1px solid #374151",
+                backgroundColor: superficie.card,
+                border: `1px solid ${superficie.borda}`,
                 borderRadius: 2,
                 p: 2,
             }}
@@ -91,7 +92,7 @@ function InfoBox({
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                 {icon}
 
-                <Typography sx={{ color: "#9CA3AF", fontSize: 13 }}>
+                <Typography sx={{ color: texto.secundario, fontSize: 13 }}>
                     {titulo}
                 </Typography>
             </Box>

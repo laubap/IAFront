@@ -21,6 +21,7 @@ import {
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import RefreshIcon from "@mui/icons-material/Refresh";
+import CircleIcon from "@mui/icons-material/Circle";
 
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
 import FeedbackAnomaliaDialog from "../../components/FeedbackAnomaliaDialog/FeedbackAnomaliaDialog";
@@ -33,6 +34,7 @@ import type { AnomaliaRegistrada } from "../../services/anomalias";
 import { agruparEpisodios, episodioDoAviso, INTERVALO_EPISODIO_MIN, lerAviso } from "../../utils/episodiosAnomalia";
 import { separarMensagem } from "../../utils/mensagemIA";
 import { tagComDescricao, textoComTagsCurtas } from "../../utils/nomeTag";
+import { indigo, severidade } from "../../theme/theme";
 
 // Sem status (Pendente/Confirmada/Descartada) nem "Mostrar descartadas": a rota GET /api/anomalias não
 // devolve o Status, então o chip ficava sempre "Pendente" e a chave não fazia nada. Voltam quando a
@@ -231,6 +233,16 @@ function Anomalias() {
         return "success";
     }
 
+    // Cor da barra vertical da linha: a mesma classificação do selo de risco.
+    function corBarraRisco(risco: string | null) {
+        const cor = corRisco(risco);
+
+        if (cor === "error") return severidade.alta.cor;
+        if (cor === "warning") return severidade.media.cor;
+
+        return severidade.baixa.cor;
+    }
+
     function alternarDiagnostico(chave: string) {
         setDiagnosticoAberto((atual) =>
             atual === chave ? null : chave
@@ -317,12 +329,7 @@ function Anomalias() {
                 </Alert>
             )}
 
-            <Card
-                sx={{
-                    backgroundColor: "#1F2937",
-                    borderRadius: 3,
-                }}
-            >
+            <Card>
                 <CardContent>
                     <Table>
                         <TableHead>
@@ -354,15 +361,22 @@ function Anomalias() {
                                             sx={{
                                                 scrollMarginTop: `${ALTURA_TOPO_PX + 24}px`,
                                                 ...(destacado && {
-                                                    backgroundColor: "rgba(37, 99, 235, 0.16)",
-                                                    boxShadow: "inset 4px 0 0 #60A5FA",
+                                                    backgroundColor: "rgba(91, 95, 214, 0.16)",
+                                                    boxShadow: `inset 4px 0 0 ${indigo.claro}`,
                                                 }),
                                             }}
                                         >
-                                            <TableCell sx={{ minWidth: 180, maxWidth: 260 }}>
-                                                <Typography sx={{ fontWeight: 700 }}>
-                                                    <NomeTag tag={anomalia.tagName} />
-                                                </Typography>
+                                            <TableCell
+                                                sx={{
+                                                    minWidth: 180,
+                                                    maxWidth: 260,
+                                                    // Barra vertical na cor do risco (só quando o Risco aparece na tela).
+                                                    ...(mostrarRiscoAnomalia && {
+                                                        boxShadow: `inset 4px 0 0 ${corBarraRisco(anomalia.classificacaoRisco)}`,
+                                                    }),
+                                                }}
+                                            >
+                                                <NomeTag tag={anomalia.tagName} duasLinhas />
                                             </TableCell>
 
                                             <TableCell sx={{ whiteSpace: "nowrap" }}>
@@ -418,6 +432,7 @@ function Anomalias() {
                                                             anomalia.classificacaoRisco
                                                         )}
                                                         size="small"
+                                                        icon={<CircleIcon sx={{ fontSize: 9, "&&": { color: "inherit" } }} />}
                                                     />
                                                 </TableCell>
                                             )}

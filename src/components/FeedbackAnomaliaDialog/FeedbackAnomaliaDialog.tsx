@@ -29,6 +29,7 @@ import { useCliente } from "../../contexts/ClienteContext";
 import NomeTag from "../NomeTag/NomeTag";
 import NovoConhecimentoRapidoDialog from "./NovoConhecimentoRapidoDialog";
 
+import { superficie, texto, indigo } from "../../theme/theme";
 interface Props {
     open: boolean;
     onClose: () => void;
@@ -352,8 +353,8 @@ function FeedbackAnomaliaDialog({
                                         mb: 2.5,
                                         p: 2,
                                         borderRadius: 2,
-                                        backgroundColor: "#111827",
-                                        border: "1px solid #374151",
+                                        backgroundColor: superficie.pagina,
+                                        border: `1px solid ${superficie.borda}`,
                                     }}
                                 >
                                     <Typography
@@ -398,13 +399,13 @@ function FeedbackAnomaliaDialog({
                                                             sx={{
                                                                 color: selecionada
                                                                     ? "#FFFFFF"
-                                                                    : "#E5E7EB",
+                                                                    : texto.principal,
                                                                 backgroundColor:
                                                                     selecionada
-                                                                        ? "#2563EB"
+                                                                        ? indigo.principal
                                                                         : "transparent",
                                                                 border:
-                                                                    "1px solid #4B5563",
+                                                                    `1px solid ${superficie.bordaCampo}`,
                                                             }}
                                                         />
                                                     );
@@ -455,7 +456,7 @@ function FeedbackAnomaliaDialog({
                                     mb: 1,
                                 }}
                             >
-                                <PsychologyIcon sx={{ color: "#60A5FA" }} />
+                                <PsychologyIcon sx={{ color: indigo.claro }} />
 
                                 <Typography
                                     variant="h6"
@@ -592,8 +593,8 @@ function AvaliacaoRapida({
                 p: 2,
                 mb: 2,
                 borderRadius: 2,
-                border: "1px solid #374151",
-                backgroundColor: "#111827",
+                border: `1px solid ${superficie.borda}`,
+                backgroundColor: superficie.pagina,
             }}
         >
             <Typography sx={{ fontWeight: 700, mb: 1.5 }}>

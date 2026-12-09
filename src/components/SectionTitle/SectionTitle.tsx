@@ -12,23 +12,18 @@ function SectionTitle({ titulo, subtitulo, icon }: SectionTitleProps) {
         <Box sx={{ mb: 3 }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
                 {icon && (
-                    <Box sx={{ color: "#60A5FA", display: "flex" }}>
+                    <Box sx={{ color: "primary.light", display: "flex" }}>
                         {icon}
                     </Box>
                 )}
 
-                <Typography 
-                variant="h4" sx={{
-                     fontWeight: 800,
-                      color: "#F9FAFB",}}>
+                <Typography variant="h4" sx={{ color: "text.primary" }}>
                     {titulo}
                 </Typography>
             </Box>
 
             {subtitulo && (
-                <Typography  sx={{ 
-                    mt: 0.5,
-                    color: "#F9FAFB",}}>
+                <Typography sx={{ mt: 0.5, color: "text.secondary" }}>
                     {subtitulo}
                 </Typography>
             )}

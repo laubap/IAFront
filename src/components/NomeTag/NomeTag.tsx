@@ -15,9 +15,11 @@ interface NomeTagProps {
     semDescricao?: boolean;
     // Nome completo em vez do curto (telas com tags de vários clientes).
     completo?: boolean;
+    // Código em negrito numa linha e a descrição embaixo (tabelas). Mesmo texto, só empilhado.
+    duasLinhas?: boolean;
 }
 
-function NomeTag({ tag, semDescricao = false, completo = false }: NomeTagProps) {
+function NomeTag({ tag, semDescricao = false, completo = false, duasLinhas = false }: NomeTagProps) {
     const { dadosDaTag } = useCliente();
     const nome = tag.trim();
     const codigo = completo ? nome : tagCurta(nome);
@@ -25,6 +27,26 @@ function NomeTag({ tag, semDescricao = false, completo = false }: NomeTagProps) 
     const descricao = semDescricao ? "" : descricaoParaMostrar(dados);
     const dica = [nome, descricaoComUnidade(dados)].filter(Boolean).join(" · ");
     if (dica === codigo) return <>{codigo}</>;
+
+    if (duasLinhas) {
+        return (
+            <Tooltip title={dica}>
+                <Box component="span" sx={{ display: "block" }}>
+                    <Box component="span" sx={{ display: "block", fontWeight: 700 }}>
+                        {codigo}
+                    </Box>
+                    {descricao && (
+                        <Box
+                            component="span"
+                            sx={{ display: "block", fontWeight: 400, fontSize: 12, color: "text.secondary" }}
+                        >
+                            {descricao}
+                        </Box>
+                    )}
+                </Box>
+            </Tooltip>
+        );
+    }
 
     return (
         <Tooltip title={dica}>
