@@ -7,6 +7,7 @@ import IndicadoresIaCard from "../AI/IndicadoresIaCard";
 import TendenciaAnomaliaCard from "../AI/TendenciaAnomaliaCard";
 import FeedbackHistoricoCard from "../AI/FeedbackHistoricoCard";
 import DetalheTecnico from "../DetalheTecnico/DetalheTecnico";
+import MensagemIA from "../MensagemIA/MensagemIA";
 import { useCliente } from "../../contexts/ClienteContext";
 
 import { superficie, severidade } from "../../theme/theme";
@@ -100,6 +101,14 @@ function AnomaliaDiagnosticCard({ anomalia, episodio, onRegistrarCausa }: Props)
                 fim={episodio?.fim ?? anomalia.dataDeteccao}
                 aoSaberDoGrafico={setTemGrafico}
             />
+
+            {/* Com o Detalhe técnico, o card "Análise Inteligente" (que traz as ações da mensagem da anomalia)
+                fica escondido e a mensagem do detalhe não leva ações: mostra só a caixa de ações. */}
+            {!cardsAntigos && (
+                <Box sx={{ "&:not(:empty)": { mt: 3 } }}>
+                    <MensagemIA mensagem={anomalia.mensagem} clienteId={anomalia.clienteId} somenteAcoes />
+                </Box>
+            )}
 
             {cardsAntigos && (
                 <TendenciaAnomaliaCard

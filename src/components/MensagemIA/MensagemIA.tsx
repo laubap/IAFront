@@ -13,8 +13,19 @@ import { textoComTagsCurtas } from "../../utils/nomeTag";
 // Texto longo (nomes de tag, números) quebra em qualquer ponto em vez de sair da caixa.
 const quebrar = { whiteSpace: "pre-line", overflowWrap: "anywhere" } as const;
 
-function MensagemIA({ mensagem, clienteId }: { mensagem: string | null | undefined; clienteId: string }) {
-    const { texto, acoes } = separarMensagem(textoComTagsCurtas(mensagem ?? "", clienteId));
+interface MensagemIAProps {
+    mensagem: string | null | undefined;
+    clienteId: string;
+    // Só a caixa "Ações recomendadas" (nada, se a mensagem não traz ações). Para o diagnóstico com o Detalhe
+    // técnico, cuja mensagem própria não leva as ações (contrato: "sem ações recomendadas").
+    somenteAcoes?: boolean;
+}
+
+function MensagemIA({ mensagem, clienteId, somenteAcoes = false }: MensagemIAProps) {
+    const { texto: textoCompleto, acoes } = separarMensagem(textoComTagsCurtas(mensagem ?? "", clienteId));
+    const texto = somenteAcoes ? "" : textoCompleto;
+
+    if (somenteAcoes && acoes.length === 0) return null;
 
     if (!texto && acoes.length === 0) {
         return <Typography color="text.secondary">Sem mensagem da IA.</Typography>;
