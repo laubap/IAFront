@@ -270,18 +270,26 @@ const theme = createTheme({
                 sizeSmall: {
                     minHeight: 32,
                 },
-                outlinedPrimary: {
-                    color: indigo.claro,
-                    borderColor: alpha(indigo.principal, 0.6),
-                    "&:hover": {
-                        borderColor: indigo.claro,
-                        backgroundColor: alpha(indigo.principal, 0.12),
+            },
+            variants: [
+                {
+                    props: { variant: "outlined", color: "primary" },
+                    style: {
+                        color: indigo.claro,
+                        borderColor: alpha(indigo.principal, 0.6),
+                        "&:hover": {
+                            borderColor: indigo.claro,
+                            backgroundColor: alpha(indigo.principal, 0.12),
+                        },
                     },
                 },
-                textPrimary: {
-                    color: indigo.claro,
+                {
+                    props: { variant: "text", color: "primary" },
+                    style: {
+                        color: indigo.claro,
+                    },
                 },
-            },
+            ],
         },
 
         // Campos de 40 px (tamanho "small") em todo o front.
