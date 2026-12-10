@@ -150,15 +150,11 @@ function Dashboard() {
             </Grid>
 
             <Grid container spacing={3}>
-                <Grid size={{ xs: 12, md: 4 }}>
+                <Grid size={{ xs: 12, md: 6 }}>
                     <StatusCard titulo="Tags Configuradas" valor={dados?.totalTagsConfiguradas ?? "-"} cor={texto.apagado} />
                 </Grid>
 
-                <Grid size={{ xs: 12, md: 4 }}>
-                    <StatusCard titulo="Sistema" valor="Online" cor={severidade.baixa.cor} />
-                </Grid>
-
-                <Grid size={{ xs: 12, md: 4 }}>
+                <Grid size={{ xs: 12, md: 6 }}>
                     <StatusCard titulo="Cliente" valor={clienteId} cor={texto.apagado} />
                 </Grid>
 
