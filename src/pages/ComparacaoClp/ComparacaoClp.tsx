@@ -3,6 +3,9 @@ import { Link as RouterLink } from "react-router-dom";
 import {
     Alert,
     Box,
+    Button,
+    Card,
+    CardContent,
     Chip,
     CircularProgress,
     Link,
@@ -15,6 +18,8 @@ import {
 } from "@mui/material";
 
 import CompareArrowsIcon from "@mui/icons-material/CompareArrows";
+import CircleIcon from "@mui/icons-material/Circle";
+import VisibilityIcon from "@mui/icons-material/Visibility";
 
 import NomeTag from "../../components/NomeTag/NomeTag";
 import SectionTitle from "../../components/SectionTitle/SectionTitle";
@@ -36,7 +41,8 @@ const CASO_EXEMPLO: Periodo = { inicio: "2026-12-02T16:00", fim: "2026-12-02T18:
 
 const TEXTO_SO_IA = "Pode ser previsão ou alarme falso; abra o diagnóstico.";
 
-const COR_ORIGEM = { IA: "#60A5FA", CLP: "#F59E0B" } as const;
+// Cor de cada origem (nomes da paleta do tema): IA em azul, CLP em âmbar.
+const COR_ORIGEM = { IA: "info", CLP: "warning" } as const;
 
 interface Resposta {
     pedido: Periodo;
@@ -95,27 +101,29 @@ function hora(texto: string): string {
 
 function Cartao({ titulo, valor, destaque, nota }: { titulo: string; valor: number; destaque?: boolean; nota?: string }) {
     return (
-        <Box
-            sx={{
-                p: 2,
-                borderRadius: 2,
-                backgroundColor: "#1F2937",
-                border: "1px solid",
-                borderColor: destaque ? COR_ORIGEM.IA : "#374151",
-            }}
-        >
-            <Typography sx={{ color: destaque ? COR_ORIGEM.IA : "#9CA3AF", fontSize: 13, fontWeight: destaque ? 600 : 400 }}>
-                {titulo}
-            </Typography>
-            <Typography sx={{ fontWeight: 800, fontSize: destaque ? 32 : 24, mt: 0.5 }}>
-                {valor.toLocaleString("pt-BR")}
-            </Typography>
-            {nota && (
-                <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
-                    {nota}
+        <Card sx={destaque ? { borderColor: `${COR_ORIGEM.IA}.main` } : undefined}>
+            <CardContent>
+                <Typography
+                    sx={{
+                        color: destaque ? `${COR_ORIGEM.IA}.light` : "text.secondary",
+                        fontSize: 13,
+                        fontWeight: destaque ? 600 : 400,
+                    }}
+                >
+                    {titulo}
                 </Typography>
-            )}
-        </Box>
+                <Typography
+                    sx={{ fontWeight: 700, fontSize: destaque ? 32 : 24, fontVariantNumeric: "tabular-nums", mt: 0.5 }}
+                >
+                    {valor.toLocaleString("pt-BR")}
+                </Typography>
+                {nota && (
+                    <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
+                        {nota}
+                    </Typography>
+                )}
+            </CardContent>
+        </Card>
     );
 }
 
@@ -124,8 +132,9 @@ function Origem({ origem }: { origem: EventoComparacao["origem"] }) {
         <Chip
             size="small"
             label={origem}
-            variant="outlined"
-            sx={{ color: COR_ORIGEM[origem], borderColor: COR_ORIGEM[origem], fontWeight: 700 }}
+            color={COR_ORIGEM[origem]}
+            icon={<CircleIcon sx={{ fontSize: 9, "&&": { color: "inherit" } }} />}
+            sx={{ fontWeight: 700 }}
         />
     );
 }
@@ -134,10 +143,10 @@ function TagsDoEvento({ evento }: { evento: EventoComparacao }) {
     const tags = evento.origem === "IA" ? [evento.tag] : evento.tags;
     if (tags.length === 0) return <>—</>;
     return (
-        <Box sx={{ display: "flex", flexDirection: "column" }}>
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
             {tags.map((tag) => (
                 <span key={tag}>
-                    <NomeTag tag={tag} />
+                    <NomeTag tag={tag} duasLinhas />
                 </span>
             ))}
         </Box>
@@ -299,85 +308,99 @@ function ComparacaoClp() {
                     {eventos.length === 0 ? (
                         <Typography color="text.secondary">Nenhuma anomalia nem alarme do CLP no período.</Typography>
                     ) : (
-                        <Box sx={{ overflowX: "auto" }}>
-                            <Table size="small">
-                                <TableHead>
-                                    <TableRow>
-                                        {[
-                                            "Hora",
-                                            "Origem",
-                                            "Tag",
-                                            "Descrição",
-                                            "Valor / limite do CLP",
-                                            "Par",
-                                            "IA antes do CLP",
-                                        ].map((titulo) => (
-                                            <TableCell key={titulo} sx={{ color: "text.secondary", fontWeight: 500 }}>
-                                                {titulo}
-                                            </TableCell>
-                                        ))}
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {eventos.map((evento) => {
-                                        const minutos = evento.pares.length > 0 ? evento.diferencaMin : null;
-                                        const soIa = evento.origem === "IA" && evento.pares.length === 0;
-                                        const pares = paresDo(evento, eventos);
+                        <Card>
+                            <CardContent sx={{ overflowX: "auto" }}>
+                                <Table>
+                                    <TableHead>
+                                        <TableRow>
+                                            {[
+                                                "Hora",
+                                                "Origem",
+                                                "Tag",
+                                                "Descrição",
+                                                "Valor / limite do CLP",
+                                                "Par",
+                                                "IA antes do CLP",
+                                            ].map((titulo) => (
+                                                <TableCell key={titulo}>{titulo}</TableCell>
+                                            ))}
+                                        </TableRow>
+                                    </TableHead>
+                                    <TableBody>
+                                        {eventos.map((evento) => {
+                                            const minutos = evento.pares.length > 0 ? evento.diferencaMin : null;
+                                            const soIa = evento.origem === "IA" && evento.pares.length === 0;
+                                            const pares = paresDo(evento, eventos);
 
-                                        return (
-                                            <TableRow key={evento.id} sx={{ verticalAlign: "top" }}>
-                                                <TableCell sx={{ whiteSpace: "nowrap" }}>{hora(evento.inicio)}</TableCell>
-                                                <TableCell>
-                                                    <Origem origem={evento.origem} />
-                                                </TableCell>
-                                                <TableCell>
-                                                    <TagsDoEvento evento={evento} />
-                                                </TableCell>
-                                                <TableCell sx={{ minWidth: 200 }}>
-                                                    {descricaoDoEvento(evento)}
-                                                    {evento.origem === "IA" && (
-                                                        <Link
-                                                            component={RouterLink}
-                                                            to={enderecoDoAviso(
-                                                                evento.tag,
-                                                                evento.inicio,
-                                                                evento.anomaliaId
-                                                            )}
-                                                            variant="body2"
-                                                            sx={{ display: "block", mt: 0.5 }}
-                                                        >
-                                                            abrir o diagnóstico
-                                                        </Link>
-                                                    )}
-                                                </TableCell>
-                                                <TableCell sx={{ minWidth: 160 }}>{valorELimite(evento)}</TableCell>
-                                                <TableCell sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>
-                                                    {pares.length === 0
-                                                        ? "—"
-                                                        : pares.map((par) => <Box key={par.id}>{textoDoPar(par)}</Box>)}
-                                                </TableCell>
-                                                <TableCell sx={{ minWidth: 140 }}>
-                                                    <Typography
-                                                        variant="body2"
+                                            return (
+                                                <TableRow key={evento.id} hover sx={{ verticalAlign: "top" }}>
+                                                    <TableCell
                                                         sx={{
-                                                            fontWeight: minutos !== null && minutos > 0 ? 700 : 400,
-                                                            color: minutos !== null && minutos > 0 ? COR_ORIGEM.IA : "inherit",
+                                                            whiteSpace: "nowrap",
+                                                            // Barra vertical na cor da origem, como a do risco em Anomalias.
+                                                            boxShadow: (theme) =>
+                                                                `inset 4px 0 0 ${theme.palette[COR_ORIGEM[evento.origem]].main}`,
                                                         }}
                                                     >
-                                                        {textoDiferenca(evento)}
-                                                    </Typography>
-                                                    {soIa && (
-                                                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                                                            {TEXTO_SO_IA}
+                                                        {hora(evento.inicio)}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Origem origem={evento.origem} />
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <TagsDoEvento evento={evento} />
+                                                    </TableCell>
+                                                    <TableCell sx={{ minWidth: 200 }}>
+                                                        {descricaoDoEvento(evento)}
+                                                        {evento.origem === "IA" && (
+                                                            <Button
+                                                                component={RouterLink}
+                                                                to={enderecoDoAviso(
+                                                                    evento.tag,
+                                                                    evento.inicio,
+                                                                    evento.anomaliaId
+                                                                )}
+                                                                size="small"
+                                                                variant="outlined"
+                                                                startIcon={<VisibilityIcon />}
+                                                                sx={{ display: "flex", width: "fit-content", mt: 1, whiteSpace: "nowrap" }}
+                                                            >
+                                                                abrir o diagnóstico
+                                                            </Button>
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell sx={{ minWidth: 160 }}>{valorELimite(evento)}</TableCell>
+                                                    <TableCell sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>
+                                                        {pares.length === 0
+                                                            ? "—"
+                                                            : pares.map((par) => <Box key={par.id}>{textoDoPar(par)}</Box>)}
+                                                    </TableCell>
+                                                    <TableCell sx={{ minWidth: 140 }}>
+                                                        <Typography
+                                                            variant="body2"
+                                                            sx={{
+                                                                fontWeight: minutos !== null && minutos > 0 ? 700 : 400,
+                                                                color:
+                                                                    minutos !== null && minutos > 0
+                                                                        ? `${COR_ORIGEM.IA}.light`
+                                                                        : "inherit",
+                                                            }}
+                                                        >
+                                                            {textoDiferenca(evento)}
                                                         </Typography>
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        );
-                                    })}
-                                </TableBody>
-                            </Table>
-                        </Box>
+                                                        {soIa && (
+                                                            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                                                                {TEXTO_SO_IA}
+                                                            </Typography>
+                                                        )}
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })}
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
+                        </Card>
                     )}
                 </>
             )}
