@@ -15,8 +15,8 @@ import {
 import type { SerieDetalhe } from "../../services/detalheTecnico";
 import { formatarValor } from "../../utils/numero";
 
-import { superficie, texto, indigo, severidade } from "../../theme/theme";
-const COR = { medido: indigo.claro, anomalia: severidade.alta.cor, faixa: severidade.baixa.cor, inicio: severidade.media.cor, grade: superficie.borda, eixo: texto.secundario };
+import { superficie, texto, corSerie, severidade } from "../../theme/theme";
+const COR = { medido: corSerie.medido, anomalia: severidade.alta.cor, faixa: severidade.baixa.cor, inicio: severidade.media.cor, grade: superficie.borda, eixo: texto.secundario };
 const MINUTO = 60_000;
 // Acima disso os pontos anômalos viram só a linha vermelha.
 const MAXIMO_MARCADORES = 200;

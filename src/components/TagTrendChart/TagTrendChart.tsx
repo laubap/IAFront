@@ -13,7 +13,7 @@ import {
 
 import { formatarValor } from "../../utils/numero";
 
-import { superficie, texto, indigo, severidade } from "../../theme/theme";
+import { superficie, texto, corSerie, severidade } from "../../theme/theme";
 interface HistoricoItem {
     dataHora: string;
     // null: minuto sem valor (a linha fica com um buraco).
@@ -139,7 +139,7 @@ function TagTrendChart({
                         type="monotone"
                         dataKey="valor"
                         name={rotuloLinha ?? "Valor"}
-                        stroke={indigo.claro}
+                        stroke={corSerie.medido}
                         strokeWidth={denso ? 1.5 : 3}
                         dot={false}
                         isAnimationActive={!denso}
@@ -162,7 +162,7 @@ function TagTrendChart({
 
             {(faixas.length > 0 || segundaLinha) && (
                 <Box sx={{ display: "flex", gap: 3, flexWrap: "wrap", mt: 1, justifyContent: "center" }}>
-                    <Legenda cor={indigo.claro} rotulo={rotuloLinha ?? "Valores do período"} linha />
+                    <Legenda cor={corSerie.medido} rotulo={rotuloLinha ?? "Valores do período"} linha />
                     {segundaLinha && (
                         <Legenda
                             cor={segundaLinha.cor}

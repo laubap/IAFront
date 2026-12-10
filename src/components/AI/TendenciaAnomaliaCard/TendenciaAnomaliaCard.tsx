@@ -17,7 +17,7 @@ import { lerHistoricoTag } from "../../../services/anomalias";
 import type { PontoHistorico } from "../../../services/anomalias";
 import { formatarValor } from "../../../utils/numero";
 
-import { superficie, texto, indigo, severidade } from "../../../theme/theme";
+import { superficie, texto, corSerie, severidade } from "../../../theme/theme";
 // GET /api/tags/historico/{clienteId}/{tagName} (services/anomalias; modo falso VITE_ANOMALIAS_FAKE).
 type HistoricoItem = PontoHistorico;
 
@@ -200,7 +200,7 @@ function TendenciaAnomaliaCard({ clienteId, tagName, unidade, horas = 6, dataAno
                             <Line
                                 type="monotone"
                                 dataKey="valor"
-                                stroke={indigo.claro}
+                                stroke={corSerie.medido}
                                 strokeWidth={3}
                                 dot={renderDot}
                                 activeDot={{ r: 6 }}

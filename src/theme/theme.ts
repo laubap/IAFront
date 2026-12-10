@@ -25,6 +25,12 @@ export const indigo = {
     escuro: "#4A4EBD",
 } as const;
 
+// Linhas de dado nos gráficos. O medido é azul de propósito: os textos de ajuda dizem "Linha azul" (e
+// "lilás" para o estimado), e o índigo fica reservado aos destaques.
+export const corSerie = {
+    medido: "#60A5FA",
+} as const;
+
 // Severidade: cor do ponto/barra, fundo da pílula (cor a 15%) e borda (cor a 35%).
 function nivel(cor: string) {
     return { cor, fundo: alpha(cor, 0.15), borda: alpha(cor, 0.35) };
