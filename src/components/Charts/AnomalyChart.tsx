@@ -7,6 +7,8 @@ import {
     ResponsiveContainer,
 } from "recharts";
 
+import { raio, severidade, superficie, texto } from "../../theme/theme";
+
 interface AnomalyChartProps {
     totalAnomalias: number;
     totalTags: number;
@@ -16,8 +18,8 @@ function AnomalyChart({ totalAnomalias, totalTags }: AnomalyChartProps) {
     const normais = Math.max(totalTags - totalAnomalias, 0);
 
     const data = [
-        { name: "Normais", value: normais, color: "#22C55E" },
-        { name: "Anomalias", value: totalAnomalias, color: "#EF4444" },
+        { name: "Normais", value: normais, color: severidade.baixa.cor },
+        { name: "Anomalias", value: totalAnomalias, color: severidade.alta.cor },
     ];
 
     return (
@@ -31,6 +33,7 @@ function AnomalyChart({ totalAnomalias, totalTags }: AnomalyChartProps) {
                         innerRadius={65}
                         outerRadius={95}
                         paddingAngle={4}
+                        stroke="none"
                     >
                         {data.map((entry) => (
                             <Cell key={entry.name} fill={entry.color} />
@@ -39,10 +42,11 @@ function AnomalyChart({ totalAnomalias, totalTags }: AnomalyChartProps) {
 
                     <Tooltip
                         contentStyle={{
-                            backgroundColor: "#111827",
-                            border: "1px solid #374151",
-                            borderRadius: 8,
+                            backgroundColor: superficie.elevada,
+                            border: `1px solid ${superficie.borda}`,
+                            borderRadius: raio.controle,
                         }}
+                        itemStyle={{ color: texto.principal }}
                     />
                 </PieChart>
             </ResponsiveContainer>

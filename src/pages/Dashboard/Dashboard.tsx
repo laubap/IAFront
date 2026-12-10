@@ -16,6 +16,8 @@ import DashboardIcon from "@mui/icons-material/Dashboard";
 import QuickActions from "../../components/QuickActions/QuickActions";
 import PriorityPanel from "../../components/PriorityPanel/PriorityPanel";
 import NomeTag from "../../components/NomeTag/NomeTag";
+import PontoPilula from "../../components/PontoPilula/PontoPilula";
+import { corSerie, severidade, texto } from "../../theme/theme";
 import { mostrarRiscoAnomalia } from "../../services/anomalias";
 import { api } from "../../services/api";
 import { formatarValor } from "../../utils/numero";
@@ -61,6 +63,14 @@ interface DashboardGeral {
     ultimasAnomalias: Anomalia[];
 }
 
+// Itens das listas separados por uma linha fina.
+const linhaLista = {
+    py: 1.5,
+    borderBottom: "1px solid",
+    borderColor: "divider",
+    "&:last-child": { borderBottom: 0, pb: 0 },
+};
+
 function Dashboard() {
     const { clienteId } = useCliente();
     const [dados, setDados] = useState<DashboardGeral | null>(null);
@@ -87,19 +97,19 @@ function Dashboard() {
 
             <Grid container spacing={3} sx={{ mb: 3 }}>
                 <Grid size={{ xs: 12, md: 3 }}>
-                    <StatusCard titulo="Saúde Geral" valor={dados ? `${dados.saudeGeral}%` : "-"} cor="#22C55E" />
+                    <StatusCard titulo="Saúde Geral" valor={dados ? `${dados.saudeGeral}%` : "-"} cor={severidade.baixa.cor} />
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 3 }}>
-                    <StatusCard titulo="Processos" valor={dados?.totalProcessos ?? "-"} cor="#3B82F6" />
+                    <StatusCard titulo="Processos" valor={dados?.totalProcessos ?? "-"} cor={corSerie.medido} />
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 3 }}>
-                    <StatusCard titulo="Equipamentos" valor={dados?.totalEquipamentos ?? "-"} cor="#F59E0B" />
+                    <StatusCard titulo="Equipamentos" valor={dados?.totalEquipamentos ?? "-"} cor={texto.apagado} />
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 3 }}>
-                    <StatusCard titulo="Anomalias" valor={dados?.totalAnomalias ?? "-"} cor="#EF4444" />
+                    <StatusCard titulo="Anomalias" valor={dados?.totalAnomalias ?? "-"} cor={severidade.alta.cor} />
                 </Grid>
             </Grid>
 
@@ -141,15 +151,15 @@ function Dashboard() {
 
             <Grid container spacing={3}>
                 <Grid size={{ xs: 12, md: 4 }}>
-                    <StatusCard titulo="Tags Configuradas" valor={dados?.totalTagsConfiguradas ?? "-"} cor="#8B5CF6" />
+                    <StatusCard titulo="Tags Configuradas" valor={dados?.totalTagsConfiguradas ?? "-"} cor={texto.apagado} />
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 4 }}>
-                    <StatusCard titulo="Sistema" valor="Online" cor="#22C55E" />
+                    <StatusCard titulo="Sistema" valor="Online" cor={severidade.baixa.cor} />
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 4 }}>
-                    <StatusCard titulo="Cliente" valor={clienteId} cor="#06B6D4" />
+                    <StatusCard titulo="Cliente" valor={clienteId} cor={texto.apagado} />
                 </Grid>
 
                 <Grid size={{ xs: 12, md: 6 }}>
@@ -160,10 +170,11 @@ function Dashboard() {
                             </Typography>
                         ) : (
                             dados.ultimasAnomalias.map((anomalia) => (
-                                <Box key={anomalia.id} sx={{ mb: 2 }}>
+                                <Box key={anomalia.id} sx={linhaLista}>
                                     <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
                                         {mostrarRiscoAnomalia && (
                                             <Chip
+                                                icon={<PontoPilula />}
                                                 label={anomalia.classificacaoRisco ?? "sem risco"}
                                                 color={
                                                     anomalia.classificacaoRisco === "alto" ||
@@ -175,8 +186,8 @@ function Dashboard() {
                                             />
                                         )}
 
-                                        <Typography sx={{ fontWeight: 700 }}>
-                                            <NomeTag tag={anomalia.tagName} completo />
+                                        <Typography component="div" sx={{ fontWeight: 700 }}>
+                                            <NomeTag tag={anomalia.tagName} completo duasLinhas />
                                         </Typography>
                                     </Box>
 
@@ -203,7 +214,7 @@ function Dashboard() {
                             </Typography>
                         ) : (
                             dados.equipamentos.map((equipamento) => (
-                                <Box key={equipamento.id} sx={{ mb: 2 }}>
+                                <Box key={equipamento.id} sx={linhaLista}>
                                     <Typography sx={{ fontWeight: 700 }}>
                                         {equipamento.nome}
                                     </Typography>
@@ -229,7 +240,7 @@ function Dashboard() {
                             </Typography>
                         ) : (
                             dados.processos.map((processo) => (
-                                <Box key={processo.id} sx={{ mb: 2 }}>
+                                <Box key={processo.id} sx={linhaLista}>
                                     <Typography sx={{ fontWeight: 700 }}>
                                         {processo.nome}
                                     </Typography>

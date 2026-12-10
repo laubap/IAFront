@@ -1,18 +1,18 @@
 import { Card, CardContent, Typography } from "@mui/material";
 
+import { texto } from "../../theme/theme";
+
 interface Props {
     titulo: string;
     valor: string | number;
     cor?: string;
 }
 
-function StatusCard({ titulo, valor, cor = "#2F80ED" }: Props) {
+function StatusCard({ titulo, valor, cor = texto.apagado }: Props) {
     return (
         <Card
             sx={{
-                backgroundColor: "#1F2937",
-                borderLeft: `6px solid ${cor}`,
-                borderRadius: 3,
+                boxShadow: `inset 4px 0 0 ${cor}`,
                 height: 130
             }}
         >

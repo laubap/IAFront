@@ -9,6 +9,8 @@ import {
     CartesianGrid,
 } from "recharts";
 
+import { corSerie, raio, superficie, texto } from "../../theme/theme";
+
 interface EquipamentoResumo {
     nome: string;
     criticidade: string | null;
@@ -34,17 +36,19 @@ function EquipmentChart({ equipamentos }: EquipmentChartProps) {
         <Box sx={{ height: 280 }}>
             <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                    <XAxis dataKey="nome" stroke="#9CA3AF" />
-                    <YAxis stroke="#9CA3AF" />
+                    <CartesianGrid strokeDasharray="3 3" stroke={superficie.borda} />
+                    <XAxis dataKey="nome" stroke={texto.secundario} />
+                    <YAxis stroke={texto.secundario} />
                     <Tooltip
+                        cursor={{ fill: superficie.hover }}
                         contentStyle={{
-                            backgroundColor: "#111827",
-                            border: "1px solid #374151",
-                            borderRadius: 8,
+                            backgroundColor: superficie.elevada,
+                            border: `1px solid ${superficie.borda}`,
+                            borderRadius: raio.controle,
                         }}
+                        itemStyle={{ color: texto.principal }}
                     />
-                    <Bar dataKey="criticidade" fill="#3B82F6" radius={[8, 8, 0, 0]} />
+                    <Bar dataKey="criticidade" fill={corSerie.medido} radius={[8, 8, 0, 0]} />
                 </BarChart>
             </ResponsiveContainer>
         </Box>

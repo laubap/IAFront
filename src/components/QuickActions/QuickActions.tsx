@@ -22,13 +22,7 @@ function QuickActions({ emLinha = false }: QuickActionsProps) {
     const navigate = useNavigate();
 
     return (
-        <Card
-            sx={{
-                backgroundColor: "#1F2937",
-                borderRadius: 3,
-                height: "100%",
-            }}
-        >
+        <Card sx={{ height: "100%" }}>
             <CardContent>
 
                 <Typography

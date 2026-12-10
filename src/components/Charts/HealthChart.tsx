@@ -1,6 +1,8 @@
 import { Box, Typography } from "@mui/material";
 import { RadialBarChart, RadialBar, ResponsiveContainer } from "recharts";
 
+import { severidade } from "../../theme/theme";
+
 interface HealthChartProps {
     saude: number;
 }
@@ -10,7 +12,7 @@ function HealthChart({ saude }: HealthChartProps) {
         {
             name: "Saúde",
             value: saude,
-            fill: saude >= 85 ? "#22C55E" : saude >= 60 ? "#F59E0B" : "#EF4444",
+            fill: saude >= 85 ? severidade.baixa.cor : saude >= 60 ? severidade.media.cor : severidade.alta.cor,
         },
     ];
 

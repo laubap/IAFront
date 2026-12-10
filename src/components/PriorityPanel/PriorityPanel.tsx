@@ -9,6 +9,8 @@ import {
 
 import SmartToyIcon from "@mui/icons-material/SmartToy";
 
+import PontoPilula from "../PontoPilula/PontoPilula";
+
 interface Prioridade {
     tipo: "equipamento" | "processo" | "tag";
     titulo: string;
@@ -51,10 +53,10 @@ function PriorityPanel({ prioridades }: PriorityPanelProps) {
     }
 
     return (
-        <Card sx={{ backgroundColor: "#1F2937", borderRadius: 3, height: "100%" }}>
+        <Card sx={{ height: "100%" }}>
             <CardContent>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 3 }}>
-                    <SmartToyIcon sx={{ color: "#60A5FA" }} />
+                    <SmartToyIcon sx={{ color: "primary.light" }} />
 
                     <Typography variant="h6">
                         Prioridades da IA
@@ -78,6 +80,7 @@ function PriorityPanel({ prioridades }: PriorityPanelProps) {
                                 </Typography>
 
                                 <Chip
+                                    icon={<PontoPilula />}
                                     label={item.nivel}
                                     color={corNivel(item.nivel)}
                                     size="small"
