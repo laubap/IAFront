@@ -15,6 +15,7 @@ import {
 import ModelTrainingIcon from "@mui/icons-material/ModelTraining";
 
 import AvisoTrava from "../../../components/AvisoTrava/AvisoTrava";
+import PontoPilula from "../../../components/PontoPilula/PontoPilula";
 import ProximoPasso from "../../../components/ProximoPasso/ProximoPasso";
 import SectionTitle from "../../../components/SectionTitle/SectionTitle";
 import { useCliente } from "../../../contexts/ClienteContext";
@@ -61,8 +62,6 @@ interface ResultadoAplicacao {
     mudaram: string[];
     comErro: { tagName: string; motivo: string }[];
 }
-
-const cartao = { backgroundColor: "#1F2937", borderRadius: 3 };
 
 function quantas(quantidade: number, singular: string, plural: string): string {
     return `${quantidade.toLocaleString("pt-BR")} ${quantidade === 1 ? singular : plural}`;
@@ -174,8 +173,8 @@ function TreinoLote() {
         const tag = porNome.get(opcao.fullName);
         return (
             <>
-                {tag && !tag.perfil && <Chip size="small" color="warning" variant="outlined" label="sem perfil" />}
-                {tag?.iaAtiva === false && <Chip size="small" variant="outlined" label="IA desligada" />}
+                {tag && !tag.perfil && <Chip size="small" color="warning" icon={<PontoPilula />} label="sem perfil" />}
+                {tag?.iaAtiva === false && <Chip size="small" icon={<PontoPilula />} label="IA desligada" />}
             </>
         );
     }
@@ -333,7 +332,7 @@ function TreinoLote() {
             )}
 
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                <Card sx={cartao}>
+                <Card>
                     <CardContent>
                         <Titulo numero={1} texto="Tags" />
 
@@ -369,7 +368,7 @@ function TreinoLote() {
                     </CardContent>
                 </Card>
 
-                <Card sx={cartao}>
+                <Card>
                     <CardContent>
                         <Titulo numero={2} texto="Período" />
                         <SeletorPeriodo
@@ -408,7 +407,7 @@ function TreinoLote() {
                 )}
 
                 {linhas.length > 0 && (
-                    <Card sx={cartao}>
+                    <Card>
                         <CardContent>
                             <Titulo numero={3} texto="Prévias e aplicar" />
 

@@ -17,6 +17,8 @@ import {
 
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 
+import PontoPilula from "../../../components/PontoPilula/PontoPilula";
+
 import type { AvisoTreinoPerfil } from "../../../services/treinoPerfil";
 import { tagCurta } from "../../../utils/nomeTag";
 import { estadosComPoucasAmostras } from "./estadosRegime";
@@ -35,7 +37,8 @@ function hora(texto: string | null): string {
         : data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
-const cabecalho = { color: "text.secondary", fontWeight: 500, whiteSpace: "nowrap" };
+// Cor e peso do cabeçalho vêm do tema.
+const cabecalho = { whiteSpace: "nowrap" };
 
 interface TabelaPreviasLoteProps {
     linhas: LinhaLote[];
@@ -181,7 +184,13 @@ function AprovarDaLinha({
     aoRefazer: (linha: LinhaLote) => void;
 }) {
     const botaoRefazer = (
-        <Button size="small" color="inherit" disabled={desabilitada} onClick={() => aoRefazer(linha)} sx={{ px: 0.5 }}>
+        <Button
+            size="small"
+            variant="outlined"
+            disabled={desabilitada}
+            onClick={() => aoRefazer(linha)}
+            sx={{ mt: 0.5, whiteSpace: "nowrap" }}
+        >
             Refazer a prévia
         </Button>
     );
@@ -193,7 +202,7 @@ function AprovarDaLinha({
         case "aplicando":
             return <CircularProgress size={18} aria-label="Aplicando" />;
         case "aplicada":
-            return <Chip size="small" color="success" variant="outlined" label={`aplicada às ${hora(linha.aplicadaEm)}`} />;
+            return <Chip size="small" color="success" icon={<PontoPilula />} label={`aplicada às ${hora(linha.aplicadaEm)}`} />;
         case "bloqueada":
             return (
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>
@@ -205,7 +214,7 @@ function AprovarDaLinha({
         case "mudou":
             return (
                 <Box>
-                    <Chip size="small" color="warning" variant="outlined" label="o perfil mudou" />
+                    <Chip size="small" color="warning" icon={<PontoPilula />} label="o perfil mudou" />
                     <Box>{botaoRefazer}</Box>
                 </Box>
             );
@@ -214,7 +223,7 @@ function AprovarDaLinha({
     if (previaVencida(linha, agora)) {
         return (
             <Box>
-                <Chip size="small" color="warning" variant="outlined" label="prévia vencida" />
+                <Chip size="small" color="warning" icon={<PontoPilula />} label="prévia vencida" />
                 <Box>{botaoRefazer}</Box>
             </Box>
         );
@@ -281,7 +290,7 @@ function TabelaPreviasLote({
                         const { descricao, unidade } = descricaoDe(linha.tagName);
 
                         return (
-                            <TableRow key={linha.tagName} data-linha={linha.tagName} sx={{ verticalAlign: "top" }}>
+                            <TableRow key={linha.tagName} hover data-linha={linha.tagName} sx={{ verticalAlign: "top" }}>
                                 <TableCell>
                                     <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
                                         <Typography sx={{ fontWeight: 600, color: "text.primary" }}>

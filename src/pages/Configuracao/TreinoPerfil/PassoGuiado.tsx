@@ -37,7 +37,7 @@ function Marcador({ numero, estado }: { numero: number; estado: EstadoPasso }) {
 
     if (estado === "feito") {
         return (
-            <Box sx={{ ...base, backgroundColor: "success.main", color: "#0B1220" }}>
+            <Box sx={{ ...base, backgroundColor: "success.main", color: "background.default" }}>
                 <CheckIcon sx={{ fontSize: 18 }} />
             </Box>
         );

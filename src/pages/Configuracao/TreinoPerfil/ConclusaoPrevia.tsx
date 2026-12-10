@@ -26,7 +26,7 @@ function ConclusaoPrevia({ simulacao, unidade, cortarEmZero }: ConclusaoPreviaPr
         <Box>
             <Typography sx={{ fontSize: 20, lineHeight: 1.45, color: "text.primary" }}>
                 Com este período, a IA passaria a considerar normal{" "}
-                <Box component="b" sx={{ color: "#F9FAFB" }}>
+                <Box component="b" sx={{ color: "text.primary" }}>
                     entre {nova}
                 </Box>
                 {atual ? ` (hoje: entre ${atual})` : " (hoje a tag não tem perfil)"}.
