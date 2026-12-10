@@ -150,7 +150,7 @@ function CadastrarTag() {
                 icon={<LocalOfferIcon />}
             />
 
-            <Card sx={{ backgroundColor: "#1F2937", borderRadius: 3, maxWidth: 960 }}>
+            <Card sx={{ maxWidth: 960 }}>
                 <CardContent>
                     {cadastroTagModoFake && (
                         <Alert variant="outlined" severity="warning" sx={{ mb: 3, color: "text.primary" }}>

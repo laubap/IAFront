@@ -23,12 +23,12 @@ function ProximoPasso({ texto, para, detalhe, children }: ProximoPassoProps) {
             sx={{
                 mt: 2,
                 p: 1.5,
-                border: "1px solid rgba(96, 165, 250, 0.55)",
-                borderRadius: 2,
-                backgroundColor: "rgba(96, 165, 250, 0.08)",
+                border: "1px solid rgba(139, 144, 240, 0.55)",
+                borderRadius: "12px",
+                backgroundColor: "rgba(91, 95, 214, 0.12)",
             }}
         >
-            <Typography variant="caption" sx={{ display: "block", mb: 1, color: "#93C5FD", fontWeight: 600 }}>
+            <Typography variant="caption" sx={{ display: "block", mb: 1, color: "primary.light", fontWeight: 600 }}>
                 PRÓXIMO PASSO
             </Typography>
             <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>

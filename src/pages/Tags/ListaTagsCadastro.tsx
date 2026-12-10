@@ -2,14 +2,16 @@ import { memo, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Box, Button, Checkbox, Chip, TextField, Typography } from "@mui/material";
 
+import PontoPilula from "../../components/PontoPilula/PontoPilula";
 import type { BridgeTag } from "../../contexts/ClienteContext";
+import { superficie } from "../../theme/theme";
 import { criarBuscaTags, LIMITE_TAGS } from "../../utils/buscaTag";
 import { descricaoComUnidade, tagCurta } from "../../utils/nomeTag";
 
 // A busca olha o código, a descrição, a unidade e o apelido.
 const buscarTags = criarBuscaTags<BridgeTag>((tag) => [tag.fullName, tag.descricao, tag.unidade, tag.apelido].join(" "));
 
-// "código · descrição · unidade"; sem a unidade quando a descrição já termina com ela.
+// Código numa linha e "descrição · unidade" embaixo; sem a unidade quando a descrição já termina com ela.
 function partesDaTag(tag: BridgeTag): string[] {
     const descricao = tag.descricao?.trim() ?? "";
     const unidade = tag.unidade?.trim() ?? "";
@@ -40,11 +42,13 @@ const LinhaTag = memo(function LinhaTag({ tag, situacao, marcada, desabilitada, 
                 display: "flex",
                 alignItems: "center",
                 gap: 1,
-                minHeight: 42,
+                minHeight: 48,
                 px: 1,
-                borderBottom: "1px solid #374151",
+                py: 0.5,
+                borderBottom: "1px solid",
+                borderColor: "divider",
                 cursor: clicavel ? "pointer" : "default",
-                "&:hover": clicavel ? { backgroundColor: "#374151" } : undefined,
+                "&:hover": clicavel ? { backgroundColor: superficie.hover } : undefined,
             }}
         >
             <Box sx={{ width: 34, flexShrink: 0 }}>
@@ -59,24 +63,26 @@ const LinhaTag = memo(function LinhaTag({ tag, situacao, marcada, desabilitada, 
             </Box>
 
             <Box sx={{ flexGrow: 1, minWidth: 0, overflowWrap: "anywhere" }}>
-                <Box component="span" sx={{ fontWeight: 600, color: cadastrada ? "text.secondary" : "text.primary" }}>
+                <Box
+                    component="span"
+                    sx={{ display: "block", fontWeight: 700, color: cadastrada ? "text.secondary" : "text.primary" }}
+                >
                     {tagCurta(tag.fullName)}
                 </Box>
-                {partesDaTag(tag).map((parte) => (
-                    <Box key={parte} component="span" sx={{ color: "text.secondary" }}>
-                        {" "}
-                        · {parte}
+                {partesDaTag(tag).length > 0 && (
+                    <Box component="span" sx={{ display: "block", fontSize: 12, color: "text.secondary" }}>
+                        {partesDaTag(tag).join(" · ")}
                     </Box>
-                ))}
+                )}
             </Box>
 
             {selos}
-            {cadastrada && <Chip size="small" label="já cadastrada" sx={{ flexShrink: 0 }} />}
+            {cadastrada && <Chip size="small" icon={<PontoPilula />} label="já cadastrada" sx={{ flexShrink: 0 }} />}
             {situacao === "desativada" && (
                 <Chip
                     size="small"
                     color="warning"
-                    variant="outlined"
+                    icon={<PontoPilula />}
                     label="desativada: cadastrar reativa"
                     sx={{ flexShrink: 0 }}
                 />
@@ -160,7 +166,16 @@ function ListaTagsCadastro({
                 </Typography>
             </Box>
 
-            <Box sx={{ maxHeight: 440, overflowY: "auto", colorScheme: "dark", border: "1px solid #374151", borderRadius: 2 }}>
+            <Box
+                sx={{
+                    maxHeight: 440,
+                    overflowY: "auto",
+                    colorScheme: "dark",
+                    border: "1px solid",
+                    borderColor: "divider",
+                    borderRadius: "12px",
+                }}
+            >
                 {visiveis.map((tag) => (
                     <LinhaTag
                         key={tag.fullName}
