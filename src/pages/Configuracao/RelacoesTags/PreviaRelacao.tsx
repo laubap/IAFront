@@ -9,6 +9,7 @@ import Ajuda from "../TreinoPerfil/Ajuda";
 import { AvisosSimulacao, AvisosTecnicos } from "../TreinoPerfil/AvisosSimulacao";
 import DetalhesTecnicos from "../TreinoPerfil/DetalhesTecnicos";
 import { COR, RAIO } from "../TreinoPerfil/estilo";
+import { severidade } from "../../../theme/theme";
 import { formatarValor } from "../../../utils/numero";
 import { reduzirSerie } from "../TreinoPerfil/faixaNormal";
 import { formatarDataHora, formatarNumero, formatarPercentual } from "../TreinoPerfil/formatar";
@@ -61,7 +62,7 @@ function Numero({
     return (
         <Box
             sx={{
-                border: `1px solid ${atencao ? "rgba(245, 158, 11, 0.6)" : COR.borda}`,
+                border: `1px solid ${atencao ? severidade.media.borda : COR.borda}`,
                 borderRadius: RAIO,
                 px: 1.5,
                 py: 1,

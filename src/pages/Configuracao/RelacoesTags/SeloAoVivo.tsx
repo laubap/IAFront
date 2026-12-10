@@ -1,4 +1,5 @@
 import { Chip, Tooltip } from "@mui/material";
+import CircleIcon from "@mui/icons-material/Circle";
 
 import type { SituacaoAoVivo } from "./statusAoVivo";
 
@@ -10,8 +11,8 @@ function SeloAoVivo({ situacao }: { situacao: SituacaoAoVivo }) {
         <Tooltip title={situacao.dica} arrow>
             <Chip
                 size="small"
-                variant="outlined"
                 color={COR_DO_CHIP[situacao.cor]}
+                icon={<CircleIcon sx={{ fontSize: 9, "&&": { color: "inherit" } }} />}
                 label={situacao.texto}
                 sx={{
                     height: "auto",

@@ -213,6 +213,10 @@ const theme = createTheme({
                     fontWeight: 500,
                     backgroundColor: "transparent",
                 },
+                // Tabelas compactas continuam compactas (o padding do root valeria para elas também).
+                sizeSmall: {
+                    padding: "8px 16px",
+                },
             },
         },
 

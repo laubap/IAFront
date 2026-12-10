@@ -1,14 +1,16 @@
+import { corSerie, raio, severidade, superficie, texto } from "../../../theme/theme";
+
 // Cores da tela Treino do perfil (tema escuro do app). Cor só com significado:
-// verde = ok, amarelo = atenção, vermelho = erro; azul = passo atual e ação principal.
+// verde = ok, amarelo = atenção, vermelho = erro; índigo = passo atual e ação principal.
 export const COR = {
-    fundoBloco: "#1F2937",
-    fundoBlocoAtual: "#222D3D",
-    borda: "#374151",
-    bordaAtual: "rgba(96, 165, 250, 0.55)",
-    textoApagado: "#6B7280",
-    linhaSerie: "#60A5FA",
-    faixaHoje: "#9CA3AF",
-    faixaNova: "#22C55E",
+    fundoBloco: superficie.card,
+    fundoBlocoAtual: superficie.elevada,
+    borda: superficie.borda,
+    bordaAtual: "rgba(139, 144, 240, 0.55)",
+    textoApagado: texto.apagado,
+    linhaSerie: corSerie.medido,
+    faixaHoje: texto.secundario,
+    faixaNova: severidade.baixa.cor,
 };
 
-export const RAIO = "6px";
+export const RAIO = `${raio.card}px`;

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Alert, AlertTitle, Box, Button, Chip, CircularProgress, Tooltip, Typography } from "@mui/material";
+import CircleIcon from "@mui/icons-material/Circle";
 
 import type { RelacaoTag, RelacaoTagConsulta, TagEstadoCadastrada } from "../../../services/relacoesTags";
 import Ajuda from "../TreinoPerfil/Ajuda";
@@ -173,8 +174,8 @@ function ResumoRelacao({
                     {relacao && (
                         <Chip
                             size="small"
-                            variant="outlined"
                             color={relacao.ativo ? "success" : "default"}
+                            icon={<CircleIcon sx={{ fontSize: 9, "&&": { color: "inherit" } }} />}
                             label={relacao.ativo ? "ativa" : "inativa"}
                             sx={{ ml: 0.5 }}
                         />

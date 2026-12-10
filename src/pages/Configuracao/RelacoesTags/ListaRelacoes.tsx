@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import CircleIcon from "@mui/icons-material/Circle";
 import {
     Box,
     Button,
@@ -39,7 +40,10 @@ interface ListaRelacoesProps {
 const JANELA_ESTREITA = "@media (max-width: 1420px)";
 
 // Títulos podem quebrar em duas linhas ("Última / alteração"): a tabela cabe na tela com os rótulos dos estados.
-const celulaCabecalho = { color: "text.secondary", fontWeight: 500, lineHeight: 1.3 };
+const celulaCabecalho = { lineHeight: 1.3 };
+
+// Ponto da pílula de situação, na mesma cor do texto dela.
+const ponto = <CircleIcon sx={{ fontSize: 9, "&&": { color: "inherit" } }} />;
 
 function Cabecalho({ texto, ajuda }: { texto: string; ajuda?: string }) {
     return (
@@ -67,7 +71,7 @@ function Acao({
     const botao: ReactNode = (
         <Button
             size="small"
-            color="inherit"
+            variant="outlined"
             disabled={Boolean(motivo)}
             onClick={(evento) => {
                 // Não escolhe a linha de novo (a ação já escolhe).
@@ -128,13 +132,13 @@ function ListaRelacoes({
                                 {seloDe && <Box sx={{ mt: 0.5 }}>{seloDe(relacao)}</Box>}
                             </TableCell>
                             <TableCell sx={{ minWidth: 150, [JANELA_ESTREITA]: { minWidth: 110 } }}>
-                                <NomeTag tag={relacao.tagPrevista} />
+                                <NomeTag tag={relacao.tagPrevista} duasLinhas />
                             </TableCell>
                             <TableCell sx={{ minWidth: 170, [JANELA_ESTREITA]: { minWidth: 130 } }}>
                                 <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
                                     {tagsDasEntradas(relacao.entradas).map((tag) => (
                                         <Box key={tag}>
-                                            <NomeTag tag={tag} />
+                                            <NomeTag tag={tag} duasLinhas />
                                         </Box>
                                     ))}
                                 </Box>
@@ -151,9 +155,9 @@ function ListaRelacoes({
                             </TableCell>
                             <TableCell>
                                 {relacao.ativo ? (
-                                    <Chip size="small" color="success" variant="outlined" label="ativa" />
+                                    <Chip size="small" color="success" icon={ponto} label="ativa" />
                                 ) : (
-                                    <Chip size="small" variant="outlined" label="inativa" />
+                                    <Chip size="small" icon={ponto} label="inativa" />
                                 )}
                             </TableCell>
                             <TableCell>{r2EmTexto(relacao.r2)}</TableCell>
@@ -162,7 +166,7 @@ function ListaRelacoes({
                             </TableCell>
                             <TableCell align="right">
                                 {/* Ações empilhadas: a tabela cabe na largura da tela sem rolar. */}
-                                <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+                                <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 0.5 }}>
                                     <Acao
                                         texto="Recalibrar"
                                         ajuda={AJUDA.recalibrar}

@@ -17,6 +17,7 @@ import { sugerirTau, sugerirTauModoFake } from "../../../services/relacoesTags";
 import { mensagemDeErro } from "../../../services/treinoPerfil";
 import { formatarValor } from "../../../utils/numero";
 import { COR } from "../TreinoPerfil/estilo";
+import { superficie, texto } from "../../../theme/theme";
 import type { Periodo } from "../TreinoPerfil/formatar";
 import { campoValido, duracaoEmHoras, formatarDataHora } from "../TreinoPerfil/formatar";
 import { TAU_MAXIMO, TAU_MINIMO } from "./respostaDinamica";
@@ -94,7 +95,7 @@ function GraficoCurva({ sugestao }: { sugestao: SugestaoTau }) {
                             domain={["dataMin", "dataMax"]}
                             stroke={COR.textoApagado}
                             tick={{ fontSize: 12 }}
-                            label={{ value: "τ (min)", position: "insideBottom", offset: -8, fontSize: 12, fill: "#9CA3AF" }}
+                            label={{ value: "τ (min)", position: "insideBottom", offset: -8, fontSize: 12, fill: texto.secundario }}
                         />
                         <YAxis
                             stroke={COR.textoApagado}
@@ -107,12 +108,12 @@ function GraficoCurva({ sugestao }: { sugestao: SugestaoTau }) {
                                 position: "insideLeft",
                                 offset: 8,
                                 fontSize: 12,
-                                fill: "#9CA3AF",
+                                fill: texto.secundario,
                                 style: { textAnchor: "middle" },
                             }}
                         />
                         <Tooltip
-                            contentStyle={{ backgroundColor: "#111827", border: `1px solid ${COR.borda}`, color: "#E5E7EB" }}
+                            contentStyle={{ backgroundColor: superficie.elevada, border: `1px solid ${COR.borda}`, color: texto.principal }}
                             labelFormatter={(valor) => `τ ${formatarValor(Number(valor))} min`}
                             formatter={(valor) => [comUnidade(Number(valor)), "erro médio"]}
                         />
@@ -133,12 +134,12 @@ function GraficoCurva({ sugestao }: { sugestao: SugestaoTau }) {
                                 y={erroSugerido}
                                 r={5}
                                 fill={COR_SUGERIDO}
-                                stroke="#111827"
+                                stroke={superficie.pagina}
                                 strokeWidth={2}
                                 label={{
                                     value: `τ sugerido ${formatarValor(tau)} min`,
                                     position: "top",
-                                    fill: "#E5E7EB",
+                                    fill: texto.principal,
                                     fontSize: 12,
                                 }}
                             />
